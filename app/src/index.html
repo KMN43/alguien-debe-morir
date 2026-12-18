@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alguien debe morir</title>
+<script src="juego/fuente.js"></script>
+<link rel="stylesheet" href="app.css">
+</head><body class="inicio">
+<main>
+  <img class="logo" src="logo.png" alt="">
+  <h1>Alguien<br>debe morir</h1>
+  <p class="sub">Hay sitio para todos menos uno.</p>
+  <div id="nueva" hidden></div>
+  <a class="boton" href="anfitrion.html">Crear partida en persona</a>
+  <p class="nota">Este móvil hace de anfitrión: tus amigos se conectan a su zona wifi y juegan desde el navegador, sin instalar nada.</p>
+  <a class="boton opcion" href="juego/index.html?tactil">Jugar solo contra la IA</a>
+  <div class="fila pie">
+    <button class="boton opcion" id="buscar">Buscar actualización</button>
+    <button class="boton opcion" id="compartir">Compartir la app</button>
+  </div>
+  <p class="version" id="version"></p>
+</main>
+<div id="panelqr" hidden>
+  <div class="hoja">
+    <h2>Compartir la app</h2>
+    <p class="nota">Que lo escaneen con la cámara: se descarga la última versión.</p>
+    <div id="qr"></div>
+    <div class="fila"><button class="boton opcion" id="cerrarqr">Cerrar</button><button class="boton" id="enviar">Enviar enlace</button></div>
+  </div>
+</div>
+<script src="capacitor.js"></script>
+<script src="version.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="app.js"></script>
+</body></html>

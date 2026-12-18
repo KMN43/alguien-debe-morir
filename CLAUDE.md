@@ -1,0 +1,22 @@
+# Alguien debe morir
+
+Juego de zombis con N-1 plazas: versión física y versión digital de prueba (sola contra IA, en pareja con un móvil cada uno, y un archivo único para compartir). Responde en español.
+
+## Comprobar los cambios
+- `node prueba.js 300` y `node prueba-red.js 300` en `juego/`: reglas, y que en pareja no se filtre nada privado.
+- En pantalla: servidor `alguien-debe-morir` del navegador integrado (puerto 8840) y, en la consola de `juego/index.html`, `await (await import('./prueba-pantalla.js')).default(semilla)`. Pareja: `node servidor.js --local` y `prueba-pareja.js` desde `http://localhost:8841/qr`.
+- Mirar cada cambio visual en móvil: `Ver como en el móvil.html` (o `?tactil` en la dirección para jugar a toques).
+- Después, `python empaquetar.py` regenera `Alguien debe morir.html`.
+- App Android (`app/`): `npm.cmd run apk` compila la APK firmada (clave de BiblioScan, `mobile/keystore.properties`). `npm.cmd run release` la publica en GitHub Releases (`KMN43/alguien-debe-morir`): solo cuando Jorge lo confirme. Iconos: `python make-icons.py` desde `logo-original.jpg`. El servidor del móvil anfitrión (`ServidorSala.java`) se prueba en el PC: `javac -encoding UTF-8 -d app/prueba/clases app/android/app/src/main/java/com/kmn43/alguiendebemorir/ServidorSala.java app/prueba/PruebaServidor.java` y `java -cp app/prueba/clases PruebaServidor juego 8842 app/prueba/sala-node.js`; luego `prueba-pareja.js` desde `http://localhost:8842/vacia.html`.
+
+## Lo que no se ve a simple vista
+- Un archivo nuevo en `juego/` hay que añadirlo a la lista de `servidor.js`, a `empaquetar.py` y a `app/build-www.mjs`.
+- La sala de red está en `juego/sala.js` y la usan los dos servidores: `servidor.js` (PC) y la app (`anfitrion.html` + `puente.js` + `ServidorSala.java`). Un cambio en la sala va ahí, no en los servidores.
+- Repositorio propio y local (`git init` aquí); el de BiblioScan, que es público, ignora esta carpeta. Ni claves en git.
+- Mapas de barrios reales: fuera del repositorio de código, pero pueden ir dentro de la APK publicada en GitHub (Jorge: «nadie sabe dónde vivo, no es privado ni preocupante»).
+- Las decisiones van en la ficha de Kosmodrom (`01 Projects/Alguien debe morir.md`): solo las de Jorge, no propuestas mías. Él lleva la iniciativa creativa.
+
+## Diseño
+- Variante A de `guia-estilo/`: paleta cerrada, letra pixelada propia (`fuente.py`), interfaz mínima en el móvil (mapa, cartas y jugadores en una pantalla).
+- Botones: acción = rojo sólido; pulsado o seleccionado = amarillo; varias opciones = tono actual con borde liso. Nunca líneas discontinuas en botones. Excepción: las etiquetas de los lugares del mapa siguen oscuras, y la elegida en crema.
+- Mapa: sin llamas (humo sí) y sin texto, nombres de calles ni números. La luz respeta los edificios.

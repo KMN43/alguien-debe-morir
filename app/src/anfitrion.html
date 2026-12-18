@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alguien debe morir · anfitrión</title>
+<script src="juego/fuente.js"></script>
+<link rel="stylesheet" href="app.css">
+</head><body class="anfitrion">
+<iframe id="juego" title="Partida"></iframe>
+<button id="abreqr" hidden>Código</button>
+<div id="panelqr">
+  <div class="hoja">
+    <h2>Que entren tus amigos</h2>
+    <ol>
+      <li>Activa la <b>zona wifi</b> de este móvil (Ajustes → Compartir conexión).</li>
+      <li>Tus amigos se conectan a esa red y escanean este código con la cámara.</li>
+    </ol>
+    <div id="qr"><p class="nota" style="color:var(--tinta);text-align:center;margin:40px 0">Arrancando…</p></div>
+    <div id="dir"></div>
+    <p id="gente"></p>
+    <div class="fila"><button class="boton opcion" id="otravez">Buscar red</button><button class="boton" id="listo">A jugar</button></div>
+    <button class="boton opcion" id="salir">Cerrar la sala</button>
+  </div>
+</div>
+<script src="capacitor.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="juego/motor.js"></script>
+<script src="juego/sala.js"></script>
+<script src="puente.js"></script>
+<script>
+const PUERTO = 8841, $ = id => document.getElementById(id);
+const N = Capacitor.registerPlugin('Anfitrion');
+const ficha = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+const sala = crearSala(ADM, ficha);
+enlazaSala(sala, {
+  on: (e, f) => N.addListener(e, f),
+  responder: (id, estado, json) => N.responder({ id, estado, json }),
+  escribir: (canal, texto) => N.escribir({ canal, texto }),
+  cerrar: canal => N.cerrar({ canal }),
+});
+
+/* la dirección buena es la de la zona wifi; si no está activa, la del wifi al que esté conectado el móvil */
+const prioridad = n => /^(ap|swlan|softap|wlan[1-9])/.test(n) ? 0 : /^wlan/.test(n) ? 1 : /^(rmnet|ccmni|pdp|dummy|tun)/.test(n) ? 9 : 5;
+async function pintaDireccion() {
+  const { ips } = await N.direcciones();
+  const buenas = ips.filter(x => prioridad(x.nombre) < 9).sort((a, b) => prioridad(a.nombre) - prioridad(b.nombre));
+  if (!buenas.length) { $('qr').innerHTML = '<p class="nota" style="color:var(--tinta);text-align:center;margin:40px 0">Activa la zona wifi y pulsa «Buscar red».</p>'; $('dir').textContent = ''; return; }
+  const url = `http://${buenas[0].ip}:${PUERTO}/`;
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  $('dir').textContent = url;
+}
+const OFICIOS = ADM.OFICIOS.map(o => o.n.toLowerCase());
+setInterval(() => {
+  const e = sala.api('estado', {});
+  $('gente').textContent = !e.gente.length ? 'Aún no ha entrado nadie.' :
+    `${e.gente.length} ${e.gente.length > 1 ? 'personas' : 'persona'} en la sala` + (e.estado === 'juego' ? ' · partida en marcha' : '');
+}, 1000);
+
+$('otravez').onclick = pintaDireccion;
+$('listo').onclick = () => { $('panelqr').hidden = true; $('abreqr').hidden = false; };
+$('abreqr').onclick = () => { pintaDireccion(); $('panelqr').hidden = false; $('abreqr').hidden = true; };
+$('salir').onclick = async () => { if (!confirm('¿Cerrar la sala? La partida se acaba para todos.')) return; await N.parar(); location.href = 'index.html'; };
+
+(async () => {
+  try { await N.iniciar({ puerto: PUERTO }); }
+  catch (e) { $('qr').innerHTML = `<p class="nota" style="color:var(--tinta);text-align:center;margin:20px 0">No se ha podido abrir la sala: ${e.message || e}</p>`; return; }
+  await pintaDireccion();
+  $('juego').src = `http://127.0.0.1:${PUERTO}/?tactil&p=anfitrion`;
+})();
+</script>
+</body></html>

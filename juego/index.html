@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alguien debe morir</title>
+<link rel="icon" href="data:,">
+<script src="estilo.js"></script>
+<script src="fuente.js"></script>
+<script src="caras.js"></script>
+<style>
+/* Variante A de la guía de estilo: ventanas oscuras, letra pixelada propia, paleta cerrada. */
+:root{color-scheme:dark;--tinta:#231a16;--tinta2:#3b2d25;--marron:#5d4a38;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e6d6b0;--metal:#8f8878;--rojo:#b3261e;--amarillo:#e0ae3c;--verde:#6f7f4e;--fondo:#17120f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--crema);font:20px/30px 'ADM Pixel',monospace;overflow-x:clip;-webkit-font-smoothing:none}
+img,canvas{display:block;image-rendering:pixelated;max-width:100%}
+h1,h2,h3,p{margin:0;font-weight:400}
+h1{font-size:60px;line-height:60px;color:var(--rojo);text-shadow:6px 6px 0 var(--tinta)}
+h2{font-size:20px;color:var(--arena)}
+a{color:var(--amarillo)}
+button,select{font:inherit;color:inherit;border:0;border-radius:0;padding:0;background:none;touch-action:manipulation}
+button{cursor:pointer;min-height:44px}
+button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:2px solid var(--amarillo);outline-offset:3px}
+.vt{color:var(--arena2)}
+
+/* ventanas */
+.sheet{background:var(--tinta2);box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2),0 0 0 6px var(--tinta),8px 8px 0 6px #0009}
+.tit{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;background:var(--arena);color:var(--tinta);border-bottom:2px solid var(--tinta);white-space:nowrap;overflow:hidden}
+.tit::before{content:'';flex:none;width:18px;height:14px;background:repeating-linear-gradient(var(--tinta2) 0 2px,transparent 2px 4px)}
+.tit::after{content:'';flex:none;margin-left:auto;width:18px;height:18px;box-shadow:inset 0 0 0 2px var(--tinta);background:linear-gradient(45deg,transparent 45%,var(--tinta) 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,var(--tinta) 45% 55%,transparent 55%)}
+.cuerpo{padding:12px 14px}
+
+/* botones: punteados; el principal, relleno */
+/* Regla de botones: acción = rojo sólido; elegido o pulsado = amarillo; opción de varias = tono oscuro con borde liso, nunca discontinuo */
+.ticket{min-height:44px;padding:4px 16px;background:var(--tinta);color:var(--crema);border:2px solid var(--arena2)}
+.ticket.r{background:var(--rojo);border:2px solid var(--crema);box-shadow:4px 4px 0 var(--tinta)}
+.ticket.p{color:var(--arena2);border-color:var(--metal)}
+.ticket:hover:not(:disabled){background:var(--tinta2)}.ticket.r:hover:not(:disabled){background:#c8372b}
+.ticket:active:not(:disabled){transform:translate(2px,2px);background:var(--amarillo);color:var(--tinta)}
+
+/* inicio */
+#inicio{max-width:1040px;margin:auto;padding:36px 18px 60px}
+#inicio .cuerpo{padding:clamp(16px,3vw,34px);display:grid;gap:24px}
+#inicio .sub{color:var(--arena2);border-top:2px dashed var(--metal);padding-top:10px}
+.ofis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+.ofi{display:flex;flex-direction:column;text-align:left;background:var(--tinta);box-shadow:0 0 0 2px var(--metal)}
+.ofi img{width:100%;border-bottom:2px solid var(--tinta)}.ofi b{font-weight:400;padding:6px 8px 0;color:var(--crema)}.ofi span{padding:0 8px 8px;color:var(--arena2);line-height:24px}
+.ofi[aria-pressed=true]{box-shadow:0 0 0 4px var(--amarillo)}.nums button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);border-color:var(--crema)}
+.ofi .q{aspect-ratio:1;display:grid;place-items:center;background:var(--marron);color:var(--crema);border-bottom:2px solid var(--tinta);font-size:60px;padding:0}
+.nums{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.nums button{min-width:54px;padding:0 12px;background:var(--tinta);border:2px solid var(--arena2)}
+
+/* mesa: lo importante es el mapa, las cartas y los jugadores; todo cabe en una pantalla */
+#mesa{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(150px,1fr) auto auto auto;grid-template-areas:"cab" "map" "grupo" "panel" "mano";background:var(--tinta)}
+
+.lado{display:contents}
+@media(min-width:900px){#mesa{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr) 260px;grid-template-areas:"cab cab" "map lado" "mano lado";max-width:1500px;margin:auto}
+  .lado{grid-area:lado;display:flex;flex-direction:column;min-height:0;border-left:2px solid var(--tinta2)}#grupo{flex-direction:column;overflow:visible}#grupo .jug{flex:none}#panel{flex:1;overflow:auto}}
+/* cabecera: noches, refugio y vehículo */
+#cab{grid-area:cab;display:flex;align-items:center;gap:10px;padding:6px 8px;background:var(--tinta2);border-bottom:2px solid var(--tinta);line-height:20px}
+#cab .noches{display:grid;gap:4px;flex:1;min-width:0}
+#cab .fila1{display:flex;align-items:center;gap:6px}
+#cab .fila1 canvas{height:28px;width:auto;flex:none}
+.horda{background:var(--rojo);color:var(--crema);padding:0 4px;white-space:nowrap}
+.vida{display:flex;align-items:center;gap:2px}.vida img{width:20px;margin-right:4px}.vida i{width:9px;height:12px;background:var(--tinta);box-shadow:inset 0 0 0 2px var(--tinta)}.vida i.ok{background:var(--verde)}.vida.media i.ok{background:var(--amarillo)}.vida.baja i.ok{background:var(--rojo)}
+.vida b{font-weight:400;margin-left:4px;color:var(--arena2)}
+#veh{display:grid;justify-items:center;gap:2px;flex:none}#veh>img{width:128px;margin-bottom:-4px}
+#veh .pz{display:flex;gap:3px;align-items:center}#veh .pz img{width:20px;height:20px;object-fit:contain;filter:grayscale(1) brightness(.6) opacity(.55)}#veh .pz img.ok{filter:none}
+#veh .pz span{color:var(--arena2);margin-left:2px}
+#botones{display:flex;flex-direction:column;gap:4px}#botones button{min-height:28px;width:30px;background:var(--rojo);border:2px solid var(--crema);color:var(--crema);line-height:20px}#botones button:active{background:var(--amarillo);color:var(--tinta)}
+/* mapa */
+.map{grid-area:map;position:relative;overflow:auto;scrollbar-width:none;min-height:0}.map::-webkit-scrollbar{display:none}
+.capa{position:relative;height:100%;min-width:100%;aspect-ratio:888/497;overflow:hidden}
+.cred{position:absolute;right:0;bottom:0;z-index:6;background:var(--tinta);color:var(--arena2);padding:0 4px;font-size:10px;line-height:12px}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+#osc{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at var(--bx,63%) var(--by,51%),#0a102400 0 12%,#0a1024b8 34%);opacity:0;transition:opacity .8s steps(6)}
+.noche #osc{opacity:1}
+.place{position:absolute;transform:translate(-50%,-50%);z-index:3;min-height:0;display:flex;align-items:stretch;background:var(--tinta);color:var(--crema);box-shadow:0 0 0 2px var(--tinta),3px 3px 0 2px #0008;line-height:22px;white-space:nowrap}
+.place .n{background:var(--amarillo);color:var(--tinta);padding:0 5px}.place .n.cero{background:var(--metal)}
+.place .t{padding:0 5px}.place .pe{display:flex;gap:2px;align-items:center;padding-right:5px}.place .pe img{width:14px}
+button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.place:hover .t,.place[aria-pressed=true] .t{background:var(--crema);color:var(--tinta)}
+.base{position:absolute;transform:translate(-50%,-60%);z-index:3}.base img{width:44px;filter:drop-shadow(2px 2px 0 #0008)}
+.z{position:absolute;width:18px;transform:translate(-50%,-50%);z-index:2}
+.z,.peon{filter:drop-shadow(0 0 1px #f2e7cc) drop-shadow(0 0 1px #f2e7cc)}
+.peon{position:absolute;width:20px;transform:translate(-50%,-100%);z-index:4;transition:left .6s steps(8),top .6s steps(8)}.peon.yo{width:24px;z-index:5}
+/* grupo: retrato, vida, cartas y lo que sabes */
+#grupo{grid-area:grupo;display:flex;gap:2px;overflow-x:auto;background:var(--tinta);scrollbar-width:none}
+.jug{flex:1 0 auto;display:flex;align-items:center;gap:5px;padding:3px 6px 3px 3px;background:var(--tinta2);line-height:18px;min-height:0}
+.jug>img{width:40px;box-shadow:0 0 0 2px var(--tinta)}.jug.yo>img{box-shadow:0 0 0 2px var(--amarillo)}
+.jug.habla{background:var(--marron)}.jug.muerto{opacity:.35}
+.jug .d{display:grid;gap:3px}
+.pips{display:flex;gap:2px}.pips i{width:6px;height:8px;background:var(--rojo)}.pips i.x{background:var(--tinta)}
+.jug .c{display:flex;align-items:center;gap:4px}.jug .c img{width:10px}
+.jug .av{display:flex;gap:3px}.jug .av img{width:14px}.jug .av .inf{width:10px;height:10px;background:var(--verde);box-shadow:0 0 0 1px var(--crema)}
+/* panel */
+#panel{grid-area:panel;padding:6px 8px 8px;display:flex;flex-direction:column;gap:6px;background:var(--tinta2);max-height:30dvh;overflow:auto;border-top:2px solid var(--tinta)}
+#voz{display:flex;gap:10px;align-items:flex-start;line-height:22px}
+#voz>img{width:40px;flex:none;box-shadow:0 0 0 2px var(--arena2)}#voz .d{width:40px;box-shadow:none}
+#voz p+p{margin-top:2px}#voz p+p{color:var(--arena2)}
+#ops{display:flex;flex-wrap:wrap;gap:8px}
+#ops .ticket{min-height:38px;padding:0 10px}
+/* el botón que hace avanzar: siempre el mismo aspecto, a lo ancho y al final */
+#ops .seguir{order:9;flex:1 0 100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--rojo);color:var(--crema);border:2px solid var(--crema);box-shadow:0 0 0 2px var(--tinta),4px 4px 0 2px #000a;animation:llama 1.4s steps(2) infinite}
+#ops .seguir::after{content:'';width:0;height:0;border-left:10px solid var(--crema);border-top:7px solid transparent;border-bottom:7px solid transparent}
+#ops .seguir:hover:not(:disabled){background:#c8372b}#ops .seguir:active:not(:disabled){background:var(--amarillo);color:var(--tinta)}
+#ops .seguir:disabled{opacity:1;background:var(--tinta);color:var(--metal);border:2px solid var(--metal);box-shadow:none;animation:none}#ops .seguir:disabled::after{display:none}
+@keyframes llama{50%{box-shadow:0 0 0 2px var(--tinta),0 0 0 5px #b3261e88,4px 4px 0 2px #000a}}
+.cara{display:flex;align-items:center;gap:6px;background:var(--tinta);color:var(--crema);box-shadow:0 0 0 2px var(--arena2);padding-right:8px;min-height:38px}
+.cara img{width:40px;border-right:2px solid var(--arena2)}.cara[aria-pressed=true]{background:var(--amarillo);color:var(--tinta)}
+/* mano en abanico */
+.mesa-mano{grid-area:mano;position:relative;height:170px;overflow:hidden;touch-action:manipulation;background:#1d1612;border-top:2px solid var(--tinta2)}
+@media(min-width:900px){.mesa-mano{height:auto}}
+.abanico{position:absolute;left:50%;bottom:-62px;width:0;height:0}
+@media(min-width:900px){.abanico{bottom:-24px}}
+.carta{position:absolute;width:120px;height:168px;left:-60px;bottom:0;transform-origin:50% 120%;transition:transform .16s ease-out,filter .16s;cursor:pointer;filter:drop-shadow(0 3px 0 #000a)}
+.carta img{width:120px;height:168px}
+@media(min-width:900px){.carta{width:160px;height:224px;left:-80px}.carta img{width:160px;height:224px}}
+.carta.apagada{filter:brightness(.45) drop-shadow(0 3px 0 #000a)}
+.carta.juega img{outline:3px solid var(--rojo);outline-offset:1px}
+.carta .verbo{position:absolute;left:50%;top:-14px;transform:translateX(-50%);background:var(--rojo);color:var(--crema);padding:0 6px;line-height:22px;white-space:nowrap;box-shadow:0 0 0 2px var(--tinta)}
+.carta.marcada img{outline:4px solid var(--amarillo)}.carta.marcada .verbo{background:var(--amarillo);color:var(--tinta)}
+.carta.alta{filter:drop-shadow(0 8px 0 #000b)}
+.barra-mano{position:absolute;left:6px;right:6px;top:4px;z-index:60;display:flex;gap:8px;align-items:flex-start;pointer-events:none}.barra-mano>*{pointer-events:auto}
+.aviso-mano{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--arena2);pointer-events:none!important;line-height:20px}
+#objetivo{flex:none;display:flex;align-items:center;gap:4px;color:var(--amarillo);line-height:20px;min-height:0;padding:0 6px 0 0;background:var(--tinta)}#objetivo img{width:20px}
+#lupa{position:fixed;z-index:65;pointer-events:none;filter:drop-shadow(0 8px 0 #000b)}#lupa img{width:100%;height:auto}#lupa.juega img{outline:4px solid var(--rojo)}#lupa.marcada img{outline:4px solid var(--amarillo)}#lupa.marcada .verbo{background:var(--amarillo);color:var(--tinta)}
+#lupa .verbo{position:absolute;left:50%;top:-16px;transform:translateX(-50%);background:var(--rojo);color:var(--crema);padding:0 8px;line-height:24px;white-space:nowrap;box-shadow:0 0 0 2px var(--tinta)}
+@media(hover:none){#lupa{pointer-events:auto}}.tactil #lupa{pointer-events:auto}html.tactil{scrollbar-width:none}html.tactil::-webkit-scrollbar{display:none}
+/* diario y ayuda, en una hoja que se abre encima */
+.hoja{position:fixed;inset:auto 8px 8px;top:60px;z-index:70;display:flex;flex-direction:column;max-width:640px;margin:auto}
+.hoja .tit button{margin-left:auto;min-height:0;color:var(--tinta)}.hoja .tit::after{display:none}
+#diario,.ayuda{overflow-y:auto;padding:8px 14px;line-height:24px}#diario p{padding:3px 0;border-bottom:1px dashed #8f887855;color:var(--arena2)}#diario .n{color:var(--amarillo);border:0;padding-top:8px}
+.ayuda{display:grid;gap:16px}.ayuda ul,.ayuda ol{margin:6px 0 0;padding-left:22px}
+
+/* final */
+#fin{position:fixed;inset:0;background:#0b0806e0;z-index:80;overflow:auto;padding:30px 18px}
+#fin .sheet{max-width:860px;margin:auto}
+#fin .cuerpo{display:grid;gap:16px}
+#fin h2{font-size:40px;line-height:44px;color:var(--crema)}#fin .res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#fin .q{display:flex;gap:12px;box-shadow:0 0 0 2px var(--metal);padding-right:8px;line-height:24px}#fin .q img{width:80px;border-right:2px solid var(--metal);flex:none}#fin .q.g{box-shadow:0 0 0 3px var(--amarillo)}#fin .q.m img{opacity:.5}
+#fin .q div{padding:6px 0}#fin .q b{font-weight:400;display:block;color:var(--amarillo)}
+@media(max-width:940px){.ofis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){h1{font-size:40px;line-height:44px}.ofis{grid-template-columns:repeat(2,minmax(0,1fr))}#fin .res{grid-template-columns:1fr}}
+.espera{padding:2px;color:var(--metal);animation:llama2 1.2s steps(3) infinite}@keyframes llama2{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="inicio"><div class="sheet"><div class="tit">ALGUIEN DEBE MORIR</div><div class="cuerpo">
+  <div><h1>Alguien debe morir</h1><p class="sub" style="margin-top:18px">Contra jugadores IA. El vehículo siempre tiene una plaza menos.</p></div>
+  <div><h2 style="margin-bottom:12px">¿Quién eres?</h2><div class="ofis" id="ofis"></div></div>
+  <div class="nums" id="nums"><h2>Jugadores</h2></div>
+  <div class="nums" id="mapas"></div>
+  <div class="nums" id="vels"><h2>Ritmo</h2></div>
+  <p class="vt" id="sala"></p>
+  <div><button class="ticket r" id="jugar">Empezar la partida</button></div>
+</div></div></section>
+
+<main id="mesa" hidden>
+  <header id="cab">
+    <div class="noches"><div class="fila1" id="linea"></div><div class="vida" id="vida" role="img"></div></div>
+    <div id="veh"></div>
+    <div id="botones"><button id="verdiario" title="Lo que ha pasado" aria-label="Lo que ha pasado">≡</button><button id="verayuda" title="Cómo se juega" aria-label="Cómo se juega">?</button></div>
+  </header>
+  <div class="map" id="map"><div class="capa"><canvas id="city" width="480" height="320"></canvas><div id="pins"></div><div id="osc"></div><span class="cred" id="cred" hidden>© OpenStreetMap</span></div></div>
+  <div class="lado">
+    <div id="grupo" aria-label="El grupo"></div>
+    <div id="panel"><div id="voz" aria-live="polite"></div><div id="ops"></div></div>
+  </div>
+  <section class="mesa-mano" id="mesa-mano" aria-label="Tu mano"><div class="barra-mano"><button id="objetivo"></button><div class="aviso-mano" id="aviso-mano"></div></div><div class="abanico" id="mano"></div></section>
+</main>
+<section class="hoja sheet" id="hdiario" hidden><div class="tit">LO QUE HA PASADO <button data-cierra>✕</button></div><div id="diario"></div></section>
+<section class="hoja sheet" id="hayuda" hidden><div class="tit">CÓMO SE JUEGA <button data-cierra>✕</button></div><div class="ayuda" id="ayuda"></div><div style="padding:0 14px 12px"><button class="ticket p" id="salir">Dejar la partida</button></div></section>
+<div id="lupa" hidden><img alt=""><span class="verbo" hidden></span></div>
+<div id="fin" hidden role="dialog" aria-label="Final de la partida"></div>
+
+<script src="barrio.js"></script>
+<script src="arte.js"></script>
+<script src="motor.js"></script>
+<script src="pantalla.js"></script>
+</body>
+</html>

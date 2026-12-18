@@ -1,0 +1,397 @@
+/* Alguien debe morir: reglas y jugadores IA. Sin pantalla: lo usan index.html y prueba.js.
+   Los bots solo miran su mano, lo público y sus propias sospechas; nunca la mano de otro. */
+(function (root) {
+'use strict';
+
+/* ---------- datos (aquí se ajusta el juego) ---------- */
+const AJUSTES = {
+  base: 12, vida: 4, manoInicial: 3, cartas: n => [0, 0, 0, 4, 5, 6, 6][n],
+  oleada: (noche, n) => Math.round((1 + noche * 1.35) * n * 0.2),
+  salen: (noche, n, vivos) => Math.max(1, Math.min(vivos - 1, Math.ceil((n + 1) / 2) - Math.floor((noche - 1) / 4))) || 1,
+  extraZombie: noche => Math.floor((noche - 1) / 4) - 1,
+};
+/* t: tipo. d: daño al salir. b: lo que suma en la base. */
+const CARTAS = {
+  cuchillo:   { n: 'Cuchillo', t: 'arma', d: 2, b: 1, x: 'Ataque 2. Defensa 1' },
+  bate:       { n: 'Bate', t: 'arma', d: 1, b: 3, x: 'Ataque 1. Defensa 3' },
+  hacha:      { n: 'Hacha', t: 'arma', d: 3, b: 2, x: 'Ataque 3. Defensa 2' },
+  pistola:    { n: 'Pistola', t: 'arma', d: 4, b: 1, x: 'Ataque 4. Defensa 1' },
+  escopeta:   { n: 'Escopeta', t: 'arma', d: 3, b: 5, x: 'Ataque 3. Defensa 5' },
+  molotov:    { n: 'Molotov', t: 'gasto', d: 4, b: 6, x: 'Ataque +4 una vez, o defensa 6' },
+  adrenalina: { n: 'Adrenalina', t: 'gasto', d: 3, b: 0, x: 'Ataque +3 una vez' },
+  tablones:   { n: 'Tablones', t: 'defensa', b: 4, x: 'Defensa 4' },
+  alambrada:  { n: 'Alambrada', t: 'defensa', b: 5, x: 'Defensa 5' },
+  medicinas:  { n: 'Medicinas', t: 'cura', x: 'Cura la infección' },
+  vendas:     { n: 'Vendas', t: 'cura', x: 'Recupera 1 vida' },
+  linterna:   { n: 'Linterna', t: 'equipo', x: 'Al salir, los zombies sacan 1 menos' },
+  mochila:    { n: 'Mochila', t: 'equipo', x: 'Al salir, llevas 1 carta más' },
+  chaleco:    { n: 'Chaleco', t: 'equipo', x: 'Evita una herida y se rompe' },
+  plano:      { n: 'Plano', t: 'truco', x: 'Mira entero el mazo de un lugar' },
+  whisky:     { n: 'Whisky', t: 'truco', x: 'Mira la mano de un jugador' },
+  diario:     { n: 'Diario', t: 'truco', x: 'Descubre el objetivo de un jugador' },
+  trasto:     { n: 'Trasto', t: 'nada', x: 'No sirve para nada' },
+  combustible:{ n: 'Combustible', t: 'pieza', x: 'Pieza del vehículo' },
+  bateria:    { n: 'Batería', t: 'pieza', x: 'Pieza del vehículo' },
+  llave:      { n: 'Llave inglesa', t: 'pieza', x: 'Pieza del vehículo' },
+  correa:     { n: 'Correa de distribución', t: 'pieza', x: 'Solo hay una' },
+};
+/* Piezas repetidas: si el vehículo ya tiene la suya, sirven al grupo durante ese día. */
+const SOBRAS = {
+  combustible: { n: 'Barrera de fuego', x: 'La oleada de hoy pierde 4', ola: -4 },
+  bateria: { n: 'Encender los focos', x: 'Hoy los zombies sacan 2 menos en la calle', calle: -2 },
+  llave: { n: 'Reparar la base', x: 'La base recupera 3', base: 3 },
+};
+/* Cada carta inicial sale al azar de aquí: habrá quien empiece armado y quien no. */
+const INICIO = 'cuchillo cuchillo bate bate hacha pistola escopeta molotov adrenalina tablones tablones alambrada medicinas vendas linterna mochila chaleco whisky plano diario trasto'.split(' ');
+const PIEZAS = ['combustible', 'bateria', 'llave', 'correa'];
+const LUGARES = [
+  { n: 'Hospital', peligro: 2, m: 'medicinas medicinas medicinas vendas vendas adrenalina adrenalina cuchillo', p: [] },
+  { n: 'Bomberos', peligro: 1, m: 'hacha hacha hacha linterna chaleco vendas tablones', p: ['llave'] },
+  { n: 'Colegio', peligro: 0, m: 'bate bate mochila mochila trasto diario plano tablones', p: [] },
+  { n: 'Comisaría', peligro: 2, m: 'pistola pistola pistola escopeta escopeta chaleco chaleco plano', p: [] },
+  { n: 'Gasolinera', peligro: 1, m: 'molotov molotov whisky cuchillo bate trasto linterna', p: ['combustible', 'combustible'] },
+  { n: 'Súper', peligro: 0, m: 'cuchillo cuchillo vendas whisky whisky mochila medicinas trasto linterna', p: [] },
+  { n: 'Ferretería', peligro: 1, m: 'tablones tablones tablones alambrada alambrada hacha linterna', p: ['llave'] },
+  { n: 'Desguace', peligro: 1, m: 'alambrada alambrada hacha trasto escopeta molotov', p: ['bateria', 'bateria'] },
+];
+const OFICIOS = [
+  { n: 'Policía', carga: 2, x: '+1 de ataque al salir.' },
+  { n: 'Bombero', carga: 3, x: 'Carga con más que nadie.' },
+  { n: 'Prostituta', carga: 2, x: 'Cada mañana sonsaca una carta de otra mano.' },
+  { n: 'Profesor', carga: 1, x: 'Mira 4 cartas del mazo y elige 1.' },
+  { n: 'Mecánica', carga: 2, x: '+2 de defensa si se queda en la base.' },
+  { n: 'Médica', carga: 1, x: 'Cada mañana puede curar una infección con un 4 o más.' },
+];
+const METAS = {
+  psicopata: { n: 'El psicópata', x: 'Ganas si escapas tú solo.' },
+  enamorado: { n: 'El enamorado', x: 'Ganas si escapáis tú y tu amor.' },
+  heroe: { n: 'El héroe', x: 'Ganas si escapas y no queda ni una plaza vacía.' },
+  superviviente: { n: 'El superviviente', x: 'Ganas si escapas.' },
+};
+const SUCESOS = [
+  { n: 'Día tranquilo', x: 'Los zombies sacan 1 menos en la calle.', calle: -1 },
+  { n: 'Niebla', x: 'Los zombies sacan 1 más en la calle.', calle: 1 },
+  { n: 'Lluvia', x: 'La oleada de esta noche pierde 2.', ola: -2 },
+  { n: 'Luna llena', x: 'La oleada de esta noche suma 2.', ola: 2 },
+  { n: 'La horda', x: 'La oleada de esta noche suma 3.', ola: 3 },
+  { n: 'Grietas en el muro', x: 'La base pierde 2.', base: -2 },
+  { n: 'Reparaciones', x: 'La base recupera 3.', base: 3 },
+  { n: 'Paquete del ejército', x: 'Cada uno recibe una carta.', carta: 1 },
+  { n: 'Ratas', x: 'Alguien pierde una carta al azar.', rata: 1 },
+  { n: 'Silencio', x: 'Hoy no pasa nada. Y eso da miedo.' },
+];
+
+/* ---------- partida ---------- */
+function azar(semilla) { let s = semilla >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* humanos: oficio (o null, al azar) de cada persona; ocupan los primeros asientos. yo/oficioYo: atajo para una sola persona. */
+function nueva({ n = 5, yo = null, oficioYo = null, humanos = null, semilla = Date.now() } = {}) {
+  humanos = humanos ?? (yo != null ? [oficioYo] : []);
+  if (n < 3 || n > 6) throw Error("De 3 a 6 jugadores");
+  const r = azar(semilla), baraja = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const G = { r, baraja, n, plazas: n - 1, noche: 0, base: AJUSTES.base, furgo: [], aporto: {}, fin: null, garantia: null, sucesos: [], suceso: null, fuera: [], stats: {} };
+  let libres = baraja([0, 1, 2, 3, 4, 5]); const of = humanos.map(o => o != null && libres.includes(o) ? (libres = libres.filter(x => x !== o), o) : null);
+  for (let i = 0; i < n; i++) if (of[i] == null) of[i] = libres.shift();
+  const metas = baraja(['psicopata', 'enamorado', 'heroe', 'superviviente', 'superviviente', 'enamorado', 'superviviente']);
+  G.jug = Array.from({ length: n }, (_, i) => ({ i, of: of[i], meta: metas[i], amor: null, vida: AJUSTES.vida, inf: false, vivo: true, mano: [], bot: i >= humanos.length, sosp: Array.from({ length: n }, () => 0.25 + r() * 0.15), sabe: {}, puestas: 0, dijo: null, mentira: false, exigio: false }));
+  for (const p of G.jug) if (p.meta === 'enamorado') p.amor = baraja(G.jug.filter(q => q !== p))[0].i;
+  G.mazos = LUGARES.map(l => { const m = baraja(l.m.split(' ')).slice(0, AJUSTES.cartas(n) - l.p.length); return baraja(m.concat(l.p)); });
+  G.correaEn = r() * LUGARES.length | 0;
+  const m = G.mazos[G.correaEn]; m.splice(m.findIndex(c => CARTAS[c].t !== 'pieza'), 1); /* mismo tamaño que los demás: el contador no la delata */
+  m.splice(Math.ceil(m.length / 2) + (r() * (m.length / 2) | 0), 0, 'correa');
+  G.hoy = { ola: 0, calle: 0 };
+  for (const p of G.jug) p.mano = Array.from({ length: AJUSTES.manoInicial }, () => INICIO[r() * INICIO.length | 0]);
+  return G;
+}
+const vivos = G => G.jug.filter(p => p.vivo);
+const faltan = G => PIEZAS.filter(x => !G.furgo.includes(x));
+const d6 = G => 1 + (G.r() * 6 | 0);
+const def = c => CARTAS[c].b || 0;
+const ataque = (p, gasto = []) => Math.max(0, ...p.mano.filter(c => CARTAS[c].t === 'arma').map(c => CARTAS[c].d)) + (p.of === 0 ? 1 : 0) + gasto.reduce((s, c) => s + CARTAS[c].d, 0);
+const carga = p => OFICIOS[p.of].carga + (p.mano.includes('mochila') ? 1 : 0);
+const presencia = (G, ps) => ps.reduce((s, p) => s + 1 + (p.of === 4 ? 2 : 0), 0);
+const quita = (p, c) => { const k = p.mano.indexOf(c); if (k >= 0) p.mano.splice(k, 1); return k >= 0; };
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+function sospecha(G, j, dx, menos = []) { for (const p of G.jug) if (p.i !== j && !menos.includes(p.i)) p.sosp[j] = clamp(p.sosp[j] + dx); }
+const puedeRobar = (G, p) => !G.furgo.includes('correa') && p.mano.includes('correa') && faltan(G).every(x => p.mano.includes(x));
+const ola = G => AJUSTES.oleada(G.noche, G.n) + (G.suceso?.ola || 0) + G.hoy.ola;
+const calle = G => (G.suceso?.calle || 0) + G.hoy.calle;
+const sobra = (G, c) => !!SOBRAS[c] && G.furgo.includes(c);
+
+/* ---------- jugadores IA ---------- */
+const IA = {
+  /* acciones del día: devuelve una acción o null para acabar */
+  dia(G, p) {
+    const f = faltan(G), psico = p.meta === 'psicopata', otros = vivos(G).filter(q => q !== p);
+    if (p.inf && p.mano.includes('medicinas')) return { a: 'usar', c: 'medicinas' };
+    if (p.vida < AJUSTES.vida && p.mano.includes('vendas')) return { a: 'usar', c: 'vendas' };
+    /* piezas */
+    for (const c of p.mano) if (c !== 'correa' && f.includes(c)) {
+      /* el psicópata guarda la última pieza común si aún no tiene la correa; con la correa, deja que el resto avance */
+      if (psico && !p.mano.includes('correa') && f.filter(x => x !== 'correa').length === 1 && G.noche < 7) continue;
+      if (psico && p.mano.includes('correa') && puedeRobar(G, p)) continue;
+      return { a: 'poner', c };
+    }
+    if (p.mano.includes('correa')) {
+      const ultima = f.length === 1, urge = G.base <= 4 || G.noche >= 8;
+      if (p.meta === 'heroe') return { a: 'poner', c: 'correa' };
+      if (ultima && !psico && !p.pidioHoy) return vivos(G).length <= G.plazas ? { a: 'poner', c: 'correa' } : { a: 'trato' };
+      if (ultima && psico && urge && vivos(G).length === 1) return { a: 'poner', c: 'correa' };
+    }
+    const extra = p.mano.find(c => sobra(G, c) && (!SOBRAS[c].base || G.base <= AJUSTES.base - SOBRAS[c].base));
+    if (extra && G.noche > 1 && (!psico || G.base <= 6)) return { a: 'grupo', c: extra };
+    /* ayudar */
+    if (p.mano.includes('medicinas')) {
+      const q = otros.filter(q => q.inf && (q.i === p.amor || p.meta === 'heroe' || p.mano.filter(c => c === 'medicinas').length > 1 && !psico))[0];
+      if (q) return { a: 'dar', c: 'medicinas', j: q.i };
+    }
+    /* trucos, al más sospechoso que no conozca */
+    const duda = otros.filter(q => !p.sabe[q.i]).sort((a, b) => p.sosp[b.i] - p.sosp[a.i])[0];
+    if (duda && p.mano.includes('diario')) return { a: 'usar', c: 'diario', j: duda.i };
+    if (duda && p.mano.includes('whisky') && G.noche > 1) return { a: 'usar', c: 'whisky', j: duda.i };
+    if (p.mano.includes('plano')) return { a: 'usar', c: 'plano', l: IA.lugar(G, p) };
+    /* acusar */
+    if (!p.acusoHoy) {
+      const s = otros.slice().sort((a, b) => p.sosp[b.i] - p.sosp[a.i])[0];
+      if (s && s.i !== p.amor && (p.sosp[s.i] > 0.55 && G.r() < 0.6 || psico && G.r() < 0.25)) return { a: 'acusar', j: s.i };
+    }
+    return null;
+  },
+  sonsacar(G, p) { return vivos(G).filter(q => q !== p).sort((a, b) => p.sosp[b.i] - p.sosp[a.i])[0]?.i; },
+  curar(G, p) { const e = vivos(G).filter(q => q.inf); if (!e.length) return null; return (e.find(q => q === p) || e.find(q => q.i === p.amor) || e.sort((a, b) => p.sosp[a.i] - p.sosp[b.i])[0]).i; },
+  pedir(G, p, q) { if (q.i === p.amor || p.meta === 'heroe') return true; if (p.meta === 'psicopata') return false; return p.mano.filter(c => c === 'medicinas').length > 1 || G.r() < 0.45 - p.sosp[q.i]; },
+  lugar(G, p) {
+    const f = faltan(G); let mejor = 0, alto = -99;
+    LUGARES.forEach((l, i) => {
+      if (!G.mazos[i].length) return;
+      let s = G.r() * 1.5 - l.peligro * (ataque(p) < 4 ? 0.6 : 0.2) + Math.min(G.mazos[i].length, 5) * 0.2;
+      for (const x of f) if (l.p.includes(x) && !p.mano.includes(x)) s += 2;
+      if (p.visto?.[i]) for (const c of p.visto[i]) if (f.includes(c)) s += c === 'correa' ? 3 : 1;
+      const agotado = AJUSTES.cartas(G.n) - G.mazos[i].length;
+      if (!f.some(x => x !== 'correa')) s += G.furgo.includes('correa') ? 0 : agotado * 0.45;
+      if (vivos(G).some(q => q.inf) && i === 0) s += p.inf ? 3 : 1;
+      if (G.base < 7 && (i === 6 || i === 3)) s += 1.2;
+      if (s > alto) { alto = s; mejor = i; }
+    });
+    return mejor;
+  },
+  voto(G, p, k) {
+    const pts = vivos(G).map(q => {
+      let s = G.r() * 0.8 + OFICIOS[q.of].carga * 0.3 - p.sosp[q.i] * 1.5 - (q.inf ? 0.5 : 0) - (q.vida === 1 ? 1 : 0) - (q.of === 4 ? 0.5 : 0);
+      if (q === p) { s += p.meta === 'psicopata' ? 0.8 : 0.2; if (p.vida === 1) s -= 2; if (ataque(p) >= 4) s += 0.5; if (puedeRobar(G, p)) s -= 5; }
+      if (q.i === p.amor) s -= q.vida < 3 ? 1 : 0;
+      return [s, q.i];
+    }).sort((a, b) => b[0] - a[0]);
+    return { l: IA.lugar(G, p), quien: pts.slice(0, k).map(x => x[1]) };
+  },
+  aportar(G, p) {
+    const sale = G.fuera.includes(p.i), enBase = vivos(G).filter(q => !G.fuera.includes(q.i));
+    const hace = Math.max(0, ola(G) + 4 - presencia(G, enBase));
+    let gener = { heroe: 1.35, superviviente: 1, enamorado: 1, psicopata: 0.45 }[p.meta];
+    if (G.base <= 5) gener += 0.5;
+    let cuota = hace / vivos(G).length * gener * 1.25, da = [];
+    const armas = p.mano.filter(c => CARTAS[c].t === 'arma').sort((a, b) => CARTAS[b].d - CARTAS[a].d), guarda = sale || G.base > 5 ? armas[0] : null;
+    const pos = p.mano.filter(c => def(c)); if (guarda) pos.splice(pos.indexOf(guarda), 1);
+    pos.sort((a, b) => (def(b) - (CARTAS[b].d || 0)) - (def(a) - (CARTAS[a].d || 0)));
+    for (const c of pos) { if (cuota <= 0.4) break; da.push(c); cuota -= def(c); }
+    return da;
+  },
+  robar(G, p) {
+    const otros = vivos(G).filter(q => q !== p && !G.fuera.includes(q.i)).length;
+    if (p.meta === 'heroe') return false;
+    if (p.meta === 'psicopata') return ataque(p) + 3.5 > otros + 3 || G.base <= 4;
+    if (p.meta === 'enamorado') return !G.fuera.includes(p.amor) && G.jug[p.amor].vivo && G.base <= 3;
+    return p.exigio && G.base <= 4 || p.vida === 1 && p.inf;
+  },
+  pelea(G, p) { const z = LUGARES[G.lugar].peligro + AJUSTES.extraZombie(G.noche) + calle(G) + 4; return p.mano.filter(c => CARTAS[c].t === 'gasto').slice(0, ataque(p) < z ? 1 : 0); },
+  elegir(G, p, cs) { const f = faltan(G); const v = c => f.includes(c) ? 20 + (c === 'correa' ? 5 : 0) : c === 'medicinas' ? (p.inf ? 18 : 5) : def(c) || (sobra(G, c) ? 4 : 2); return cs.map((c, i) => [v(c), i]).sort((a, b) => b[0] - a[0])[0][1]; },
+  declarar(G, p, cs) {
+    const pieza = cs.some(c => faltan(G).includes(c)), correa = cs.includes('correa');
+    if (p.meta === 'heroe') return 'verdad';
+    if (p.meta === 'psicopata') return pieza ? 'nada' : G.r() < 0.5 ? 'verdad' : 'nada';
+    if (correa) return G.r() < 0.65 ? 'nada' : 'verdad';
+    return G.r() < 0.85 ? 'verdad' : 'nada';
+  },
+  trato(G, p, q) { if (p.meta === 'psicopata') return G.base <= 5; const miedo = (AJUSTES.base - G.base) / AJUSTES.base; return q.i === p.amor || p.sosp[q.i] < 0.6 + miedo * 0.4; },
+  expulsar(G, p) { return vivos(G).filter(q => q !== p && q.i !== G.garantia).map(q => [p.sosp[q.i] - q.puestas * 0.12 - (q.inf ? -0.15 : 0) - (q.i === p.amor ? 9 : 0) + G.r() * 0.2, q.i]).sort((a, b) => b[0] - a[0])[0][1]; },
+};
+
+/* ---------- bucle de juego ----------
+   ui.pide(p, tipo, datos) -> promesa con la decisión del humano
+   ui.ev(tipo, datos)      -> aviso para la pantalla; puede devolver una promesa para dar ritmo */
+async function jugar(G, ui) {
+  const ev = async (t, d = {}) => { if (ui.ev) await ui.ev(t, d); };
+  const pide = async (p, t, ...a) => p.bot ? IA[t](G, p, ...a) : ui.pide(p, t, ...a);
+
+  async function muere(p, causa) {
+    if (!p.vivo) return;
+    p.vivo = false; p.vida = 0; p.murio = G.noche;
+    const m = p.mano.splice(0), enCalle = causa === 'calle';
+    await ev('muerte', { p, causa, correa: !enCalle && m.includes('correa') });
+    if (enCalle) { G.mazos[G.lugar] = G.baraja(G.mazos[G.lugar].concat(m)); return; }
+    for (const c of m) { if (faltan(G).includes(c)) { G.furgo.push(c); await ev('hallada', { p, c }); } else { const v = vivos(G); if (v.length) v[G.r() * v.length | 0].mano.push(c); } }
+  }
+  async function herir(p, causa) {
+    if (quita(p, 'chaleco')) { await ev('chaleco', { p }); return; }
+    p.vida--; const nueva = !p.inf; p.inf = true; await ev('herida', { p, causa, nueva });
+    if (p.vida <= 0) await muere(p, causa);
+  }
+  function acaba(tipo, dentro) {
+    G.fin = { tipo, dentro };
+    for (const p of G.jug) {
+      const va = dentro.includes(p.i);
+      p.gana = va && (p.meta === 'superviviente' || p.meta === 'psicopata' && dentro.length === 1 || p.meta === 'enamorado' && dentro.includes(p.amor) || p.meta === 'heroe' && dentro.length === G.plazas);
+    }
+  }
+  async function huida() {
+    const v = vivos(G);
+    await ev('listo');
+    if (v.length <= G.plazas) return acaba('huida', v.map(p => p.i));
+    const votos = {}, det = [];
+    for (const p of v) { const j = await pide(p, 'expulsar'); const peso = 1 + p.puestas; votos[j] = (votos[j] || 0) + peso; det.push({ p: p.i, j, peso }); }
+    const max = Math.max(...Object.values(votos)), emp = Object.keys(votos).filter(j => votos[j] === max).map(Number), j = emp[G.r() * emp.length | 0];
+    await ev('expulsion', { det, votos, j, empate: emp.length > 1 });
+    acaba('huida', v.filter(p => p.i !== j).map(p => p.i));
+  }
+  async function accion(p, x) {
+    const q = x.j != null ? G.jug[x.j] : null;
+    if (x.a === 'poner' && faltan(G).includes(x.c) && quita(p, x.c)) {
+      G.furgo.push(x.c); p.puestas++; sospecha(G, p.i, x.c === 'correa' && p.mentira ? 0.05 : -0.2);
+      await ev('poner', { p, c: x.c, tarde: x.c === 'correa' && p.mentira });
+    } else if (x.a === 'grupo' && sobra(G, x.c) && !(SOBRAS[x.c].base && G.base >= AJUSTES.base) && quita(p, x.c)) {
+      G.hoy.ola += SOBRAS[x.c].ola || 0; G.hoy.calle += SOBRAS[x.c].calle || 0; G.base = Math.min(AJUSTES.base, G.base + (SOBRAS[x.c].base || 0)); sospecha(G, p.i, -0.12);
+      await ev('grupo', { p, c: x.c });
+    } else if (x.a === 'dar' && q?.vivo && q !== p && quita(p, x.c)) {
+      q.mano.push(x.c); q.sosp[p.i] = clamp(q.sosp[p.i] - 0.3); sospecha(G, p.i, -0.06, [q.i]); await ev('dar', { p, q, c: x.c });
+      if (x.c === 'medicinas' && q.bot && q.inf) await accion(q, { a: 'usar', c: 'medicinas' });
+    } else if (x.a === 'usar') {
+      if (x.c === 'medicinas' && p.inf && quita(p, x.c)) { p.inf = false; await ev('cura', { p }); }
+      else if (x.c === 'vendas' && p.vida < AJUSTES.vida && quita(p, x.c)) { p.vida++; await ev('venda', { p }); }
+      else if (x.c === 'plano' && x.l != null && quita(p, x.c)) { (p.visto ||= {})[x.l] = G.mazos[x.l].slice(); await ev('plano', { p, l: x.l, cs: G.mazos[x.l].slice() }); }
+      else if (x.c === 'whisky' && q?.vivo && quita(p, x.c)) { await ev('whisky', { p, q, cs: q.mano.slice() }); if (p.bot) p.sosp[q.i] = clamp(p.sosp[q.i] + (q.mano.some(c => faltan(G).includes(c)) ? 0.4 : -0.12)); p.sabe[q.i] = 1; }
+      else if (x.c === 'diario' && q?.vivo && quita(p, x.c)) { await ev('diario', { p, q }); if (p.bot) p.sosp[q.i] = q.meta === 'psicopata' ? 1 : q.meta === 'heroe' ? 0.05 : clamp(p.sosp[q.i] - 0.1); p.sabe[q.i] = 1; }
+    } else if (x.a === 'acusar' && q?.vivo && !p.acusoHoy) {
+      p.acusoHoy = true; for (const o of G.jug) if (o !== p && o !== q) o.sosp[q.i] = clamp(o.sosp[q.i] + 0.16 * (1 - o.sosp[p.i]));
+      q.sosp[p.i] = clamp(q.sosp[p.i] + 0.18); sospecha(G, p.i, 0.02, [q.i]); await ev('acusar', { p, q });
+    } else if (x.a === 'pedir' && p.inf && !p.pidioMed) {
+      p.pidioMed = true; await ev('pedir', { p });
+      for (const o of vivos(G)) if (o !== p && o.mano.includes('medicinas') && await pide(o, 'pedir', p)) { await accion(o, { a: 'dar', c: 'medicinas', j: p.i }); return; }
+      await ev('nadie', { p });
+    } else if (x.a === 'trato' && p.mano.includes('correa') && !p.pidioHoy) {
+      p.pidioHoy = p.exigio = true; G.correaSabida = p.i; await ev('trato', { p });
+      let si = 0, no = 0; const det = [];
+      for (const o of vivos(G)) if (o !== p) { const s = await pide(o, 'trato', p), w = 1 + o.puestas; s ? si += w : no += w; det.push({ p: o.i, s: !!s }); }
+      const ok = si >= no; await ev('tratoFin', { p, ok, si, no, det });
+      if (ok) { G.garantia = p.i; quita(p, 'correa'); G.furgo.push('correa'); p.puestas++; await ev('poner', { p, c: 'correa' }); } else sospecha(G, p.i, 0.15);
+    }
+  }
+
+  while (!G.fin) {
+    G.noche++; G.hoy = { ola: 0, calle: 0 }; G.fuera = []; G.lugar = null;
+    for (const p of G.jug) { p.acusoHoy = p.pidioHoy = p.pidioMed = false; }
+    if (!G.sucesos.length) G.sucesos = G.baraja(SUCESOS);
+    G.suceso = G.noche === 1 ? SUCESOS[9] : G.sucesos.pop();
+    await ev('dia');
+    if (G.suceso.base) G.base = Math.min(AJUSTES.base, Math.max(1, G.base + G.suceso.base));
+    if (G.suceso.carta) for (const p of vivos(G)) { const c = 'cuchillo bate tablones alambrada vendas medicinas hacha'.split(' ')[G.r() * 7 | 0]; p.mano.push(c); await ev('paquete', { p, c }); }
+    if (G.suceso.rata) { const v = vivos(G).filter(p => p.mano.some(c => c !== 'correa')); if (v.length) { const p = v[G.r() * v.length | 0], cs = p.mano.filter(c => CARTAS[c].t !== 'pieza'); if (cs.length) { const c = cs[G.r() * cs.length | 0]; quita(p, c); await ev('rata', { p, c }); } } }
+
+    /* 1. Mañana: oficios y acciones libres */
+    const orden = G.jug.map((_, i) => G.jug[(i + G.noche - 1) % G.n]).filter(p => p.vivo);
+    for (const p of orden) {
+      if (!p.vivo) continue;
+      if (p.of === 2) { const j = await pide(p, 'sonsacar'); const q = G.jug[j]; if (q?.mano.length) { const c = q.mano[G.r() * q.mano.length | 0]; if (p.bot && faltan(G).includes(c)) p.sosp[j] = clamp(p.sosp[j] + 0.35); await ev('sonsaca', { p, q, c }); } }
+      if (p.of === 5 && vivos(G).some(q => q.inf)) { const j = await pide(p, 'curar'); if (j != null) { const d = d6(G), ok = d >= 4; if (ok) { G.jug[j].inf = false; G.jug[j].sosp[p.i] = clamp(G.jug[j].sosp[p.i] - 0.2); } await ev('medica', { p, q: G.jug[j], d, ok }); } }
+      for (let k = 0; k < (p.bot ? 8 : 99) && p.vivo && faltan(G).length; k++) { const x = await pide(p, 'dia'); if (!x) break; await accion(p, x); }
+      if (!faltan(G).length) break;
+    }
+    if (!faltan(G).length) { await huida(); break; }
+
+    /* 2. Votación: adónde y quiénes */
+    const v = vivos(G), k = v.length === 1 ? 1 : AJUSTES.salen(G.noche, G.n, v.length), bl = {}, bq = {}; G.k = k;
+    const papeletas = [];
+    for (const p of v) { const b = await pide(p, 'voto', k); bl[b.l] = (bl[b.l] || 0) + 1 + G.r() * 0.1; for (const j of b.quien) bq[j] = (bq[j] || 0) + 1 + G.r() * 0.1; papeletas.push({ p: p.i, ...b }); }
+    G.lugar = +Object.keys(bl).sort((a, b) => bl[b] - bl[a])[0];
+    G.fuera = v.map(p => p.i).sort((a, b) => (bq[b] || 0) - (bq[a] || 0)).slice(0, k);
+    await ev('votado', { papeletas });
+
+    /* 3. Aportar boca abajo */
+    let saco = [];
+    for (const p of v) for (const c of await pide(p, 'aportar')) if (def(c) && quita(p, c)) { saco.push(c); p.dio = (p.dio || 0) + def(c); }
+    saco = G.baraja(saco); const enBase = v.filter(p => !G.fuera.includes(p.i)), suma = saco.reduce((s, c) => s + def(c), 0), hay = suma + presencia(G, enBase);
+    const corto = ola(G) + 3 - hay;
+    if (corto > 0) for (const p of v) for (const q of v) if (p !== q) p.sosp[q.i] = clamp(p.sosp[q.i] + Math.min(0.12, corto * 0.015) * (q.dijo === 'armas' ? 1.8 : 1) * G.r());
+    await ev('saco', { saco, suma, hay, corto });
+
+    /* 4. Con parte del grupo fuera, alguien puede intentar llevarse el vehículo */
+    for (const p of enBase) if (p.vivo && puedeRobar(G, p) && await pide(p, 'robar')) {
+      const otros = enBase.filter(q => q !== p && q.vivo), conmigo = p.meta === 'enamorado' ? otros.filter(q => q.i === p.amor) : [];
+      const a = d6(G), b = d6(G), mio = a + ataque(p), suyo = otros.length - conmigo.length ? b + (otros.length - conmigo.length) : 0, ok = mio > suyo;
+      await ev('robo', { p, ok, a, b, mio, suyo, conmigo });
+      for (const c of faltan(G)) { quita(p, c); G.furgo.push(c); }
+      if (ok) { acaba('robo', [p.i, ...conmigo.map(q => q.i)].slice(0, G.plazas)); break; }
+      sospecha(G, p.i, 0.9); p.vida--; if (p.vida <= 0) await muere(p, 'robo');
+      break;
+    }
+    if (G.fin) break;
+
+    /* 5. Saqueo */
+    for (const i of G.fuera) {
+      const p = G.jug[i]; if (!p.vivo) continue;
+      const gasto = (await pide(p, 'pelea')).filter(c => CARTAS[c].t === 'gasto'), at = ataque(p, gasto); gasto.forEach(c => quita(p, c));
+      const d = d6(G), z = Math.max(1, d + LUGARES[G.lugar].peligro + AJUSTES.extraZombie(G.noche) + calle(G) - (p.mano.includes('linterna') ? 1 : 0));
+      await ev('pelea', { p, d, z, at });
+      if (z > at) await herir(p, 'calle');
+      if (!p.vivo) continue;
+      const m = G.mazos[G.lugar]; let cs;
+      if (p.of === 3 && m.length) { const vis = m.splice(0, 4); const n = carga(p); cs = []; for (let t = 0; t < n && vis.length; t++) cs.push(vis.splice(await pide(p, 'elegir', vis), 1)[0]); m.push(...vis); }
+      else cs = m.splice(0, carga(p));
+      p.mano.push(...cs); await ev('botin', { p, cs });
+      if (cs.includes('correa')) G.stats.correa = G.noche;
+      if (cs.length) {
+        const q = await pide(p, 'declarar', cs), util = cs.filter(c => faltan(G).includes(c)), armas = cs.some(c => def(c));
+        p.dijo = q === 'nada' ? 'nada' : q === 'armas' ? 'armas' : util.length ? 'pieza' : armas ? 'armas' : 'nada';
+        p.mentira = q !== 'verdad' && cs.includes('correa') || p.mentira;
+        if (p.dijo === 'nada') sospecha(G, p.i, 0.05 + 0.02 * cs.length); else if (p.dijo === 'pieza') sospecha(G, p.i, -0.08); else sospecha(G, p.i, -0.03);
+        await ev('declara', { p, dijo: p.dijo, piezas: p.dijo === 'pieza' ? util : [], num: cs.length });
+      }
+    }
+
+    /* 6. Noche */
+    const dz = d6(G), fuerza = Math.max(0, ola(G) + dz), queda = enBase.filter(p => p.vivo), total = suma + presencia(G, queda), dif = fuerza - total;
+    await ev('noche', { dz, fuerza, total, dif });
+    if (dif > 0) {
+      G.base -= dif; await ev('base', { dif });
+      if (queda.length) await herir(queda[G.r() * queda.length | 0], 'base');
+      if (G.base <= 0) { G.base = 0; await ev('cae'); acaba('cae', []); break; }
+    }
+    /* 7. Amanecer: la infección avanza cada dos noches */
+    for (const p of vivos(G)) if (p.inf) { p.dias = (p.dias || 0) + 1; if (p.dias >= 2) { p.dias = 0; p.vida--; await ev('infeccion', { p }); if (p.vida <= 0) await muere(p, 'infeccion'); } } else p.dias = 0;
+    if (!vivos(G).length) acaba('muertos', []);
+    else if (!faltan(G).length) { await huida(); }
+  }
+  await ev('fin', G.fin);
+  return G;
+}
+
+/* ---------- lo que puede ver cada persona (juego en red) ----------
+   vista: el estado sin manos, objetivos ni sospechas ajenas. redacta: un aviso sin las cartas que esa persona no ve. */
+const ser = (G, x) => Array.isArray(x) ? x.map(y => ser(G, y)) : x && typeof x === 'object' ? (G.jug.includes(x) ? { $j: x.i } : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ser(G, v)]))) : x;
+function vista(G, h, todo = false) {
+  const suyo = q => todo || q.i === h, tapa = a => a.map(() => '?');
+  return { n: G.n, plazas: G.plazas, noche: G.noche, base: G.base, furgo: G.furgo.slice(), fin: G.fin, garantia: G.garantia, suceso: G.suceso, fuera: G.fuera.slice(), lugar: G.lugar, hoy: { ...G.hoy }, k: G.k,
+    mazos: G.mazos.map(m => todo ? m.slice() : tapa(m)),
+    jug: G.jug.map(q => ({ i: q.i, of: q.of, vida: q.vida, inf: q.inf, vivo: q.vivo, murio: q.murio, puestas: q.puestas, dio: q.dio, acusoHoy: q.acusoHoy, pidioHoy: q.pidioHoy, pidioMed: q.pidioMed, humano: !q.bot,
+      mano: suyo(q) ? q.mano.slice() : tapa(q.mano), meta: suyo(q) ? q.meta : null, amor: suyo(q) ? q.amor : null, gana: G.fin ? q.gana : undefined })) };
+}
+const PRIVADO = { paquete: { c: ['p'] }, rata: { c: ['p'] }, sonsaca: { c: ['p', 'q'] }, whisky: { cs: ['p'] }, plano: { cs: ['p'] }, dar: { c: ['p', 'q'] }, botin: { cs: ['p'] } };
+function redacta(G, t, d, h) {
+  const x = ser(G, d ?? {});
+  for (const [k, ven] of Object.entries(PRIVADO[t] || {})) if (!ven.some(w => d[w]?.i === h)) x[k] = Array.isArray(x[k]) ? x[k].map(() => '?') : '?';
+  if (t === 'diario' && d.p.i === h) Object.assign(x.q, { meta: d.q.meta, amor: d.q.amor });
+  return x;
+}
+
+root.ADM = { ser, vista, redacta,  AJUSTES, SOBRAS, calle, sobra, CARTAS, PIEZAS, LUGARES, OFICIOS, METAS, SUCESOS, IA, nueva, jugar, vivos, faltan, ataque, carga, presencia, def, ola, puedeRobar };
+if (typeof module !== 'undefined') module.exports = root.ADM;
+})(typeof window !== 'undefined' ? window : globalThis);

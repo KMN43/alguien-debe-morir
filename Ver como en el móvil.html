@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alguien debe morir · como en el móvil</title>
+<link rel="icon" href="data:,">
+<style>
+/* Simulador: el juego dentro de un marco del tamaño de un móvil, jugado a toques. */
+:root{--tinta:#231a16;--tinta2:#3b2d25;--crema:#f2e7cc;--arena:#c8b27c;--metal:#8f8878;--amarillo:#e0ae3c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#17120f;color:var(--crema);font:16px/1.4 system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;background:var(--tinta2);border-bottom:2px solid var(--tinta)}
+header b{font-weight:600;margin-right:8px}
+.grupo{display:flex;gap:4px;align-items:center}
+.grupo span{color:var(--arena);margin-right:4px}
+/* misma regla que el juego: acción roja, elegido amarillo, opciones oscuras con borde liso */
+button{font:inherit;color:var(--crema);background:var(--tinta);border:2px solid var(--metal);padding:4px 10px;cursor:pointer}
+#recargar{background:#b3261e;border-color:var(--crema)}#recargar:active{background:var(--amarillo);color:var(--tinta)}
+button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);border-color:var(--crema)}
+button:focus-visible{outline:2px solid var(--amarillo);outline-offset:2px}
+.nota{color:var(--metal);font-size:14px;flex-basis:100%}
+.nota a{color:var(--amarillo)}
+main{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;gap:40px;padding:16px}
+.movil{position:relative;flex:none;border-radius:44px;background:#0b0907;padding:14px;box-shadow:0 0 0 2px #3a3029,0 20px 60px #000a;transform-origin:center}
+.movil::before{content:'';position:absolute;left:50%;top:20px;width:90px;height:22px;border-radius:12px;background:#0b0907;transform:translateX(-50%);z-index:2}
+.movil iframe{display:block;border:0;border-radius:32px;background:#17120f}
+.movil small{position:absolute;left:0;right:0;bottom:-28px;text-align:center;color:var(--metal);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <b>Como en el móvil</b>
+  <div class="grupo" id="tam"><span>Tamaño</span></div>
+  <div class="grupo" id="modo"><span>Partida</span></div>
+  <button id="recargar">Volver a empezar</button>
+  <p class="nota" id="nota">Se juega a toques, como en el móvil: un toque amplía la carta y otro la juega. El ratón hace de dedo.</p>
+</header>
+<main id="mesa"></main>
+<script>
+const TAM = [['Pequeño', 360, 640], ['Normal', 390, 844], ['Grande', 430, 932]];
+const MODO = [['Contra la IA', 'solo'], ['En pareja (2 móviles)', 'pareja']];
+const est = { tam: 1, modo: 'solo' };
+try { Object.assign(est, JSON.parse(localStorage.simMovil || '{}')); } catch {}
+const $ = id => document.getElementById(id);
+function botones() {
+  $('tam').querySelectorAll('button').forEach(b => b.remove()); $('modo').querySelectorAll('button').forEach(b => b.remove());
+  TAM.forEach(([n, w, h], i) => { const b = document.createElement('button'); b.textContent = `${n} ${w}×${h}`; b.setAttribute('aria-pressed', est.tam === i); b.onclick = () => { est.tam = i; guarda(); }; $('tam').append(b); });
+  MODO.forEach(([n, v]) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', est.modo === v); b.onclick = () => { est.modo = v; guarda(); }; $('modo').append(b); });
+}
+function guarda() { try { localStorage.simMovil = JSON.stringify(est); } catch {} botones(); monta(); }
+function monta() {
+  const [, w, h] = TAM[est.tam], pareja = est.modo === 'pareja';
+  /* En pareja hace falta el servidor: abre antes «Jugar en pareja.cmd». Cada móvil es un jugador distinto (?p=a y ?p=b). */
+  const urls = pareja ? ['http://localhost:8841/?p=a&tactil', 'http://localhost:8841/?p=b&tactil'] : ['Alguien%20debe%20morir.html?tactil'];
+  $('nota').innerHTML = pareja
+    ? 'En pareja: abre antes <b>Jugar en pareja.cmd</b> y deja abierta la ventana negra. Cada móvil es una persona; los huecos los ocupa la IA.'
+    : 'Se juega a toques, como en el móvil: un toque amplía la carta y otro la juega. El ratón hace de dedo.';
+  $('mesa').innerHTML = urls.map((u, i) => `<div class="movil"><iframe src="${u}" width="${w}" height="${h}" title="Móvil ${i + 1}"></iframe>${pareja ? `<small>Móvil ${i ? 'B' : 'A'}</small>` : ''}</div>`).join('');
+  ajusta();
+  if (pareja) fetch('http://localhost:8841/', { mode: 'no-cors' }).catch(() => { $('nota').innerHTML = '<b style="color:#e0ae3c">No encuentro el servidor de pareja.</b> Abre <b>Jugar en pareja.cmd</b>, deja abierta la ventana negra y pulsa «Volver a empezar».'; });
+}
+/* Si el móvil no cabe en la ventana, se reduce entero (sin cambiar su tamaño en píxeles) */
+function ajusta() {
+  const m = $('mesa'), cajas = [...m.querySelectorAll('.movil')]; if (!cajas.length) return;
+  cajas.forEach(c => c.style.transform = ''); m.style.gap = '40px';
+  const r = cajas[0].getBoundingClientRect(), n = cajas.length;
+  const k = Math.min(1, (m.clientHeight - 48) / r.height, (m.clientWidth - 40 * (n + 1)) / (r.width * n));
+  cajas.forEach(c => { c.style.transform = `scale(${k})`; c.style.margin = `${-r.height * (1 - k) / 2}px ${-r.width * (1 - k) / 2}px`; });
+}
+addEventListener('resize', ajusta);
+$('recargar').onclick = () => document.querySelectorAll('.movil iframe').forEach(f => f.src = f.src);
+botones(); monta();
+</script>
+</body>
+</html>

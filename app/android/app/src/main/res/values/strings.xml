@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Alguien debe morir</string>
+    <string name="title_activity_main">Alguien debe morir</string>
+    <string name="package_name">com.kmn43.alguiendebemorir</string>
+    <string name="custom_url_scheme">com.kmn43.alguiendebemorir</string>
+</resources>

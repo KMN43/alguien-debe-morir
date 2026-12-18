@@ -1,0 +1,98 @@
+/* La sala de una partida en red: quién está, la partida y los bots, y qué le llega a cada móvil.
+   La usan servidor.js (el ordenador, con Node) y anfitrion.html (el móvil anfitrión, dentro de la app).
+   Una conexión es cualquier cosa con write(texto): un res de Node o un canal del servidor de Android. */
+(function (raiz) {
+function crearSala(A, ficha) {
+  const sala = { estado: 'espera', n: 4, mapa: 'barrio', gente: [], gid: 0 };
+  let G = null;
+  const quien = t => t ? sala.gente.find(h => h.t === t) : undefined;
+  /* manda quien entró primero de los que siguen conectados */
+  const anfitrion = () => sala.gente.find(h => h.conns.size) || sala.gente[0];
+  const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, gid: sala.gid, anfitrion: anfitrion() === h, yo: sala.gente.indexOf(h),
+    gente: sala.gente.map(x => ({ of: x.of, yo: x === h, conectado: x.conns.size > 0 })) });
+  const avisaSala = () => { for (const h of sala.gente) escribe(h, resumen(h)); };
+  function escribe(h, m, id) { const s = (id != null ? `id: ${id}\n` : '') + `data: ${JSON.stringify(m)}\n\n`; for (const c of h.conns) c.write(s); }
+  function manda(h, m) { m.seq = h.log.length; m.gid = sala.gid; m.yo = h.asiento; h.log.push(m); escribe(h, m, m.seq); }
+  const espera = (h, m) => new Promise(res => { manda(h, m); h.esperas.set(m.seq, v => { m.hecho = true; res(v); }); });
+
+  /* ---------- la partida ---------- */
+  const entero = (x, n) => Number.isInteger(x) && x >= 0 && x < n;
+  function sanea(p, t, v, a) {
+    const ia = () => A.IA[t](G, p, ...a), J = G.n, carta = c => typeof c === 'string' && !!A.CARTAS[c];
+    switch (t) {
+      case 'dia': return v && typeof v === 'object' && (v.l == null || entero(v.l, A.LUGARES.length)) && (v.j == null || entero(v.j, J)) ? v : null;
+      case 'sonsacar': case 'curar': return entero(v, J) && (t === 'sonsacar' || G.jug[v].inf) ? v : null;
+      case 'pedir': case 'trato': case 'robar': return v === true;
+      case 'voto': { const q = [...new Set(v?.quien || [])].filter(j => entero(j, J) && G.jug[j].vivo); return v && entero(v.l, A.LUGARES.length) && q.length === a[0] ? { l: v.l, quien: q } : ia(); }
+      case 'aportar': case 'pelea': return Array.isArray(v) ? v.filter(carta) : [];
+      case 'elegir': return entero(v, a[0].length) ? v : 0;
+      case 'declarar': return ['verdad', 'nada', 'armas'].includes(v) ? v : 'verdad';
+      case 'expulsar': return entero(v, J) && G.jug[v].vivo && v !== p.i && v !== G.garantia ? v : ia();
+    }
+    return ia();
+  }
+  async function partida() {
+    sala.estado = 'juego'; sala.gid++;
+    const gente = sala.gente, gid = sala.gid;
+    G = A.nueva({ n: sala.n, humanos: gente.map(h => h.of), semilla: Date.now() }); G.suceso = A.SUCESOS[9];
+    gente.forEach((h, i) => { h.asiento = i; h.log = []; h.esperas = new Map(); });
+    avisaSala();
+    const sigue = () => { if (sala.gid !== gid) throw Error('partida terminada'); };
+    const ui = {
+      async ev(t, d) { sigue(); await Promise.all(gente.map(h => espera(h, { k: 'ev', t, d: A.redacta(G, t, d, h.asiento), v: A.vista(G, h.asiento, t === 'fin') }))); },
+      async pide(p, t, ...a) {
+        sigue(); const h = gente[p.i];
+        for (const o of gente) if (o !== h) manda(o, { k: 'espera', quien: p.i, v: A.vista(G, o.asiento), hecho: true });
+        const v = await espera(h, { k: 'pide', t, a: A.ser(G, a), v: A.vista(G, p.i) }); sigue();
+        return sanea(p, t, v, a);
+      },
+    };
+    try { await ui.ev('inicio', {}); await A.jugar(G, ui); if (sala.gid === gid) { sala.estado = 'fin'; avisaSala(); } }
+    catch (e) { if (sala.gid === gid) console.error(e); }
+  }
+  function vuelveASala() { sala.estado = 'espera'; sala.gid++; G = null; sala.gente = sala.gente.filter(h => h.conns.size); for (const h of sala.gente) { h.log = []; h.esperas = new Map(); } avisaSala(); }
+  const libre = (of, yo) => entero(of, 6) && !sala.gente.some(h => h !== yo && h.of === of) ? of : null;
+
+  /* ---------- api ---------- */
+  const API = {
+    hola: (b, h) => ({ ok: !!h, estado: sala.estado }),
+    unirse(b) {
+      if (sala.estado !== 'espera') return { error: 'Hay una partida en marcha. Espera a que acabe.' };
+      if (sala.gente.length >= 6) return { error: 'La sala está llena.' };
+      const h = { t: ficha(), of: libre(b.of), conns: new Set(), log: [], esperas: new Map() };
+      sala.gente.push(h); sala.n = Math.max(sala.n, sala.gente.length, 3); avisaSala(); return { t: h.t };
+    },
+    sala(b, h) {
+      if (!h || sala.estado !== 'espera') return {};
+      if ('of' in b) h.of = b.of == null ? null : libre(b.of, h);
+      if (anfitrion() === h) { if ([3, 4, 5, 6].includes(b.n)) sala.n = Math.max(b.n, sala.gente.length); if (['barrio', 'inventada'].includes(b.mapa)) sala.mapa = b.mapa; }
+      avisaSala(); return {};
+    },
+    empezar(b, h) { if (anfitrion() === h && sala.estado === 'espera') { sala.gente = sala.gente.filter(x => x.conns.size); partida(); } return {}; },
+    resp(b, h) { const f = h?.esperas.get(b.seq); if (f) { h.esperas.delete(b.seq); f(b.v); } return {}; },
+    otra(b, h) { if (h && sala.estado === 'fin') vuelveASala(); return {}; },
+    terminar() { if (sala.estado !== 'espera') vuelveASala(); return {}; },
+    irse(b, h) { if (h && sala.estado === 'espera') { sala.gente.splice(sala.gente.indexOf(h), 1); avisaSala(); } return {}; },
+    estado: () => ({ estado: sala.estado, gente: sala.gente.map(h => ({ of: h.of, conectado: h.conns.size > 0 })), n: sala.n }),
+  };
+
+  return {
+    /* una llamada a /api/<ruta> con su cuerpo ya leído; null si la ruta no existe */
+    api(ruta, b) { const f = API[ruta]; if (!f) return null; b = b && typeof b === 'object' ? b : {}; return f(b, quien(b.t)); },
+    /* abre el canal de eventos de la ficha t; false si nadie tiene esa ficha */
+    conecta(c, t, desde) {
+      const h = quien(t); if (!h) return false;
+      h.conns.add(c); c.h = h; clearTimeout(h.adios);
+      escribe(h, resumen(h)); avisaSala();
+      for (const m of h.log) if (m.seq > desde) escribe(h, m, m.seq);
+      return true;
+    },
+    cierra(c) {
+      const h = c.h; if (!h || !h.conns.delete(c)) return; avisaSala();
+      /* quien cierra el móvil en la sala de espera y no vuelve, sale de ella; en partida se le espera */
+      if (!h.conns.size) h.adios = setTimeout(() => { if (!h.conns.size && sala.estado === 'espera' && sala.gente.includes(h)) { sala.gente.splice(sala.gente.indexOf(h), 1); avisaSala(); } }, 20000);
+    },
+  };
+}
+if (typeof module === 'object' && module.exports) module.exports = crearSala; else raiz.crearSala = crearSala;
+})(typeof window !== 'undefined' ? window : globalThis);

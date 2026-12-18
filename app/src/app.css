@@ -1,0 +1,34 @@
+:root{--tinta:#231a16;--tinta2:#3b2d25;--crema:#f2e7cc;--arena2:#e6d6b0;--amarillo:#e0ae3c;--rojo:#b3261e;--metal:#8f8878;--fondo:#17120f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fondo);color:var(--crema);font:20px/30px 'ADM Pixel',monospace;-webkit-tap-highlight-color:transparent}
+.boton{display:block;width:100%;padding:12px 16px;margin:8px 0;text-align:center;text-decoration:none;font:inherit;cursor:pointer;
+  background:var(--rojo);color:var(--crema);border:2px solid var(--crema);box-shadow:4px 4px 0 #0008}
+.boton:active{background:var(--amarillo);color:var(--tinta)}
+.boton.opcion{background:var(--tinta);border-color:var(--arena2)}
+.nota{font-size:16px;line-height:22px;color:var(--arena2);margin:0 0 20px}
+
+/* inicio */
+.inicio main{max-width:420px;margin:0 auto;padding:max(48px,env(safe-area-inset-top)) 24px 24px;display:flex;flex-direction:column;justify-content:center;min-height:100%}
+.inicio h1{font-size:40px;line-height:44px;margin:0 0 8px;color:var(--crema);text-shadow:3px 3px 0 var(--rojo)}
+.inicio .sub{margin:0 0 32px;color:var(--metal)}
+
+/* anfitrión */
+.anfitrion{overflow:hidden}
+#juego{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--fondo)}
+#abreqr{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:5;padding:8px 4px;writing-mode:vertical-rl;font:16px/16px 'ADM Pixel',monospace;
+  background:var(--rojo);color:var(--crema);border:2px solid var(--crema);border-left:0}
+#panelqr{position:fixed;inset:0;z-index:9;background:#17120fee;display:flex;align-items:center;justify-content:center;padding:16px}
+#panelqr[hidden]{display:none}
+#panelqr .hoja{background:var(--tinta);border:2px solid var(--arena2);box-shadow:6px 6px 0 #000a;padding:16px;max-width:380px;width:100%;max-height:100%;overflow:auto}
+#panelqr h2{margin:0 0 8px;font-size:24px;line-height:28px}
+#panelqr ol{margin:0 0 12px;padding-left:24px;font-size:16px;line-height:22px;color:var(--arena2)}
+#qr{background:var(--crema);padding:8px;width:min(260px,70vw);margin:0 auto 8px}
+#qr svg,#qr img{display:block;width:100%;height:auto;image-rendering:pixelated}
+#dir{text-align:center;font-size:18px;color:var(--amarillo);word-break:break-all;margin-bottom:4px}
+#gente{font-size:16px;line-height:22px;color:var(--arena2);text-align:center;margin:0 0 8px}
+.fila{display:flex;gap:8px}.fila .boton{flex:1}
+.inicio .logo{width:96px;height:96px;margin:0 0 16px;image-rendering:auto}
+#nueva{background:var(--tinta);border:2px solid var(--amarillo);padding:8px 12px;margin:0 0 16px;font-size:16px;line-height:22px}
+#nueva p{margin:0 0 4px}
+.pie{margin-top:24px}.pie .boton{font-size:16px;line-height:22px;padding:8px}
+.version{font-size:14px;color:var(--metal);text-align:center;margin:8px 0 0}

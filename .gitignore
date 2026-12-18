@@ -1,0 +1,25 @@
+# Mapas de barrios reales: solo en local
+barrio.js
+juego/barrio.js
+Mapa *.png
+mapa-barrio/
+Alguien debe morir.html
+
+# Android: generado o secreto
+app/node_modules/
+app/www/
+app/android/app/build/
+app/android/build/
+app/android/.gradle/
+app/android/app/src/main/assets/public/
+*.apk
+*.jks
+*.keystore
+keystore.properties
+local.properties
+app/prueba/clases/
+
+# Recortes del mapa real en la guía de estilo (se regeneran con mapa_guia.py)
+guia-estilo/mapa-*.png
+guia-estilo/vista.png
+guia-estilo/mapas.js
