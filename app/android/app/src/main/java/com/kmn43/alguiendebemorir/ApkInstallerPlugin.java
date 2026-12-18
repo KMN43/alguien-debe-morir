@@ -44,8 +44,8 @@ public class ApkInstallerPlugin extends Plugin {
         Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:" + getContext().getPackageName()));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(i);
-        call.resolve();
+        try { getContext().startActivity(i); call.resolve(); }
+        catch (Exception e) { call.reject("No se pueden abrir los ajustes: " + e.getMessage()); }
     }
 
     /** Descarga la APK a la caché de la app, avisando del progreso con el evento "progress". */
