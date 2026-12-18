@@ -43,9 +43,9 @@ function pinta() {
   let h = ''; for (let i = 0; i < Math.min(Math.max(ola, 1) + 2, 34); i++) { const t = i * 2.4, d = 1.05 + i % 4 * .2; h += `<img class="z" alt="" src="${R.spr('zombie')}" style="left:${R.BASE[0] + Math.cos(t) * 9 * d}%;top:${R.BASE[1] + Math.sin(t) * (R.BASE[1] > 70 ? 11 : 15) * d}%">`; }
   h += `<div class="base" style="left:${R.BASE[0]}%;top:${R.BASE[1]}%">${img(R.spr('garage'), 'El refugio')}</div>`;
   h += R.PLACES.map((p, i) => { const n = G.mazos[i].length, pe = LUGARES[i].peligro;
-    return `<button class="place ${p[1] < 14 ? 'izq' : p[1] > 86 ? 'der' : ''}" data-l="${i}" aria-pressed="${lugarSel === i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${LUGARES[i].n}, ${n} cartas, peligro ${pe}"><span class="n ${n ? '' : 'cero'}">${n}</span><span class="t">${LUGARES[i].n}</span>${pe ? `<span class="pe">${img(mini('peligro')).repeat(pe)}</span>` : ''}</button>`; }).join('');
+    return `<button class="place" data-l="${i}" aria-pressed="${lugarSel === i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${LUGARES[i].n}, ${n} cartas, peligro ${pe}"><span class="n ${n ? '' : 'cero'}">${n}</span><span class="t">${LUGARES[i].n}</span>${pe ? `<span class="pe">${img(mini('peligro')).repeat(pe)}</span>` : ''}</button>`; }).join('');
   v.forEach((p, k) => { const fuera = sitio === 'calle' && G.fuera.includes(p.i), b = fuera ? R.PLACES[G.lugar].slice(1, 3) : [R.BASE[0] + (R.BASE[1] > 70 ? 7 : 0), R.BASE[1] + 1]; h += `<img class="peon ${p.i === YO ? 'yo' : ''}" alt="" src="${peon(p)}" style="left:${b[0] + (k - (v.length - 1) / 2) * 2.6}%;top:${b[1] + (fuera ? -3 : R.BASE[1] > 70 ? 14 : 16)}%">`; });
-  $('pins').innerHTML = h;
+  $('pins').innerHTML = h; encuadra();
   $('map').classList.toggle('elige', !!cur?.mapa);
   $('grupo').innerHTML = G.jug.map(p => { const av = aviso(notas[p.i]), nombre = OFICIOS[p.of].n + (p.i === YO ? ' (tú)' : '');
     const info = [G.turno === p.i && p.vivo && !G.fin ? 'su turno' : '', nombre, p.vivo ? `${p.vida} vidas, ${p.mano.length} cartas` : 'muerto', p.inf && p.vivo ? 'infectado' : '', G.fuera.includes(p.i) && p.vivo ? 'fuera' : '', G.garantia === p.i ? 'con plaza garantizada' : '', notas[p.i] || ''].filter(Boolean).join('. ');
@@ -82,7 +82,7 @@ let destacada = null, encima = null, firmaMano = '';
 const cartaURL = c => { const k = c + '|' + texto(c); return URL_['k' + k] ??= E.anverso({ id: c, n: nom(c), t: CARTAS[c].t, v: ['arma', 'gasto'].includes(CARTAS[c].t) ? CARTAS[c].d : null, x: texto(c) }).toDataURL(); };
 function pintaMano() {
   const caja = $('mano'), mm = $('mesa-mano'), cs = yo.vivo ? yo.mano : [];
-  const W = mm.clientWidth || 600, cw = innerWidth < 900 ? 120 : 160, ch = cw * 1.4, n = cs.length;
+  const W = mm.clientWidth || 600, cw = innerWidth >= 900 ? 160 : innerHeight < 720 ? 96 : 120, ch = cw * 1.4, n = cs.length;
   const firma = cs.map(c => c + texto(c)).join('|') + '|' + W;
   if (firma !== firmaMano) { firmaMano = firma; destacada = encima = null;
     caja.innerHTML = cs.map((c, i) => `<div class="carta" data-c="${i}">${img(cartaURL(c), nom(c) + '. ' + texto(c))}<span class="verbo" hidden></span></div>`).join(''); }
@@ -108,7 +108,27 @@ $('mano').addEventListener('click', e => { const b = e.target.closest('[data-c]'
   destacada = null; if (cur?.toca && cur.mano?.(i) !== false) { cur.toca(i); if (cur) { botones(); pinta(); } else pintaMano(); } else pintaMano(); });
 $('lupa').addEventListener('click', e => { e.stopPropagation(); if (destacada != null) $('mano').children[destacada]?.click(); });
 $('mesa-mano').addEventListener('click', () => { if (destacada != null) { destacada = null; pintaMano(); } });
-addEventListener('resize', () => { if (G) pintaMano(); });
+addEventListener('resize', () => { if (G) { pintaMano(); encuadra(); } });
+/* El plano llena su recuadro (lo que sobra se recorta), centrado en la zona de los lugares.
+   Las etiquetas de los lugares que caen fuera se quedan pegadas al borde, para que siempre se puedan tocar. */
+function encuadra() {
+  const m = $('map'), c = m.querySelector('.capa'), bw = m.clientWidth, bh = m.clientHeight; if (!bw || !bh) return;
+  const k = Math.max(bw / 888, bh / 497), cw = 888 * k, ch = 497 * k;
+  const xs = R.PLACES.map(p => p[1]).concat(R.BASE[0]), ys = R.PLACES.map(p => p[2]).concat(R.BASE[1]);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 200, my = (Math.min(...ys) + Math.max(...ys)) / 200;
+  const ox = Math.min(0, Math.max(bw - cw, bw / 2 - mx * cw)), oy = Math.min(0, Math.max(bh - ch, bh / 2 - my * ch));
+  Object.assign(c.style, { width: cw + 'px', height: ch + 'px', left: ox + 'px', top: oy + 'px' });
+  const puestos = [];
+  [...m.querySelectorAll('.place')].map(el => {
+    const p = R.PLACES[+el.dataset.l], w = el.offsetWidth / 2 + 3, h = el.offsetHeight / 2 + 2;
+    return { el, w, h, x: Math.min(Math.max(p[1] / 100 * cw + ox, w), bw - w), y: Math.min(Math.max(p[2] / 100 * ch + oy, h), bh - h) };
+  }).sort((a, b) => a.y - b.y).forEach(e => {
+    /* si se pisa con una etiqueta ya puesta, baja (o sube, si no cabe) lo justo */
+    for (const o of puestos) if (Math.abs(e.x - o.x) < e.w + o.w && Math.abs(e.y - o.y) < e.h + o.h) e.y = o.y + o.h + e.h > bh - e.h ? o.y - o.h - e.h : o.y + o.h + e.h;
+    e.y = Math.min(Math.max(e.y, e.h), bh - e.h); puestos.push(e);
+    e.el.style.left = (e.x - ox) + 'px'; e.el.style.top = (e.y - oy) + 'px';
+  });
+}
 function di(t, { p = null, foto = null, n = false } = {}) {
   habla = p?.i ?? null;
   $('voz').innerHTML = (foto ? `<img class="d" src="${foto}" alt="">` : p ? img(cara(p.of)) : '') + `<div>${t.split('\n').map(x => `<p>${x}</p>`).join('')}</div>`;
@@ -264,7 +284,7 @@ pulsa('ofis', v => op.of = v < 0 ? null : v); pulsa('nums', v => op.n = v); puls
 $('salir').onclick = () => { if (G?.fin || confirm('¿Dejar esta partida?')) location.reload(); };
 function mesa(mapa) {
   $('inicio').hidden = true; $('mesa').hidden = false; scrollTo(0, 0); R.ponMapa(mapa, $('city')); $('cred').hidden = mapa !== 'barrio';
-  $('map').style.setProperty('--bx', R.BASE[0] + '%'); $('map').style.setProperty('--by', R.BASE[1] + '%'); $('map').scrollLeft = $('city').clientWidth * R.BASE[0] / 100 - $('map').clientWidth / 2;
+  $('map').style.setProperty('--bx', R.BASE[0] + '%'); $('map').style.setProperty('--by', R.BASE[1] + '%'); encuadra();
 }
 if (!RED) $('jugar').onclick = async () => {
   try { localStorage.adm = JSON.stringify(op); } catch {}

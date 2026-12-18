@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Alguien debe morir</title>
 <link rel="icon" href="data:,">
 <script src="estilo.js"></script>
@@ -52,7 +52,7 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .nums{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.nums button{min-width:54px;padding:0 12px;background:var(--tinta);border:2px solid var(--arena2)}
 
 /* mesa: lo importante es el mapa, las cartas y los jugadores; todo cabe en una pantalla */
-#mesa{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);grid-template-areas:"cab" "map" "grupo" "mano" "panel";background:var(--tinta)}
+#mesa{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(110px,1fr) auto auto auto;grid-template-areas:"cab" "map" "grupo" "mano" "panel";background:var(--tinta)}
 
 .lado{display:contents}
 @media(min-width:900px){#mesa{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr) 260px;grid-template-areas:"cab cab" "map lado" "mano lado";max-width:1500px;margin:auto}
@@ -70,10 +70,9 @@ button:disabled{cursor:not-allowed;opacity:.45}
 #veh .pz span{color:var(--arena2);margin-left:2px}
 #botones{display:flex;flex-direction:column;gap:4px}#botones button{min-height:28px;width:30px;background:var(--rojo);border:2px solid var(--crema);color:var(--crema);line-height:20px}#botones button:active{background:var(--amarillo);color:var(--tinta)}
 /* mapa */
-/* fijo y entero: el plano cabe en su recuadro, sin desplazarse */
-.map{grid-area:map;position:relative;overflow:hidden;min-height:0;height:min(calc(100vw * 497 / 888),42dvh);container-type:size;display:grid;place-items:center;background:var(--fondo)}
-@media(min-width:900px){.map{height:auto}}
-.capa{position:relative;width:min(100cqw,calc(100cqh * 888 / 497));aspect-ratio:888/497;overflow:hidden}
+/* fijo: el plano llena su recuadro y se recorta lo que no cabe (lo coloca encuadra() en pantalla.js) */
+.map{grid-area:map;position:relative;overflow:hidden;min-height:0;background:var(--fondo)}
+.capa{position:absolute;left:0;top:0;width:100%;aspect-ratio:888/497;overflow:hidden}
 .cred{position:absolute;right:0;bottom:0;z-index:6;background:var(--tinta);color:var(--arena2);padding:0 4px;font-size:10px;line-height:12px}
 .map canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
 #osc{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at var(--bx,63%) var(--by,51%),#0a102400 0 12%,#0a1024b8 34%);opacity:0;transition:opacity .8s steps(6)}
@@ -93,7 +92,6 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
   #cab{gap:6px}#veh>img{width:104px}#veh .pz{gap:2px}#veh .pz img{width:16px;height:16px}
   .vida{gap:1px}.vida .rt{font-size:16px;margin-right:4px}.vida i{width:7px;height:10px}.vida b{margin-left:3px}
 }
-.place.izq{transform:translate(0,-50%)}.place.der{transform:translate(-100%,-50%)}
 /* grupo: retrato, vida, cartas y lo que sabes */
 #grupo{grid-area:grupo;display:flex;gap:2px;overflow-x:auto;background:var(--tinta);scrollbar-width:none}
 .jug{position:relative;flex:1 0 auto;display:flex;align-items:center;gap:5px;padding:3px 6px 3px 3px;background:var(--tinta2);line-height:18px;min-height:0}
@@ -106,7 +104,8 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 .jug .c{display:flex;align-items:center;gap:4px}.jug .c img{width:10px}
 .jug .av{display:flex;gap:3px}.jug .av img{width:14px}.jug .av .inf{width:10px;height:10px;background:var(--verde);box-shadow:0 0 0 1px var(--crema)}
 /* panel */
-#panel{grid-area:panel;padding:6px 8px 8px;display:flex;flex-direction:column;gap:6px;background:var(--tinta2);overflow:auto;border-top:2px solid var(--tinta);min-height:0}
+#panel{grid-area:panel;padding:6px 8px 8px;display:flex;flex-direction:column;gap:6px;background:var(--tinta2);overflow:auto;border-top:2px solid var(--tinta);min-height:0;height:clamp(150px,26dvh,260px);padding-bottom:max(8px,env(safe-area-inset-bottom))}
+@media(min-width:900px){#panel{height:auto}}
 #voz{display:flex;gap:10px;align-items:flex-start;line-height:22px}
 #voz>img{width:40px;flex:none;box-shadow:0 0 0 2px var(--arena2)}#voz .d{width:40px;box-shadow:none}
 #voz p+p{margin-top:2px}#voz p+p{color:var(--arena2)}
@@ -121,10 +120,11 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 .cara{display:flex;align-items:center;gap:6px;background:var(--tinta);color:var(--crema);box-shadow:0 0 0 2px var(--arena2);padding-right:8px;min-height:38px}
 .cara img{width:40px;border-right:2px solid var(--arena2)}.cara[aria-pressed=true]{background:var(--amarillo);color:var(--tinta)}
 /* mano en abanico */
-.mesa-mano{grid-area:mano;position:relative;height:170px;overflow:hidden;touch-action:manipulation;background:#1d1612;border-top:2px solid var(--tinta2)}
+.mesa-mano{grid-area:mano;position:relative;height:216px;overflow:hidden;touch-action:manipulation;background:#1d1612;border-top:2px solid var(--tinta2)}
 @media(min-width:900px){.mesa-mano{height:auto}}
-.abanico{position:absolute;left:50%;bottom:-62px;width:0;height:0}
-@media(min-width:900px){.abanico{bottom:-24px}}
+.abanico{position:absolute;left:50%;bottom:8px;width:0;height:0}
+@media(max-width:899px) and (max-height:719px){.mesa-mano{height:192px}.abanico{bottom:2px}#panel{height:31dvh;gap:4px}#voz p{font-size:16px;line-height:20px}#voz small{font-size:14px;line-height:18px}#ops .seguir{min-height:40px}.carta{width:96px;height:134px;left:-48px}.carta img{width:96px;height:134px}}
+@media(min-width:900px){.abanico{bottom:10px}}
 .carta{position:absolute;width:120px;height:168px;left:-60px;bottom:0;transform-origin:50% 120%;transition:transform .16s ease-out,filter .16s;cursor:pointer;filter:drop-shadow(0 3px 0 #000a)}
 .carta img{width:120px;height:168px}
 @media(min-width:900px){.carta{width:160px;height:224px;left:-80px}.carta img{width:160px;height:224px}}
