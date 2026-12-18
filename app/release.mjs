@@ -5,7 +5,7 @@
 //   npm.cmd run release -- minor --notes "Mapa nuevo"
 //
 // Qué hace: sube la versión (package.json y versionCode/versionName de Android), compila la APK firmada con la clave
-// de BiblioScan, la copia a ../Alguien debe morir.apk, hace commit y etiqueta vX.Y.Z en el repositorio local y crea la
+// de BiblioScan, la copia a ../Alguien debe morir.apk, hace commit y etiqueta vX.Y.Z, los sube y crea la
 // Release en GitHub (KMN43/alguien-debe-morir) con la APK. Las apps instaladas la verán en «Buscar actualización».
 import { execSync } from 'node:child_process';
 import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -60,6 +60,8 @@ copyFileSync(apk, copia); copyFileSync(apk, join(RAIZ, 'Alguien debe morir.apk')
 run('git add app/package.json app/android/app/build.gradle', { cwd: RAIZ });
 run(`git commit -m "Alguien debe morir ${version}"`, { cwd: RAIZ });
 run(`git tag ${tag}`, { cwd: RAIZ });
+run('git push', { cwd: RAIZ });
+run(`git push origin ${tag}`, { cwd: RAIZ });
 const cuerpo = (notas ? notas + '\n\n' : '') + 'Si ya tienes la app, toca «Buscar actualización» en la pantalla de inicio e instala encima.';
 const notasRuta = join(tmpdir(), `adm-${tag}-notas.md`);
 writeFileSync(notasRuta, cuerpo);
