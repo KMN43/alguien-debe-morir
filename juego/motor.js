@@ -221,7 +221,7 @@ const IA = {
    ui.ev(tipo, datos)      -> aviso para la pantalla; puede devolver una promesa para dar ritmo */
 async function jugar(G, ui) {
   const ev = async (t, d = {}) => { if (ui.ev) await ui.ev(t, d); };
-  const pide = async (p, t, ...a) => p.bot ? IA[t](G, p, ...a) : ui.pide(p, t, ...a);
+  const pide = async (p, t, ...a) => { G.turno = p.i; return p.bot ? IA[t](G, p, ...a) : ui.pide(p, t, ...a); };
 
   async function muere(p, causa) {
     if (!p.vivo) return;
@@ -379,7 +379,7 @@ async function jugar(G, ui) {
 const ser = (G, x) => Array.isArray(x) ? x.map(y => ser(G, y)) : x && typeof x === 'object' ? (G.jug.includes(x) ? { $j: x.i } : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ser(G, v)]))) : x;
 function vista(G, h, todo = false) {
   const suyo = q => todo || q.i === h, tapa = a => a.map(() => '?');
-  return { n: G.n, plazas: G.plazas, noche: G.noche, base: G.base, furgo: G.furgo.slice(), fin: G.fin, garantia: G.garantia, suceso: G.suceso, fuera: G.fuera.slice(), lugar: G.lugar, hoy: { ...G.hoy }, k: G.k,
+  return { n: G.n, plazas: G.plazas, noche: G.noche, base: G.base, furgo: G.furgo.slice(), fin: G.fin, garantia: G.garantia, turno: G.turno, suceso: G.suceso, fuera: G.fuera.slice(), lugar: G.lugar, hoy: { ...G.hoy }, k: G.k,
     mazos: G.mazos.map(m => todo ? m.slice() : tapa(m)),
     jug: G.jug.map(q => ({ i: q.i, of: q.of, vida: q.vida, inf: q.inf, vivo: q.vivo, murio: q.murio, puestas: q.puestas, dio: q.dio, acusoHoy: q.acusoHoy, pidioHoy: q.pidioHoy, pidioMed: q.pidioMed, humano: !q.bot,
       mano: suyo(q) ? q.mano.slice() : tapa(q.mano), meta: suyo(q) ? q.meta : null, amor: suyo(q) ? q.amor : null, gana: G.fin ? q.gana : undefined })) };
