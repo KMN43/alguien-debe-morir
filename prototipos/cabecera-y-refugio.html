@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo · refugio, noches y vida</title>
+<script src="../juego/estilo.js"></script>
+<script src="../juego/fuente.js"></script>
+<script src="../juego/caras.js"></script>
+<script src="../juego/barrio.js"></script>
+<style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--marron:#5d4a38;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e6d6b0;--metal:#8f8878;--rojo:#b3261e;--rojo1:#7c2a20;--amarillo:#e0ae3c;--verde:#6f7f4e;--fondo:#17120f}
+*{box-sizing:border-box}
+body{margin:0;background:#120e0c;color:var(--crema);font:20px/30px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+main{max-width:1260px;margin:auto;padding:16px}
+h1{font-size:30px;line-height:36px;color:var(--amarillo);margin:0 0 4px}
+h2{font-size:24px;margin:28px 0 6px;color:var(--amarillo)}
+p.nota{margin:0 0 10px;color:var(--arena2);font-size:16px;line-height:22px;max-width:900px}
+.fila{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.tel{width:390px;background:var(--tinta2);box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--marron)}
+.tel>.rot{background:var(--amarillo);color:var(--tinta);padding:0 8px;font-size:18px}
+/* ---- cabecera ---- */
+.cab{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:2px solid var(--tinta);line-height:20px}
+.cab .izq{flex:1;min-width:0;display:grid;gap:4px}
+.veh{display:grid;justify-items:center;gap:2px}
+.veh>img{width:78px;image-rendering:pixelated}
+.pz{display:flex;gap:2px;align-items:center}.pz img{width:16px;height:16px;image-rendering:pixelated;object-fit:contain}
+.pz img.no{filter:grayscale(1) brightness(.6) opacity(.55)}
+.pz span{color:var(--arena2);margin-left:2px;font-size:18px}
+.sil>img{filter:drop-shadow(1px 0 0 var(--arena2)) drop-shadow(-1px 0 0 var(--arena2)) drop-shadow(0 1px 0 var(--arena2)) drop-shadow(0 -1px 0 var(--arena2))}
+.pz.sil img.no{filter:grayscale(1) brightness(.6) drop-shadow(1px 0 0 #8f8878) drop-shadow(-1px 0 0 #8f8878) drop-shadow(0 1px 0 #8f8878) drop-shadow(0 -1px 0 #8f8878)}
+.btns{display:grid;gap:4px}.btns b{display:grid;place-items:center;width:30px;height:28px;background:var(--rojo);font-weight:400}
+.horda{background:var(--rojo);color:var(--crema);padding:0 4px 0 2px;white-space:nowrap;display:inline-flex;align-items:center;gap:2px}.horda img{height:16px;image-rendering:pixelated}
+canvas{image-rendering:pixelated}
+/* ---- mapa ---- */
+.mapa{position:relative;height:300px;overflow:hidden;background:var(--fondo)}
+.mapa .capa{position:absolute}
+.mapa .capa img.fondo{width:100%;height:100%;image-rendering:pixelated;display:block}
+.place{position:absolute;transform:translate(-50%,-50%);display:flex;background:var(--tinta);color:var(--crema);box-shadow:0 0 0 2px var(--tinta),3px 3px 0 2px #0008;line-height:16px;font-size:14px;white-space:nowrap}
+.place .n{background:var(--amarillo);color:var(--tinta);padding:0 3px}.place .t{padding:0 3px}
+.refu{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:3px;z-index:3}
+.refu .et{display:flex;align-items:center;gap:4px;background:var(--rojo);color:var(--crema);padding:0 5px 0 3px;font-size:14px;line-height:18px;box-shadow:0 0 0 2px var(--tinta),3px 3px 0 2px #0008}
+.refu .et img{width:14px;image-rendering:pixelated}
+.cuad{display:flex;gap:3px}
+.cuad i{width:9px;height:9px;box-shadow:0 0 0 1px var(--tinta);background:var(--tinta)}
+.cuad i.dentro{background:var(--crema)}
+.cuad i.yo{outline:1px solid var(--amarillo);outline-offset:1px}
+.cuad.color i.dentro{background:var(--c)}
+.fuera-q{position:absolute;transform:translate(-50%,-100%);display:flex;gap:3px;z-index:3}
+.fuera-q i{width:9px;height:9px;background:var(--crema);box-shadow:0 0 0 1px var(--tinta)}
+.z{position:absolute;width:12px;transform:translate(-50%,-50%);image-rendering:pixelated;filter:drop-shadow(0 0 1px #f2e7cc)}
+.peon{position:absolute;width:14px;transform:translate(-50%,-100%);image-rendering:pixelated;filter:drop-shadow(0 0 1px #f2e7cc) drop-shadow(0 0 1px #f2e7cc)}
+.leyenda{font-size:15px;line-height:20px;color:var(--arena2);padding:6px 8px}
+/* ---- vida ---- */
+.vbar{display:flex;align-items:center;gap:4px}
+.vbar .rt{color:var(--crema);margin-right:2px}
+.seg{display:flex;gap:1px;flex:1;max-width:150px}.seg i{flex:1;height:10px;background:var(--tinta)}.seg i.ok{background:var(--v)}
+.vbar b{font-weight:400;color:var(--arena2)}.vbar b small{font-size:.75em;color:var(--metal)}
+.casas{display:flex;gap:1px}.casas i{width:7px;height:10px;background:var(--tinta);clip-path:polygon(50% 0,100% 42%,100% 100%,0 100%,0 42%)}.casas i.ok{background:var(--v)}
+.estado{padding:0 5px;color:var(--tinta);font-size:15px;line-height:18px}
+</style></head><body><main>
+<h1>Prototipo: refugio, noches y vida</h1>
+<p class="nota">Todo a tamaño de móvil (390 px). Es solo un dibujo: aún no está en el juego. Elige una opción de cada bloque y te lo monto.</p>
+
+<h2>1 · El refugio en el mapa, sin fichas</h2>
+<p class="nota">Cuadro rojo con «Refugio» y una casita. Encima, un cuadrado por superviviente: lleno = está dentro, vacío = ha salido. Los muertos no salen. El tuyo lleva un marco amarillo. En el ejemplo hay 5 vivos: 3 dentro y 2 fuera (en el Súper).</p>
+<div class="fila" id="mapas"></div>
+
+<h2>2 · Línea de noches</h2>
+<p class="nota">Lo que hay ahora es la primera. Las demás son propuestas. En todas, la píldora roja es la horda de esta noche (lo que puede sacar la oleada).</p>
+<div class="fila" id="noches"></div>
+
+<h2>3 · Vida del refugio</h2>
+<p class="nota">Ejemplos con el refugio a 12, 6 y 3 de 12. El color cambia: verde, amarillo, rojo.</p>
+<div class="fila" id="vidas"></div>
+
+<h2>4 · Silueta clara en la furgoneta y los suministros</h2>
+<p class="nota">Antes y después. En el después, combustible y llave puestos; batería y correa faltan (siguen en gris, con silueta más apagada).</p>
+<div class="fila" id="sil"></div>
+</main>
+<script>
+const E = window.ESTILO, B = window.BARRIO, CARAS = window.CARAS || {};
+const $ = s => document.querySelector(s);
+const url = cv => cv.toDataURL();
+/* casita de 7x7, la misma idea que las de la vida del refugio */
+const casa = (c = '#f2e7cc') => { const cv = document.createElement('canvas'); cv.width = 7; cv.height = 7; const g = cv.getContext('2d');
+  ['...k...', '..kck..', '.kccck.', 'kcccccK', '.ckkkc.', '.ck.kc.', '.ck.kc.'].forEach((l, y) => [...l].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = ch === 'c' ? c : '#231a16'; g.fillRect(x, y, 1, 1); })); return url(cv); };
+const zombi = (() => { try { const cv = document.createElement('canvas'); const s = E.sprite('zombi'); cv.width = s.width; cv.height = s.height; cv.getContext('2d').drawImage(s, 0, 0); return url(cv); } catch { return ''; } })();
+const frame = (rot, inner, extra = '') => `<div class="tel"><div class="rot">${rot}</div>${inner}${extra}</div>`;
+
+/* ---------- 1. mapas ---------- */
+const W = 900, H = W * (B.alto / B.ancho);
+const sitios = ['Hospital', 'Bomberos', 'Colegio', 'Comisaría', 'Gasolinera', 'Súper', 'Ferretería', 'Desguace'];
+const ox = Math.min(0, Math.max(390 - W, 195 - B.base[0] / 100 * W)), oy = Math.min(0, Math.max(300 - H, 160 - B.base[1] / 100 * H));
+const pos = p => `left:${p[0] / 100 * W + ox}px;top:${p[1] / 100 * H + oy}px`;
+const etiquetas = B.sitios.map((p, i) => `<span class="place" style="${pos(p)}"><span class="n">${[6, 5, 7, 6, 5, 6, 7, 6][i]}</span><span class="t">${sitios[i]}</span></span>`).join('');
+const zs = Array.from({ length: 6 }, (_, i) => { const t = i * 1.1; return `<img class="z" src="${zombi}" style="left:${B.base[0] / 100 * W + ox + Math.cos(t) * 46}px;top:${B.base[1] / 100 * H + oy + Math.sin(t) * 30}px">`; }).join('');
+const capa = inner => `<div class="mapa"><div class="capa" style="left:0;top:0;width:${W}px;height:${H}px;transform:translate(${ox}px,${oy}px)"><img class="fondo" src="${B.img}" alt=""></div><div style="position:absolute;inset:0">${etiquetas}${zs}${inner}</div></div>`;
+const bx = B.base[0] / 100 * W + ox, by = B.base[1] / 100 * H + oy;
+const gente = [{ c: '#4f7f8c', d: 1, yo: 1 }, { c: '#b3261e', d: 1 }, { c: '#6b5a7a', d: 0 }, { c: '#a3b077', d: 1 }, { c: '#e0ae3c', d: 0 }];
+const refu = (clase = '') => `<div class="refu" style="left:${bx}px;top:${by}px"><div class="cuad ${clase}">${gente.map(p => `<i class="${p.d ? 'dentro' : ''} ${p.yo ? 'yo' : ''}" style="--c:${p.c}"></i>`).join('')}</div><div class="et"><img src="${casa()}" alt="">Refugio</div></div>`;
+const sup = B.sitios[5];
+const fueraQ = `<div class="fuera-q" style="left:${sup[0] / 100 * W + ox}px;top:${sup[1] / 100 * H + oy - 10}px"><i></i><i></i></div>`;
+const ahora = (() => { let h = `<img src="${E.refugioIcono}" style="position:absolute;left:${bx}px;top:${by}px;width:29px;transform:translate(-50%,-60%);image-rendering:pixelated">`;
+  try { const pw = window.ARTE; } catch {} return h; })();
+$('#mapas').innerHTML = [
+  frame('Ahora', capa(ahora), '<div class="leyenda">Icono de casa; las fichas de cada uno van al lado.</div>'),
+  frame('A · Cuadrados claros', capa(refu()), '<div class="leyenda">Lleno = dentro. Simple y se lee de un vistazo.</div>'),
+  frame('B · Cuadrados del color de cada uno', capa(refu('color')), '<div class="leyenda">Cada cuadrado con el color de su personaje: se sabe quién falta.</div>'),
+  frame('C · A + quién ha salido, en el lugar', capa(refu() + fueraQ), '<div class="leyenda">Los que salen aparecen como cuadrados encima del lugar al que han ido.</div>'),
+].join('');
+
+/* ---------- cabecera común ---------- */
+const piezas = ['combustible', 'bateria', 'llave', 'correa'], puestas = ['combustible', 'llave'];
+const veh = (sil = false) => `<div class="veh ${sil ? 'sil' : ''}"><img src="${E.furgoMini}" alt=""><div class="pz ${sil ? 'sil' : ''}">${piezas.map(c => `<img class="${puestas.includes(c) ? '' : 'no'}" src="${E.PIEZA16[c]}">`).join('')}<span>4</span></div></div>`;
+const btns = '<div class="btns"><b>≡</b><b>?</b></div>';
+const cab = (izq, sil = false) => `<div class="cab"><div class="izq">${izq}</div>${veh(sil)}${btns}</div>`;
+const vidaAhora = (n = 12) => `<div class="vbar"><span class="rt">Refugio</span><span class="casas" style="--v:${n <= 3 ? '#b3261e' : n <= 6 ? '#e0ae3c' : '#6f7f4e'}">${Array.from({ length: 12 }, (_, i) => `<i class="${i < n ? 'ok' : ''}"></i>`).join('')}</span><b>${n}<small>/12</small></b></div>`;
+const horda = (a = 3, b = 8) => `<span class="horda"><img src="${zombi}">${a}-${b}</span>`;
+
+/* ---------- 2. noches ---------- */
+const lienzo = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return [cv, cv.getContext('2d')]; };
+const pistaAhora = n => { const cv = E.pista(n); cv.style.height = '28px'; return url(cv); };
+/* B: casillas numeradas */
+const casillas = (n, total = 10) => Array.from({ length: total }, (_, i) => { const k = i + 1;
+  const st = k < n ? 'background:#7c2a20;color:#e6d6b0' : k === n ? 'background:#e0ae3c;color:#231a16' : 'background:#231a16;color:#8f8878';
+  return `<span style="${st};width:17px;height:18px;display:inline-grid;place-items:center;font-size:13px;line-height:18px">${k < n ? '×' : k}</span>`; }).join('');
+/* C: barra de amenaza: crece con la oleada */
+const amenaza = (n, a, b, top = 20) => `<span style="display:flex;align-items:center;gap:4px;flex:1"><span style="white-space:nowrap">Noche ${n}</span><span style="flex:1;height:10px;background:#231a16;box-shadow:0 0 0 1px #5d4a38;position:relative;max-width:110px"><span style="position:absolute;inset:0 auto 0 0;width:${Math.min(100, b / top * 100)}%;background:linear-gradient(90deg,#7c2a20,#b3261e)"></span></span></span>`;
+/* D: el zombi se acerca a la casa: una casilla por noche, la casa al final */
+const acerca = (n, total = 10) => { const [cv, g] = lienzo(total * 8 + 14, 14); for (let k = 1; k <= total; k++) { g.fillStyle = k <= n ? '#b3261e' : '#5d4a38'; g.fillRect((k - 1) * 8 + 2, 6, 5, 3); }
+  const im = new Image(); return `<span style="position:relative;display:inline-block;height:28px;width:${(total * 8 + 14) * 2}px"><img src="${url(cv)}" style="height:28px;image-rendering:pixelated"><img src="${zombi}" style="position:absolute;height:22px;left:${(n - 1) * 16 - 2}px;top:-6px;image-rendering:pixelated"><img src="${casa('#e6d6b0')}" style="position:absolute;right:0;top:4px;height:18px;image-rendering:pixelated"></span>`; };
+const fila1 = inner => `<div style="display:flex;align-items:center;gap:6px">${inner}</div>`;
+$('#noches').innerHTML = [
+  frame('Ahora', cab(fila1(`<img src="${pistaAhora(3)}" style="height:28px">N3 ${horda()}`) + vidaAhora()), '<div class="leyenda">Línea de puntos con el zombi encima, «N3» y la horda.</div>'),
+  frame('A · Casillas de noches', cab(fila1(`<span style="display:flex;gap:1px">${casillas(3)}</span>${horda()}`) + vidaAhora()), '<div class="leyenda">Una casilla por noche: tachadas las pasadas, en amarillo la de hoy. Se ve cuánto lleváis.</div>'),
+  frame('B · Noche y amenaza', cab(fila1(`${amenaza(3, 3, 8)}${horda()}`) + vidaAhora()), '<div class="leyenda">«Noche 3» en texto y una barra roja que crece con la fuerza de la horda. Lo importante: cuánto aprieta.</div>'),
+  frame('C · El zombi se acerca', cab(fila1(`${acerca(3)}${horda()}`) + vidaAhora()), '<div class="leyenda">El zombi avanza una casilla por noche hacia la casa. Más visual, pero no hay un final fijo.</div>'),
+].join('');
+
+/* ---------- 3. vida ---------- */
+const col = n => n <= 3 ? '#b3261e' : n <= 6 ? '#e0ae3c' : '#6f7f4e';
+const est = n => n <= 3 ? 'A PUNTO DE CAER' : n <= 6 ? 'DAÑADO' : 'AGUANTA';
+const vA = n => `<div class="vbar"><span class="rt">Refugio</span><span class="seg" style="--v:${col(n)}">${Array.from({ length: 12 }, (_, i) => `<i class="${i < n ? 'ok' : ''}"></i>`).join('')}</span><b>${n}<small>/12</small></b></div>`;
+const vB = n => `<div class="vbar"><img src="${casa(col(n))}" style="width:21px;image-rendering:pixelated"><b style="color:${col(n)};font-size:24px">${n}</b><small style="color:#8f8878">/12</small><span class="estado" style="background:${col(n)}">${est(n)}</span></div>`;
+const vC = n => `<div class="vbar"><span class="rt" style="display:flex;align-items:center;gap:3px"><img src="${casa()}" style="width:14px;image-rendering:pixelated"></span><span style="flex:1;max-width:170px;height:14px;background:#231a16;box-shadow:0 0 0 1px #5d4a38;position:relative"><span style="position:absolute;inset:0 auto 0 0;width:${n / 12 * 100}%;background:${col(n)}"></span><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:14px;line-height:14px;color:#f2e7cc;text-shadow:1px 1px 0 #231a16">${n}/12</span></span></div>`;
+const tres = f => [12, 6, 3].map(n => `<div style="padding:4px 8px">${f(n)}</div>`).join('');
+$('#vidas').innerHTML = [
+  frame('Ahora', tres(vidaAhora), '<div class="leyenda">12 casitas pequeñas.</div>'),
+  frame('A · Barra por tramos', tres(vA), '<div class="leyenda">Igual que ahora pero en barra: más fácil de contar a ojo.</div>'),
+  frame('B · Casita, número y estado', tres(vB), '<div class="leyenda">Casita del color del estado, número grande y una palabra: aguanta, dañado, a punto de caer.</div>'),
+  frame('C · Barra con el número dentro', tres(vC), '<div class="leyenda">Una sola barra continua con «6/12» dentro. La más compacta.</div>'),
+].join('');
+
+/* ---------- 4. silueta ---------- */
+$('#sil').innerHTML = [
+  frame('Ahora', cab(fila1(`N3 ${horda()}`) + vidaAhora(), false)),
+  frame('Con silueta clara', cab(fila1(`N3 ${horda()}`) + vidaAhora(), true)),
+].join('');
+</script></body></html>

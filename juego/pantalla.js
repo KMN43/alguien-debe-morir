@@ -34,17 +34,20 @@ const mini = n => obj('m_' + n);
 const aviso = t => !t ? '' : t.startsWith('Le viste') ? 'ojo' : t === 'Tiene la correa' ? 'correa' : t.startsWith('Intentó') ? 'peligro' : 'diana';
 function pinta() {
   const ola = A.ola(G), v = A.vivos(G), max = A.AJUSTES.base;
-  const firmaL = [G.noche, ola].join(); if ($('linea').dataset.f !== firmaL) { $('linea').dataset.f = firmaL; const ln = E.pista(Math.max(1, G.noche)); ln.removeAttribute('style');
-    $('linea').replaceChildren(ln); $('linea').insertAdjacentHTML('beforeend', `<span title="Noche">N${Math.max(1, G.noche)}</span><span class="horda" title="Fuerza de la oleada de esta noche"><img src="${R.spr('zombie')}" alt="Horda">${Math.max(0, ola + 1)}-${Math.max(0, ola + 6)}</span>`); }
+  const firmaL = [G.noche, ola].join(); if ($('linea').dataset.f !== firmaL) { $('linea').dataset.f = firmaL;
+    const hoy = Math.max(1, G.noche), desde = Math.max(1, hoy - 5);
+    $('linea').innerHTML = `<span class="rt">Noches</span><span class="casillas" aria-label="Noche ${hoy}">${Array.from({ length: 8 }, (_, k) => { const n = desde + k; return `<i class="${n < hoy ? 'pasada' : n === hoy ? 'hoy' : ''}">${n < hoy ? '×' : n}</i>`; }).join('')}</span>`
+      + `<span class="horda" title="Fuerza de la oleada de esta noche"><img src="${R.spr('zombie')}" alt="Horda">${Math.max(0, ola + 1)}-${Math.max(0, ola + 6)}</span>`; }
   $('vida').className = 'vida ' + (G.base <= 3 ? 'baja' : G.base <= 6 ? 'media' : ''); $('vida').setAttribute('aria-label', `Refugio: ${G.base} de ${max}`);
-  $('vida').innerHTML = '<span class="rt">Refugio</span>' + Array.from({ length: max }, (_, i) => `<i class="${i < G.base ? 'ok' : ''}"></i>`).join('') + `<b>${G.base}<small>/${max}</small></b>`;
+  $('vida').innerHTML = '<span class="rt">Refugio</span><span class="tramos">' + Array.from({ length: max }, (_, i) => `<i class="${i < G.base ? 'ok' : ''}"></i>`).join('') + `</span><b>${G.base}<small>/${max}</small></b>`;
   const firmaV = G.furgo.join() + G.plazas; if ($('veh').dataset.f !== firmaV) { $('veh').dataset.f = firmaV; if (!$('hfurgo').hidden) pintaFurgo(); if (!$('hrefugio').hidden) pintaRefugio();
     $('veh').innerHTML = img(E.furgoMini, 'Vehículo') + `<div class="pz">${PIEZAS.map(c => `<img class="${G.furgo.includes(c) ? 'ok' : ''}" src="${E.PIEZA16[c] || obj(c)}" alt="${nom(c)}${G.furgo.includes(c) ? ', puesta' : ', falta'}" title="${nom(c)}">`).join('')}<span title="Plazas">${G.plazas}</span><img src="${mini('plaza')}" alt="plazas" style="width:12px;filter:none"></div>`; }
   let h = ''; for (let i = 0; i < Math.min(Math.max(ola, 1) + 2, 34); i++) { const t = i * 2.4, d = 1.05 + i % 4 * .2; h += `<img class="z" alt="" src="${R.spr('zombie')}" style="left:${R.BASE[0] + Math.cos(t) * 9 * d}%;top:${R.BASE[1] + Math.sin(t) * (R.BASE[1] > 70 ? 11 : 15) * d}%">`; }
-  h += `<button type="button" class="base" data-base style="left:${R.BASE[0]}%;top:${R.BASE[1]}%" aria-label="Ver el refugio">${img(E.refugioIcono || R.spr('garage'), 'El refugio')}</button>`;
+  const fuera = p => sitio === 'calle' && G.fuera.includes(p.i), cuad = ps => ps.map(p => `<i class="${p.i === YO ? 'yo' : ''}"></i>`).join('');
+  h += `<button type="button" class="base" data-base style="left:${R.BASE[0]}%;top:${R.BASE[1]}%" aria-label="Ver el refugio: ${v.filter(p => !fuera(p)).length} de ${v.length} dentro"><span class="cuad">${v.map(p => `<i class="${fuera(p) ? '' : 'dentro'} ${p.i === YO ? 'yo' : ''}"></i>`).join('')}</span><span class="et"><i class="casa"></i>Refugio</span></button>`;
   h += R.PLACES.map((p, i) => { const n = G.mazos[i].length, pe = LUGARES[i].peligro;
-    return `<button class="place" data-l="${i}" aria-pressed="${lugarSel === i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${LUGARES[i].n}, ${n} cartas, peligro ${pe}"><span class="n ${n ? '' : 'cero'}">${n}</span><span class="t">${LUGARES[i].n}</span>${pe ? `<span class="pe">${img(mini('peligro')).repeat(pe)}</span>` : ''}</button>`; }).join('');
-  v.forEach((p, k) => { const fuera = sitio === 'calle' && G.fuera.includes(p.i), b = fuera ? R.PLACES[G.lugar].slice(1, 3) : [R.BASE[0] + (R.BASE[1] > 70 ? 7 : 0), R.BASE[1] + 1]; h += `<img class="peon ${p.i === YO ? 'yo' : ''}" alt="" src="${peon(p)}" style="left:${b[0] + (k - (v.length - 1) / 2) * 2.6}%;top:${b[1] + (fuera ? -3 : R.BASE[1] > 70 ? 14 : 16)}%">`; });
+    return `<button class="place" data-l="${i}" aria-pressed="${lugarSel === i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${LUGARES[i].n}, ${n} cartas, peligro ${pe}"><span class="n ${n ? '' : 'cero'}">${n}</span>${sitio === 'calle' && G.lugar === i && G.fuera.length ? `<span class="quien" aria-hidden="true">${cuad(v.filter(fuera))}</span>` : ''}<span class="t">${LUGARES[i].n}</span>${pe ? `<span class="pe">${img(mini('peligro')).repeat(pe)}</span>` : ''}</button>`; }).join('');
+  /* sin fichas: quién está dentro lo dicen los cuadrados del refugio, y quién ha salido, los del lugar */
   $('pins').innerHTML = h; encuadra();
   $('map').classList.toggle('elige', !!cur?.mapa);
   $('grupo').innerHTML = G.jug.map(p => { const av = aviso(notas[p.i]), nombre = OFICIOS[p.of].n + (p.i === YO ? ' (tú)' : '');
