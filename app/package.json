@@ -1,6 +1,6 @@
 {
   "name": "alguien-debe-morir",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "Alguien debe morir para Android: solo contra la IA, o de anfitrión para jugar en persona con los móviles de los amigos.",
   "scripts": {
