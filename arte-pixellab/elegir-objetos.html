@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elegir objetos · Alguien debe morir</title><style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--crema:#f2e7cc;--arena2:#e6d6b0;--rojo:#b3261e;--amarillo:#e0ae3c;--marron:#5d4a38}
+body{margin:0;background:var(--tinta);color:var(--crema);font:16px/1.4 system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--tinta);border-bottom:2px solid var(--marron);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:2}
+h1{font-size:18px;margin:0;flex:1}
+button{font:inherit;cursor:pointer;border:0;padding:8px 14px;background:var(--rojo);color:var(--crema)}
+main{max-width:900px;margin:auto;padding:12px 16px 80px}
+.it{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--tinta2)}
+.op{display:flex;gap:10px;flex-wrap:wrap}
+.v{background:var(--tinta2);border:3px solid var(--marron);padding:4px;color:var(--arena2);display:grid;justify-items:center;gap:2px}
+.v img{width:96px;height:96px;image-rendering:pixelated;display:block}
+.v[aria-pressed=true]{border-color:var(--amarillo);background:#4a3a20;color:var(--amarillo)}
+.v.otra{width:110px;font-size:13px;align-content:center;text-align:center}
+textarea{width:100%;box-sizing:border-box;background:var(--tinta2);color:var(--crema);border:1px solid var(--marron);font:inherit;font-size:14px;margin-top:6px;min-height:32px}
+#salida{width:100%;min-height:160px}
+.n{font-weight:600}.n small{display:block;color:var(--arena2);font-weight:400}
+</style></head><body>
+<header><h1>Elige un dibujo para cada objeto</h1><span id="cuenta"></span><button id="exportar">Exportar JSON</button></header>
+<main><p>Toca la versión que quieres. Vienen marcadas mis favoritas. «Regenerar» pide otra tanda para ese objeto; escribe en la nota qué cambiarías.</p>
+<div id="lista"></div><h2>Respuesta</h2><textarea id="salida" readonly placeholder="Pulsa «Exportar JSON»"></textarea></main>
+<script>
+const ITEMS=[{"id": "cuchillo", "n": "Cuchillo", "v": [{"l": "A", "f": "objetos/o0.png"}, {"l": "B", "f": "objetos/o1.png"}, {"l": "C", "f": "objetos/o2.png"}], "fav": "A"}, {"id": "bate", "n": "Bate", "v": [{"l": "A", "f": "objetos/o3.png"}, {"l": "B", "f": "objetos/o4.png"}, {"l": "C", "f": "objetos/o5.png"}], "fav": "C"}, {"id": "hacha", "n": "Hacha", "v": [{"l": "A", "f": "objetos/o6.png"}, {"l": "B", "f": "objetos/o7.png"}, {"l": "C", "f": "objetos/o8.png"}], "fav": "A"}, {"id": "pistola", "n": "Pistola", "v": [{"l": "A", "f": "objetos/o9.png"}, {"l": "B", "f": "objetos/o10.png"}, {"l": "C", "f": "objetos/o11.png"}], "fav": "A"}, {"id": "escopeta", "n": "Escopeta", "v": [{"l": "A", "f": "objetos/o12.png"}, {"l": "B", "f": "objetos/o13.png"}, {"l": "C", "f": "objetos/o14.png"}], "fav": "A"}, {"id": "molotov", "n": "Molotov", "v": [{"l": "A", "f": "objetos/o15.png"}, {"l": "B", "f": "objetos/o16.png"}, {"l": "C", "f": "objetos/o17.png"}], "fav": "B"}, {"id": "adrenalina", "n": "Adrenalina", "v": [{"l": "A", "f": "objetos/o18.png"}, {"l": "B", "f": "objetos/o19.png"}, {"l": "C", "f": "objetos/o20.png"}], "fav": "A"}, {"id": "tablones", "n": "Tablones", "v": [{"l": "A", "f": "objetos/o21.png"}, {"l": "B", "f": "objetos/o22.png"}, {"l": "C", "f": "objetos/o23.png"}], "fav": "B"}, {"id": "alambrada", "n": "Alambrada", "v": [{"l": "A", "f": "objetos/o24.png"}, {"l": "B", "f": "objetos/o25.png"}, {"l": "C", "f": "objetos/o26.png"}], "fav": "A"}, {"id": "medicinas", "n": "Medicinas", "v": [{"l": "A", "f": "objetos/o27.png"}, {"l": "B", "f": "objetos/o28.png"}, {"l": "C", "f": "objetos/o29.png"}], "fav": "A"}, {"id": "vendas", "n": "Vendas", "v": [{"l": "A", "f": "objetos/o30.png"}, {"l": "B", "f": "objetos/o31.png"}, {"l": "C", "f": "objetos/o32.png"}], "fav": "A"}, {"id": "linterna", "n": "Linterna", "v": [{"l": "A", "f": "objetos/o33.png"}, {"l": "B", "f": "objetos/o34.png"}, {"l": "C", "f": "objetos/o35.png"}], "fav": "A"}, {"id": "mochila", "n": "Mochila", "v": [{"l": "A", "f": "objetos/o36.png"}, {"l": "B", "f": "objetos/o37.png"}, {"l": "C", "f": "objetos/o38.png"}], "fav": "A"}, {"id": "chaleco", "n": "Chaleco", "v": [{"l": "A", "f": "objetos/o39.png"}, {"l": "B", "f": "objetos/o40.png"}, {"l": "C", "f": "objetos/o41.png"}], "fav": "A"}, {"id": "plano", "n": "Plano", "v": [{"l": "A", "f": "objetos/o42.png"}, {"l": "B", "f": "objetos/o43.png"}], "fav": "A"}, {"id": "whisky", "n": "Whisky", "v": [{"l": "A", "f": "objetos/o44.png"}, {"l": "B", "f": "objetos/o45.png"}, {"l": "C", "f": "objetos/o46.png"}], "fav": "A"}, {"id": "diario", "n": "Diario", "v": [{"l": "A", "f": "objetos/o47.png"}, {"l": "B", "f": "objetos/o48.png"}, {"l": "C", "f": "objetos/o49.png"}], "fav": "C"}, {"id": "trasto", "n": "Trasto", "v": [{"l": "A", "f": "objetos/o50.png"}, {"l": "B", "f": "objetos/o51.png"}], "fav": "A"}, {"id": "combustible", "n": "Combustible", "v": [{"l": "A", "f": "objetos/o52.png"}, {"l": "B", "f": "objetos/o53.png"}, {"l": "C", "f": "objetos/o54.png"}], "fav": "A"}, {"id": "bateria", "n": "Batería", "v": [{"l": "A", "f": "objetos/o55.png"}, {"l": "B", "f": "objetos/o56.png"}, {"l": "C", "f": "objetos/o57.png"}], "fav": "A"}, {"id": "llave", "n": "Llave inglesa", "v": [{"l": "A", "f": "objetos/o58.png"}, {"l": "B", "f": "objetos/o59.png"}, {"l": "C", "f": "objetos/o60.png"}], "fav": "A"}, {"id": "correa", "n": "Correa de distribución", "v": [{"l": "A", "f": "objetos/o61.png"}, {"l": "B", "f": "objetos/o62.png"}, {"l": "C", "f": "objetos/o63.png"}], "fav": "A"}];
+const est=JSON.parse(localStorage.eleccionObjetos||'{}');
+ITEMS.forEach(i=>{est[i.id]??={elige:i.fav,nota:''}});
+const guarda=()=>{localStorage.eleccionObjetos=JSON.stringify(est);document.getElementById('cuenta').textContent=Object.values(est).filter(e=>e.elige==='regenerar').length+' para regenerar'};
+const lista=document.getElementById('lista');
+lista.innerHTML=ITEMS.map(i=>`<div class="it" data-id="${i.id}"><div class="n">${i.n}<small>${i.id}</small></div><div><div class="op">${i.v.map(v=>`<button class="v" data-l="${v.l}"><img src="${v.f}" alt="${i.n} ${v.l}">${v.l}</button>`).join('')}<button class="v otra" data-l="regenerar">↻ Regenerar</button></div><textarea placeholder="Nota (opcional)">${est[i.id].nota}</textarea></div></div>`).join('');
+const pinta=()=>document.querySelectorAll('.it').forEach(d=>d.querySelectorAll('.v').forEach(b=>b.setAttribute('aria-pressed',est[d.dataset.id].elige===b.dataset.l)));
+lista.addEventListener('click',e=>{const b=e.target.closest('.v');if(!b)return;est[b.closest('.it').dataset.id].elige=b.dataset.l;pinta();guarda()});
+lista.addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA'){est[e.target.closest('.it').dataset.id].nota=e.target.value;guarda()}});
+document.getElementById('exportar').onclick=async()=>{const r={};ITEMS.forEach(i=>{r[i.id]=est[i.id].nota?{elige:est[i.id].elige,nota:est[i.id].nota}:est[i.id].elige});
+const t=JSON.stringify(r,null,1);const s=document.getElementById('salida');s.value=t;s.scrollIntoView();
+try{await navigator.clipboard.writeText(t);document.getElementById('exportar').textContent='Copiado ✓'}catch{s.select()}};
+pinta();guarda();
+</script></body></html>

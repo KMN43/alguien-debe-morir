@@ -62,11 +62,28 @@ button:disabled{cursor:not-allowed;opacity:.45}
 #cab .noches{display:grid;gap:4px;flex:1;min-width:0}
 #cab .fila1{display:flex;align-items:center;gap:6px}
 #cab .fila1 canvas{height:28px;width:auto;flex:none}
-.horda{background:var(--rojo);color:var(--crema);padding:0 4px;white-space:nowrap}
+.horda{background:var(--rojo);color:var(--crema);padding:0 4px 0 2px;white-space:nowrap;display:inline-flex;align-items:center;gap:2px}.horda img{height:16px;image-rendering:pixelated}
+#refugio{overflow:auto;padding:10px 14px 14px;display:grid;gap:8px}#refugio .fondo{width:100%;max-width:600px;margin:auto;display:block;image-rendering:pixelated}
+#refugio .cifras{display:flex;flex-wrap:wrap;gap:6px}#refugio .cifras span{background:var(--tinta);padding:2px 8px}#refugio .cifras b{font-weight:400;color:var(--amarillo)}#refugio .cifras .horda b{color:var(--crema)}
+#refugio h3{margin:4px 0 0;font-size:inherit;font-weight:400;color:var(--arena2)}#refugio p{margin:0}#refugio p b{font-weight:400;color:var(--amarillo)}
+#refugio ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+#refugio li{display:flex;align-items:center;gap:8px;background:var(--tinta);padding:4px 6px}#refugio li img{width:40px;flex:none}
+#refugio li b{font-weight:400;display:block}#refugio li small{color:var(--arena2);line-height:1.1;display:block}
+#refugio li.fuera{opacity:.75}#refugio li.muerto{opacity:.45}#refugio li.muerto img{filter:grayscale(1)}
+#furgo{overflow:auto;padding:10px 14px 14px;display:grid;gap:10px}
+#furgo .grande{width:100%;max-width:420px;margin:auto;image-rendering:pixelated;display:block}
+#furgo ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#furgo li{display:flex;align-items:center;gap:10px;background:var(--tinta);padding:6px 8px}
+#furgo li img{width:48px;height:48px;image-rendering:pixelated;flex:none}
+#furgo li.falta img{filter:grayscale(1) brightness(.6) opacity(.6)}
+#furgo li b{font-weight:400;display:block}#furgo li small{color:var(--arena2)}
+#furgo li .est{margin-left:auto;padding:0 6px;white-space:nowrap}#furgo li.ok .est{background:var(--verde);color:var(--tinta)}#furgo li.falta .est{background:var(--rojo);color:var(--crema)}
+#furgo p{margin:0;color:var(--arena2)}
+.vida b small{font-size:.75em;color:var(--metal)}
 .vida{display:flex;align-items:center;gap:2px}.vida .rt{margin-right:6px;color:var(--crema)}.vida i{width:10px;height:12px;background:var(--tinta);clip-path:polygon(50% 0,100% 42%,100% 100%,0 100%,0 42%)}.vida i.ok{background:var(--verde)}.vida.media i.ok{background:var(--amarillo)}.vida.baja i.ok{background:var(--rojo)}
 .vida b{font-weight:400;margin-left:4px;color:var(--arena2)}
-#veh{display:grid;justify-items:center;gap:2px;flex:none}#veh>img{width:128px;margin-bottom:-4px}
-#veh .pz{display:flex;gap:3px;align-items:center}#veh .pz img{width:20px;height:20px;object-fit:contain;filter:grayscale(1) brightness(.6) opacity(.55)}#veh .pz img.ok{filter:none}
+#veh{display:grid;justify-items:center;gap:2px;flex:none;background:none;border:0;padding:0;min-height:0;color:inherit;font:inherit;cursor:zoom-in}#veh>img{width:117px;image-rendering:pixelated;margin-bottom:-2px}
+#veh .pz{display:flex;gap:3px;align-items:center}#veh .pz img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;filter:grayscale(1) brightness(.6) opacity(.55)}#veh .pz img.ok{filter:none}
 #veh .pz span{color:var(--arena2);margin-left:2px}
 #botones{display:flex;flex-direction:column;gap:4px}#botones button{min-height:28px;width:30px;background:var(--rojo);border:2px solid var(--crema);color:var(--crema);line-height:20px}#botones button:active{background:var(--amarillo);color:var(--tinta)}
 /* mapa */
@@ -81,15 +98,15 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .place .n{background:var(--amarillo);color:var(--tinta);padding:0 5px}.place .n.cero{background:var(--metal)}
 .place .t{padding:0 5px}.place .pe{display:flex;gap:2px;align-items:center;padding-right:5px}.place .pe img{width:14px}
 button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.place:hover .t,.place[aria-pressed=true] .t{background:var(--crema);color:var(--tinta)}
-.base{position:absolute;transform:translate(-50%,-60%);z-index:3}.base img{width:44px;filter:drop-shadow(2px 2px 0 #0008)}
+.base{position:absolute;transform:translate(-50%,-60%);z-index:3;background:none;border:0;padding:0;min-height:0;cursor:zoom-in}.base img{image-rendering:pixelated}.base img{width:58px;filter:drop-shadow(2px 2px 0 #0008)}
 .z{position:absolute;width:18px;transform:translate(-50%,-50%);z-index:2}
 .z,.peon{filter:drop-shadow(0 0 1px #f2e7cc) drop-shadow(0 0 1px #f2e7cc)}
 .peon{position:absolute;width:20px;transform:translate(-50%,-100%);z-index:4;transition:left .6s steps(8),top .6s steps(8)}.peon.yo{width:24px;z-index:5}
 /* en el móvil el plano entero es pequeño: etiquetas más pequeñas, y las de los bordes no se salen */
 @media(max-width:899px){
   .place{line-height:16px;font-size:14px}.place .n,.place .t{padding:0 3px}.place .pe img{width:10px}.place .pe{gap:1px;padding-right:3px}
-  .base img{width:30px}.peon{width:14px}.peon.yo{width:17px}.z{width:12px}
-  #cab{gap:6px}#veh>img{width:104px}#veh .pz{gap:2px}#veh .pz img{width:16px;height:16px}
+  .base img{width:29px}.peon{width:14px}.peon.yo{width:17px}.z{width:12px}
+  #cab{gap:6px}#veh>img{width:78px}#veh .pz{gap:2px}#veh .pz img{width:16px;height:16px}
   .vida{gap:1px}.vida .rt{font-size:16px;margin-right:4px}.vida i{width:7px;height:10px}.vida b{margin-left:3px}
 }
 /* grupo: retrato, vida, cartas y lo que sabes */
@@ -172,7 +189,7 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 <main id="mesa" hidden>
   <header id="cab">
     <div class="noches"><div class="fila1" id="linea"></div><div class="vida" id="vida" role="img"></div></div>
-    <div id="veh"></div>
+    <button id="veh" type="button" aria-label="Ver el vehículo"></button>
     <div id="botones"><button id="verdiario" title="Lo que ha pasado" aria-label="Lo que ha pasado">≡</button><button id="verayuda" title="Cómo se juega" aria-label="Cómo se juega">?</button></div>
   </header>
   <div class="map" id="map"><div class="capa"><canvas id="city" width="480" height="320"></canvas><div id="pins"></div><div id="osc"></div><span class="cred" id="cred" hidden>© OpenStreetMap</span></div></div>
@@ -184,6 +201,8 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 </main>
 <section class="hoja sheet" id="hdiario" hidden><div class="tit">LO QUE HA PASADO <button data-cierra>✕</button></div><div id="diario"></div></section>
 <section class="hoja sheet" id="hayuda" hidden><div class="tit">CÓMO SE JUEGA <button data-cierra>✕</button></div><div class="ayuda" id="ayuda"></div><div style="padding:0 14px 12px"><button class="ticket p" id="salir">Dejar la partida</button></div></section>
+<section class="hoja sheet" id="hfurgo" hidden><div class="tit">EL VEHÍCULO <button data-cierra>✕</button></div><div id="furgo"></div></section>
+<section class="hoja sheet" id="hrefugio" hidden><div class="tit">EL REFUGIO <button data-cierra>✕</button></div><div id="refugio"></div></section>
 <div id="lupa" hidden><img alt=""><span class="verbo" hidden></span></div>
 <div id="fin" hidden role="dialog" aria-label="Final de la partida"></div>
 

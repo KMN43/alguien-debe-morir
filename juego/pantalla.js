@@ -35,13 +35,13 @@ const aviso = t => !t ? '' : t.startsWith('Le viste') ? 'ojo' : t === 'Tiene la 
 function pinta() {
   const ola = A.ola(G), v = A.vivos(G), max = A.AJUSTES.base;
   const firmaL = [G.noche, ola].join(); if ($('linea').dataset.f !== firmaL) { $('linea').dataset.f = firmaL; const ln = E.pista(Math.max(1, G.noche)); ln.removeAttribute('style');
-    $('linea').replaceChildren(ln); $('linea').insertAdjacentHTML('beforeend', `<span>N${G.noche}</span><span class="horda" title="Fuerza de la oleada">${Math.max(0, ola + 1)}-${Math.max(0, ola + 6)}</span>`); }
+    $('linea').replaceChildren(ln); $('linea').insertAdjacentHTML('beforeend', `<span title="Noche">N${Math.max(1, G.noche)}</span><span class="horda" title="Fuerza de la oleada de esta noche"><img src="${R.spr('zombie')}" alt="Horda">${Math.max(0, ola + 1)}-${Math.max(0, ola + 6)}</span>`); }
   $('vida').className = 'vida ' + (G.base <= 3 ? 'baja' : G.base <= 6 ? 'media' : ''); $('vida').setAttribute('aria-label', `Refugio: ${G.base} de ${max}`);
-  $('vida').innerHTML = '<span class="rt">Refugio</span>' + Array.from({ length: max }, (_, i) => `<i class="${i < G.base ? 'ok' : ''}"></i>`).join('') + `<b>${G.base}</b>`;
-  const firmaV = G.furgo.join() + G.plazas; if ($('veh').dataset.f !== firmaV) { $('veh').dataset.f = firmaV;
-    $('veh').innerHTML = img(furgoURL ??= E.furgo().toDataURL(), 'Vehículo') + `<div class="pz">${PIEZAS.map(c => `<img class="${G.furgo.includes(c) ? 'ok' : ''}" src="${obj(c)}" alt="${nom(c)}${G.furgo.includes(c) ? ', puesta' : ', falta'}" title="${nom(c)}">`).join('')}<span title="Plazas">${G.plazas}</span><img src="${mini('plaza')}" alt="plazas" style="width:12px;filter:none"></div>`; }
+  $('vida').innerHTML = '<span class="rt">Refugio</span>' + Array.from({ length: max }, (_, i) => `<i class="${i < G.base ? 'ok' : ''}"></i>`).join('') + `<b>${G.base}<small>/${max}</small></b>`;
+  const firmaV = G.furgo.join() + G.plazas; if ($('veh').dataset.f !== firmaV) { $('veh').dataset.f = firmaV; if (!$('hfurgo').hidden) pintaFurgo(); if (!$('hrefugio').hidden) pintaRefugio();
+    $('veh').innerHTML = img(E.furgoMini, 'Vehículo') + `<div class="pz">${PIEZAS.map(c => `<img class="${G.furgo.includes(c) ? 'ok' : ''}" src="${E.PIEZA16[c] || obj(c)}" alt="${nom(c)}${G.furgo.includes(c) ? ', puesta' : ', falta'}" title="${nom(c)}">`).join('')}<span title="Plazas">${G.plazas}</span><img src="${mini('plaza')}" alt="plazas" style="width:12px;filter:none"></div>`; }
   let h = ''; for (let i = 0; i < Math.min(Math.max(ola, 1) + 2, 34); i++) { const t = i * 2.4, d = 1.05 + i % 4 * .2; h += `<img class="z" alt="" src="${R.spr('zombie')}" style="left:${R.BASE[0] + Math.cos(t) * 9 * d}%;top:${R.BASE[1] + Math.sin(t) * (R.BASE[1] > 70 ? 11 : 15) * d}%">`; }
-  h += `<div class="base" style="left:${R.BASE[0]}%;top:${R.BASE[1]}%">${img(R.spr('garage'), 'El refugio')}</div>`;
+  h += `<button type="button" class="base" data-base style="left:${R.BASE[0]}%;top:${R.BASE[1]}%" aria-label="Ver el refugio">${img(E.refugioIcono || R.spr('garage'), 'El refugio')}</button>`;
   h += R.PLACES.map((p, i) => { const n = G.mazos[i].length, pe = LUGARES[i].peligro;
     return `<button class="place" data-l="${i}" aria-pressed="${lugarSel === i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${LUGARES[i].n}, ${n} cartas, peligro ${pe}"><span class="n ${n ? '' : 'cero'}">${n}</span><span class="t">${LUGARES[i].n}</span>${pe ? `<span class="pe">${img(mini('peligro')).repeat(pe)}</span>` : ''}</button>`; }).join('');
   v.forEach((p, k) => { const fuera = sitio === 'calle' && G.fuera.includes(p.i), b = fuera ? R.PLACES[G.lugar].slice(1, 3) : [R.BASE[0] + (R.BASE[1] > 70 ? 7 : 0), R.BASE[1] + 1]; h += `<img class="peon ${p.i === YO ? 'yo' : ''}" alt="" src="${peon(p)}" style="left:${b[0] + (k - (v.length - 1) / 2) * 2.6}%;top:${b[1] + (fuera ? -3 : R.BASE[1] > 70 ? 14 : 16)}%">`; });
@@ -56,10 +56,30 @@ function pinta() {
   pintaMano();
 }
 let furgoURL = null, avisoT;
+/* El refugio por dentro: quién está, quién ha salido y con qué se defiende */
+function pintaRefugio() {
+  if (!G) return; const v = A.vivos(G), dentro = v.filter(p => !G.fuera.includes(p.i)), fuera = v.filter(p => G.fuera.includes(p.i)), muertos = G.jug.filter(p => !p.vivo);
+  const ola = A.ola(G), pres = A.presencia(G, dentro), max = A.AJUSTES.base;
+  const quien = (p, est) => `<li class="${est}"><img src="${cara(p.of)}" alt=""><span><b>${OFICIOS[p.of].n}${p.i === YO ? ' (tú)' : ''}</b><small>${est === 'muerto' ? 'Muerto' : est === 'fuera' ? 'Fuera, saqueando' : `Dentro: +${1 + (p.of === 4 ? 2 : 0)} de defensa`}</small></span></li>`;
+  const mias = yo?.vivo ? yo.mano.filter(c => CARTAS[c].b) : [];
+  $('refugio').innerHTML = (E.refugioFondo ? `<img class="fondo" src="${E.refugioFondo}" alt="Dentro del refugio">` : '')
+    + `<div class="cifras"><span>Refugio <b>${G.base}/${max}</b></span><span>Defensa sin cartas <b>${pres}</b></span><span class="horda">Horda esta noche&nbsp;<b>${Math.max(0, ola + 1)}-${Math.max(0, ola + 6)}</b></span></div>`
+    + `<h3>Quién está</h3><ul>${dentro.map(p => quien(p, 'dentro')).join('')}${fuera.map(p => quien(p, 'fuera')).join('')}${muertos.map(p => quien(p, 'muerto')).join('')}</ul>`
+    + `<h3>Tus cartas para defender</h3><p>${mias.length ? mias.map(c => `${nom(c)} <b>+${CARTAS[c].b}</b>`).join(' · ') : 'Ninguna.'} Las de los demás son secretas: se aportan boca abajo por la noche.</p>`;
+}
+/* La furgoneta en grande: qué piezas tiene y cuáles faltan */
+function pintaFurgo() {
+  if (!G) return; const faltan = PIEZAS.filter(c => !G.furgo.includes(c));
+  $('furgo').innerHTML = `<img class="grande" src="${E.furgoPNG}" alt="El vehículo">`
+    + `<p>${faltan.length ? `Faltan ${faltan.length} de ${PIEZAS.length} piezas para arrancar.` : 'Tiene todas las piezas: puede arrancar.'} Hay ${G.plazas} plazas para ${A.vivos(G).length} vivos.</p>`
+    + `<ul>${PIEZAS.map(c => { const ok = G.furgo.includes(c); return `<li class="${ok ? 'ok' : 'falta'}"><img src="${obj(c)}" alt=""><span><b>${nom(c)}</b><small>${CARTAS[c].x}</small></span><span class="est">${ok ? 'Puesta' : 'Falta'}</span></li>`; }).join('')}</ul>`;
+}
 /* Tocar un jugador o el objetivo cuenta lo que sabes, encima de la mano */
 const cuenta = t => { $('aviso-mano').hidden = false; $('aviso-mano').textContent = t; $('aviso-mano').dataset.fijo = 1; clearTimeout(avisoT); avisoT = setTimeout(() => { delete $('aviso-mano').dataset.fijo; pintaMano(); }, 3500); };
 $('grupo').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) cuenta(b.title); });
 $('objetivo').addEventListener('click', e => { e.stopPropagation(); cuenta(METAS[yo.meta].n + '. ' + $('objetivo').title); });
+$('veh').addEventListener('click', () => { pintaFurgo(); $('hfurgo').hidden = false; });
+$('map').addEventListener('click', e => { if (e.target.closest('[data-base]')) { pintaRefugio(); $('hrefugio').hidden = false; } });
 for (const [b, h] of [['verdiario', 'hdiario'], ['verayuda', 'hayuda']]) $(b).onclick = () => { $(h).hidden = !$(h).hidden; if (h === 'hdiario') $('diario').scrollTop = 1e6; };
 document.querySelectorAll('[data-cierra]').forEach(b => b.onclick = () => b.closest('.hoja').hidden = true);
 
