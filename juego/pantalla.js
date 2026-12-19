@@ -280,7 +280,9 @@ function botones() {
 $('ops').onclick = e => { const b = e.target.closest('[data-o]'); if (!b || !cur) return; const o = cur.vis[b.dataset.o]; if (o.f) { o.f(); botones(); pinta(); } else cur.fin(o.v); };
 addEventListener('keydown', e => { if (e.key === 'Enter' && cur && !e.target.closest('button,input,select')) { const b = $('ops').querySelector('.seguir:not(:disabled)'); if (b) { e.preventDefault(); b.click(); } } });
 $('pins').onclick = e => { const b = e.target.closest('[data-l]'); if (b && cur?.mapa) { cur.mapa(+b.dataset.l); if (cur) { botones(); pinta(); } } };
-const sigue = (t, o) => rapido || repaso || cur ? pausa(cur ? 900 : 1) : elige(t, [{ t: 'Seguir', v: 1, sig: 1 }], o);
+const sigue = (t, o) => rapido || repaso || cur ? pausa(cur ? 900 : 1) : mirando() ? pausa(1800) : elige(t, [{ t: 'Seguir', v: 1, sig: 1 }], o);
+/* muerto: mira la partida sin botones (en red no se le espera; jugando solo, si eligió verla) */
+const mirando = () => !!(yo && !yo.vivo && G && !G.fin);
 const otros = (f = () => true) => A.vivos(G).filter(p => p.i !== YO && f(p));
 const quien = (t, ps, volver = 'Volver') => elige(t, [...ps.map(p => ({ j: p.i, v: p.i })), ...(volver ? [{ t: volver, k: 'p', v: null }] : [])]);
 /* elegir varias cartas de la mano */
@@ -476,7 +478,7 @@ async function enRed() {
       for (let i = 0; i < cola.length;) if (cola[i].lado) lado(cola.splice(i, 1)[0]); else i++;
       v = await PIDE[m.t](...[yo, ...vive(m.a)]); abierta = null; }
     repaso = false;
-    if (!m.hecho) { m.hecho = true; await api('resp', { seq: m.seq, v }); quieto = setTimeout(() => { if (!cola.length && !$('ops').querySelector('button')) esperando('Esperando a los demás…'); }, 500); }
+    if (!m.hecho && !m.mira) { m.hecho = true; await api('resp', { seq: m.seq, v }); quieto = setTimeout(() => { if (!cola.length && !$('ops').querySelector('button')) esperando('Esperando a los demás…'); }, 500); }
   }
   let abierta = null;
   /* un aviso mientras tienes una pregunta abierta: se ve sin cerrarla */

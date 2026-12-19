@@ -3,7 +3,7 @@
 Juego de zombis con N-1 plazas: versión física y versión digital de prueba (sola contra IA, en pareja con un móvil cada uno, y un archivo único para compartir). Responde en español.
 
 ## Comprobar los cambios
-- `node prueba.js 300` y `node prueba-red.js 300` en `juego/`: reglas, y que en pareja no se filtre nada privado.
+- `node prueba.js 300`, `node prueba-red.js 300` y `node prueba-muertos.js` en `juego/`: reglas, que en pareja no se filtre nada privado y que un muerto que deja el móvil no atasque la partida.
 - En pantalla: servidor `alguien-debe-morir` del navegador integrado (puerto 8840) y, en la consola de `juego/index.html`, `await (await import('./prueba-pantalla.js')).default(semilla)`. Pareja: `node servidor.js --local` y `prueba-pareja.js` desde `http://localhost:8841/qr`.
 - Mirar cada cambio visual en móvil: `Ver como en el móvil.html` (o `?tactil` en la dirección para jugar a toques).
 - Después, `python empaquetar.py` regenera `Alguien debe morir.html`.

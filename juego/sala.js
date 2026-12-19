@@ -40,9 +40,10 @@ function crearSala(A, ficha) {
     gente.forEach((h, i) => { h.asiento = i; h.log = []; h.esperas = new Map(); h.abiertas = new Map(); });
     avisaSala();
     const sigue = () => { if (sala.gid !== gid) throw Error('partida terminada'); };
-    /* quien tiene una pregunta abierta recibe los avisos sin que se le espere: así las fases a la vez no se atascan */
+    /* quien tiene una pregunta abierta recibe los avisos sin que se le espere: así las fases a la vez no se atascan.
+       A los muertos tampoco se les espera: miran la partida, que sigue sin ellos */
     const ui = sala.ui = {
-      async ev(t, d) { sigue(); await Promise.all(gente.map(h => { const m = { k: 'ev', t, d: A.redacta(G, t, d, h.asiento), v: A.vista(G, h.asiento, t === 'fin') }; if (h.abiertas.size) { m.lado = true; manda(h, m); return null; } return espera(h, m); })); },
+      async ev(t, d) { sigue(); await Promise.all(gente.map(h => { const m = { k: 'ev', t, d: A.redacta(G, t, d, h.asiento), v: A.vista(G, h.asiento, t === 'fin') }; if (h.abiertas.size) { m.lado = true; manda(h, m); return null; } if (!G.jug[h.asiento].vivo) { m.mira = true; manda(h, m); return null; } return espera(h, m); })); },
       async pide(p, t, ...a) {
         sigue(); const h = gente[p.i];
         /* a los demás no se les dice a quién se espera (delataría quién puede robar) */
