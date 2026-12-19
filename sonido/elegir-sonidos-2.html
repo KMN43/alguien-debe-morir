@@ -60,7 +60,7 @@ const S = [
   ['fase', 'Cambio de fase', 'Más corto, suave y con eco', ['Campana grave con eco', 'Gong apagado con eco'], 'fase-1'],
   ['noche', 'Noche', 'Sirena de mal rollo, tipo «La purga»', ['Sirena que sube y baja', 'Sirena antiaérea arrancando'], null],
 ];
-const SIR = [['a', 'Arranque lento, aullido alto sostenido y caída'], ['b', 'Sirena lejana sobre las casas, mucho eco'], ['c', 'Toque de queda: sube, se mantiene y baja']];
+const SIR = [['a', 'Arranque lento, aullido alto sostenido y caída'], ['b', 'Sirena lejana sobre las casas, mucho eco'], ['c', 'Toque de queda: sube, se mantiene y baja'], ['b-corta', 'La B ajustada: sube el doble de rápido y dura 3 s (la del juego)']];
 const B = [['dia', 'De día · C1 acústica', 'bucle-dia.ogg'], ['noche', 'De noche · D2 asedio', 'bucle-noche.ogg']];
 const est = Object.assign({ notas: {} }, JSON.parse(localStorage.eleccionSonidos2 || '{}'));
 S.forEach(([k]) => { if (!(k in est)) est[k] = 'a'; }); if (!('sirena' in est)) est.sirena = null;

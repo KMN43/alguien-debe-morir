@@ -1,5 +1,5 @@
 {
- "nota": "Elección de Jorge (primera y segunda ronda). La sirena de la noche, pendiente de la tercera ronda (parecida a la de «La purga»).",
+ "nota": "Elección de Jorge (tres rondas). Sirena: la B de la tercera ronda con la subida al doble de rápido y más corta (sirena-b-corta.wav, recortada con ffmpeg).",
  "efectos": {
   "dado": "dado-a.wav",
   "golpe": "golpe-b.wav",
@@ -13,7 +13,7 @@
   "motor": "motor-1.wav",
   "fase": "fase-b.wav",
   "amanecer": "amanecer-1.wav",
-  "sirena": "noche-a.wav",
+  "sirena": "sirena-b-corta.wav",
   "ganar": "ganar-1.wav",
   "perder": "perder-1.wav"
  },
