@@ -83,16 +83,16 @@ details .dentro a{font-size:14px}
 <script>
 /* e: hecha · marcha · lista · espera · (vacío) más adelante */
 const AHORA = [
-  { t: 'Sonidos y música de fondo', e: 'marcha', f: 'PixelLab, 90 generaciones', u: 'sonido/elegir-sonidos.html',
-    l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['', 'Meter los elegidos en el juego, con botón de silencio y volumen']] },
+  { t: 'Sonidos y música de fondo', e: 'marcha', f: 'PixelLab, unas 125 generaciones', u: 'sonido/elegir-sonidos-2.html',
+    l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['ok', 'Primera ronda elegida: música C1 de día y D2 de noche, ya en bucle sin cortes'], ['ok', 'Rehechos con PixelLab los 9 sonidos con nota (A y B de cada uno)'], ['ok', 'En el juego: efectos en cada momento, música que cambia de noche, botón de silencio (sin publicar)'], ['', 'Segunda ronda: elegir entre las versiones rehechas']] },
 ];
 const DECIDIR = [
-  { t: 'Sonidos y música', e: 'espera', p: 'Escuchar la galería y elegir: un sonido por momento (o ninguno), la música de fondo y, si quieres, otra para la noche.', u: 'sonido/elegir-sonidos.html' },
+  { t: 'Sonidos, segunda ronda', e: 'espera', p: 'Elegir entre las versiones rehechas de los 9 sonidos con nota y escuchar la música en bucle. Mientras, el juego usa la versión A.', u: 'sonido/elegir-sonidos-2.html' },
   { t: 'Mapa según dónde juguéis', e: 'espera', p: 'Visto bueno para bajar datos de OpenStreetMap y empezar la primera fase del mapa por ubicación.' },
   { t: 'Ideas del grupo', e: 'espera', p: 'Sabotear en secreto las salidas a saquear. Poder atacar a otros jugadores. Pendientes de valorar.' },
 ];
 const PLAN = [
-  { t: 'Sonido en el juego', e: 'lista', p: 'Cuando elijas en la galería: sonidos por momento, música de fondo en bucle, botón de silencio que se recuerda.' },
+  { t: 'Publicar el sonido', e: 'lista', p: 'Cuando elijas la segunda ronda: cambiar elegidos.json, regenerar y publicar la 0.1.10.' },
   { t: 'Mapa según dónde juguéis', e: '', p: 'El refugio donde esté el anfitrión (GPS al crear la partida, o elegido antes en un mapa), zona de unos 3 km, ocho lugares reales que encajen aunque no haya hospital o comisaría. Las Fuentes y la ciudad inventada siguen como opción. Con el estilo del juego: humo, daños, barricadas y ciclo de día y noche.' },
   { t: 'Ojo del plano', e: '', p: 'En un lugar mirado con el plano, un ojo a la izquierda que al tocarlo muestra la lista de sus cartas.' },
   { t: 'Psicópata', e: '', p: 'Difícil a propósito; revisarlo cuando haya partidas reales.' },
@@ -126,7 +126,7 @@ const FASES = [
 const ARTE = [
   ['Objetos de las cartas', 'arte-pixellab/elegir-objetos.html'], ['Iconos de fase', 'arte-pixellab/elegir-fases.html'], ['Dados', 'arte-pixellab/elegir-dados.html'],
   ['Cabecera y refugio', 'arte-pixellab/elegir-cabecera-refugio.html'], ['Refugio: base', 'prototipos/refugio-base.html'], ['Cabecera y refugio (prototipo)', 'prototipos/cabecera-y-refugio.html'],
-  ['Votación en vivo', 'prototipos/votacion-en-vivo.html'], ['Señal de fase', 'prototipos/senal-de-fase.html'], ['Dados (animación)', 'prototipos/dados.html'], ['Finales', 'prototipos/finales.html'], ['Guía de estilo', 'guia-estilo/index.html'], ['Sonidos y música', 'sonido/elegir-sonidos.html'],
+  ['Votación en vivo', 'prototipos/votacion-en-vivo.html'], ['Señal de fase', 'prototipos/senal-de-fase.html'], ['Dados (animación)', 'prototipos/dados.html'], ['Finales', 'prototipos/finales.html'], ['Guía de estilo', 'guia-estilo/index.html'], ['Sonidos y música', 'sonido/elegir-sonidos.html'], ['Sonidos, 2ª ronda', 'sonido/elegir-sonidos-2.html'],
 ];
 const DECIDIDO = [
   ['Barricada', 'Sin tope; lo aportado se queda hasta romperse'], ['Bombero', 'Carga 2; el traje evita la infección de la primera herida'], ['Cargar', 'Máximo 2 y mínimo 1; para más está la mochila'],
@@ -136,6 +136,7 @@ const DECIDIDO = [
   ['Refugio en el mapa', 'Etiqueta roja con casita y cuadrados; los que salen, en su lugar'], ['Noches y vida', 'Casillas con «Noches»; vida en barra por tramos'],
   ['Señal de fase', 'Opción D, iconos monocromos de PixelLab'], ['Dados', 'Hueso para jugadores, rojo para zombis; animación C'], ['Finales', 'Huida B y caída A'],
   ['Mapa por ubicación', 'De las dos formas (GPS o elegido antes), unos 3 km, y los mapas fijos se quedan'], ['Actualizaciones', 'Desde GitHub, como BiblioScan'],
+  ['Música', 'C1 acústica de día, D2 asedio de noche'], ['Sonidos', 'Dado, golpe, herida (corte), mordisco, muerte, horda sin gruñidos, barricada rota, martillazos, tuercas, motor al huir, cambio de fase, amanecer, sirena de noche, ganar y perder. Sin sonido: voto, «Listo», carta y curar'],
 ];
 const $ = s => document.querySelector(s);
 const ul = l => `<ul>${l.map(x => Array.isArray(x) ? `<li class="${x[0]}">${x[1]}</li>` : `<li class="ok">${x}</li>`).join('')}</ul>`;

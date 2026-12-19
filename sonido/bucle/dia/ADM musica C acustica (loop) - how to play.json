@@ -1,0 +1,9 @@
+{
+  "name": "ADM musica C acustica (loop)",
+  "files": {
+    "intro": "ADM musica C acustica (loop) - intro.ogg",
+    "loop": "ADM musica C acustica (loop) - loop.ogg",
+    "outro": "ADM musica C acustica (loop) - outro.ogg"
+  },
+  "how_to_play": "Play intro once, then loop on repeat: it repeats without a gap. To end the music, play outro when a repeat of loop ends."
+}

@@ -131,6 +131,7 @@ button:disabled{cursor:not-allowed;opacity:.45}
 #veh .pz{display:flex;gap:3px;align-items:center}#veh .pz img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;filter:grayscale(1) brightness(.6) drop-shadow(1px 0 0 var(--metal)) drop-shadow(-1px 0 0 var(--metal)) drop-shadow(0 1px 0 var(--metal)) drop-shadow(0 -1px 0 var(--metal))}#veh .pz img.ok{filter:drop-shadow(1px 0 0 var(--arena2)) drop-shadow(-1px 0 0 var(--arena2)) drop-shadow(0 1px 0 var(--arena2)) drop-shadow(0 -1px 0 var(--arena2))}
 #veh .pz span{color:var(--arena2);margin-left:2px}
 #botones{display:flex;flex-direction:column;gap:4px}#botones button{min-height:28px;width:30px;background:var(--rojo);border:2px solid var(--crema);color:var(--crema);line-height:20px}#botones button:active{background:var(--amarillo);color:var(--tinta)}
+#versonido{display:grid;place-items:center;padding:0}#versonido .tacha{display:none}#versonido.no .tacha{display:inline}#versonido.no .ondas{display:none}#versonido.no{background:var(--tinta2)}
 /* mapa */
 /* fijo: el plano llena su recuadro y se recorta lo que no cabe (lo coloca encuadra() en pantalla.js) */
 .map{grid-area:map;position:relative;overflow:hidden;min-height:0;background:var(--fondo)}
@@ -240,7 +241,7 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
   <header id="cab">
     <div class="noches"><div class="fila1" id="linea"></div><div class="vida" id="vida" role="img"></div></div>
     <button id="veh" type="button" aria-label="Ver el vehículo"></button>
-    <div id="botones"><button id="verdiario" title="Lo que ha pasado" aria-label="Lo que ha pasado">≡</button><button id="verayuda" title="Cómo se juega" aria-label="Cómo se juega">?</button></div>
+    <div id="botones"><button id="versonido" aria-label="Sonido"><svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M1 4h2v4H1zM3 4h1V3h1V2h1v8H5V9H4V8H3z"/><path class="ondas" fill="currentColor" d="M8 4h1v4H8zM10 3h1v6h-1z"/><path class="tacha" fill="currentColor" d="M8 4h1v1H8zM9 5h1v2H9zM10 4h1v1h-1zM8 7h1v1H8zM10 7h1v1h-1z"/></svg></button><button id="verdiario" title="Lo que ha pasado" aria-label="Lo que ha pasado">≡</button><button id="verayuda" title="Cómo se juega" aria-label="Cómo se juega">?</button></div>
   </header>
   <nav id="fases" aria-label="Fase de la ronda"></nav>
   <div class="map" id="map"><div class="capa"><canvas id="city" width="480" height="320"></canvas><div id="pins"></div><div id="osc"></div><span class="cred" id="cred" hidden>© OpenStreetMap</span></div></div>
@@ -260,6 +261,8 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 <script src="barrio.js"></script>
 <script src="arte.js"></script>
 <script src="motor.js"></script>
+<script src="sonido-datos.js"></script>
+<script src="sonido.js"></script>
 <script src="pantalla.js"></script>
 </body>
 </html>

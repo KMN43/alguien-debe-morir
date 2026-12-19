@@ -1,0 +1,9 @@
+{
+  "name": "ADM musica D noche asedio (take 2) (loop)",
+  "files": {
+    "intro": "ADM musica D noche asedio (take 2) (loop) - intro.ogg",
+    "loop": "ADM musica D noche asedio (take 2) (loop) - loop.ogg",
+    "outro": "ADM musica D noche asedio (take 2) (loop) - outro.ogg"
+  },
+  "how_to_play": "Play intro once, then loop on repeat: it repeats without a gap. To end the music, play outro when a repeat of loop ends."
+}

@@ -14,6 +14,7 @@ Juego de zombis con N-1 plazas: versión física y versión digital de prueba (s
 - La sala de red está en `juego/sala.js` y la usan los dos servidores: `servidor.js` (PC) y la app (`anfitrion.html` + `puente.js` + `ServidorSala.java`). Un cambio en la sala va ahí, no en los servidores.
 - Repositorio propio y local (`git init` aquí); el de BiblioScan, que es público, ignora esta carpeta. Ni claves en git.
 - Mapas de barrios reales: fuera del repositorio de código, pero pueden ir dentro de la APK publicada en GitHub (Jorge: «nadie sabe dónde vivo, no es privado ni preocupante»).
+- Sonido: `juego/sonido.js` (Web Audio, botón de silencio) y `juego/sonido-datos.js`, que se genera: cambia `sonido/elegidos.json` y ejecuta `python sonido/construir.py` (ffmpeg). Los candidatos (`sonido/candidatos/`, fuera de git) se bajan con `sonido/urls*.txt`.
 - Las decisiones van en la ficha de Kosmodrom (`01 Projects/Alguien debe morir.md`): solo las de Jorge, no propuestas mías. Él lleva la iniciativa creativa.
 
 ## Diseño

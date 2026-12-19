@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alguien debe morir · sonidos, segunda ronda</title>
+<script src="../juego/fuente.js"></script>
+<style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--marron:#5d4a38;--crema:#f2e7cc;--arena2:#e6d6b0;--metal:#8f8878;--rojo:#b3261e;--amarillo:#e0ae3c;--verde:#6f7f4e;--azul:#4f7f8c}
+*{box-sizing:border-box}
+body{margin:0;background:#120e0c;color:var(--crema);font:17px/24px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+header{position:sticky;top:0;z-index:5;background:var(--tinta);display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:2px solid var(--marron);flex-wrap:wrap}
+h1{margin:0;font-size:26px;line-height:30px;color:var(--amarillo);flex:1}
+header .vol{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--arena2)}
+main{max-width:980px;margin:auto;padding:14px 16px 60px}
+h2{font-size:22px;line-height:28px;color:var(--amarillo);margin:24px 0 4px}
+.ayuda{font-size:14px;line-height:20px;color:var(--arena2);margin:0 0 10px}
+.fila{background:var(--tinta2);display:grid;grid-template-columns:200px 1fr;gap:12px;padding:10px 12px;margin-bottom:6px;align-items:center}
+.fila .q b{font-weight:400;display:block}.fila .q small{font-size:13px;line-height:17px;color:var(--metal);display:block}
+.ops{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch}
+.op{display:flex;align-items:stretch;background:var(--tinta);box-shadow:inset 0 0 0 2px var(--marron)}
+.op.si{box-shadow:inset 0 0 0 2px var(--amarillo);background:#4a3a1c}
+.op button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:6px 10px}
+.op .play{border-right:2px solid var(--marron);color:var(--amarillo);min-width:40px}
+.op.suena .play{background:var(--amarillo);color:var(--tinta)}
+.op .pick{font-size:14px;line-height:18px;text-align:left;max-width:300px}
+.op .pick em{font-style:normal;color:var(--metal);display:block;font-size:12px;line-height:15px}
+.op.ning .pick{color:var(--metal)}
+.fila.m{grid-template-columns:200px 1fr}
+.btn{font:inherit;background:var(--rojo);color:var(--crema);border:0;padding:6px 14px;cursor:pointer}
+.btn.b{background:none;box-shadow:inset 0 0 0 2px var(--marron)}
+textarea{width:100%;height:220px;background:var(--tinta);color:var(--crema);border:0;font:14px/18px monospace;padding:10px;margin-top:10px}
+.nota{width:100%;font:13px/18px 'ADM Pixel',monospace;background:var(--tinta);color:var(--crema);border:0;box-shadow:inset 0 0 0 2px var(--marron);padding:3px 6px;margin-top:6px}
+@media(max-width:640px){.fila,.fila.m{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Sonidos · segunda ronda</h1>
+<label class="vol">Volumen <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7"></label>
+<button class="btn b" id="todos">Escuchar mi selección</button>
+<button class="btn" id="exportar">Exportar JSON</button></header>
+<main>
+<p class="ayuda">Los sonidos que llevaban nota, rehechos según lo que pediste: dos versiones nuevas (A y B) y la de la primera ronda para comparar. Los demás ya están elegidos. Al acabar, «Exportar JSON» y me lo pegas.</p>
+<h2>Música en bucle</h2>
+<p class="ayuda">La parte que se repite sin cortes de la C1 (de día) y la D2 (de noche). Pulsa ▶ y déjala sonar para oír el salto del final al principio.</p>
+<div id="bucles"></div>
+<h2>Sonidos rehechos</h2>
+<div id="sonidos"></div>
+<h2>Exportar</h2>
+<button class="btn" id="exportar2">Exportar JSON</button>
+<textarea id="salida" placeholder="Aquí sale el JSON para pegármelo"></textarea>
+</main>
+<script>
+const S = [
+  ['dado', 'Dado', 'Más corto y más bajo', ['Un clac suave y rueda poco', 'Golpe apagado en tapete'], 'dado-1'],
+  ['golpe', 'Golpe', 'Más corto, duro y seco', ['Bate, golpe seco', 'Impacto seco y corto'], 'golpe-1'],
+  ['herida', 'Herida', 'Un corte de filo, daño instantáneo', ['Tajo metálico', 'Cuchillo, corte húmedo'], 'herida-1'],
+  ['mordisco', 'Mordisco', 'Sin gruñido, solo el mordisco y corto', ['Mordisco crujiente', 'Mordisco y desgarro'], 'mordisco-1'],
+  ['horda', 'Horda', 'La 2 pero sin gruñidos', ['Golpes en la puerta tapiada', 'Golpes y arañazos en los tablones'], 'horda-2'],
+  ['barricada', 'Poner barricada', 'Tres martillazos secos, más espaciados', ['Tres golpes con pausas', 'Tres golpes cada medio segundo'], 'barricada-1'],
+  ['tuercas', 'Poner pieza', 'Ruido de apretar tuercas (la huida usa el motor 1)', ['Llave de carraca', 'Llave inglesa con roce'], null],
+  ['fase', 'Cambio de fase', 'Más corto, suave y con eco', ['Campana grave con eco', 'Gong apagado con eco'], 'fase-1'],
+  ['noche', 'Noche', 'Sirena de mal rollo, tipo «La purga»', ['Sirena que sube y baja', 'Sirena antiaérea arrancando'], null],
+];
+const B = [['dia', 'De día · C1 acústica', 'bucle-dia.ogg'], ['noche', 'De noche · D2 asedio', 'bucle-noche.ogg']];
+const est = Object.assign({ notas: {} }, JSON.parse(localStorage.eleccionSonidos2 || '{}'));
+S.forEach(([k]) => { if (!(k in est)) est[k] = 'a'; });
+const guarda = () => localStorage.eleccionSonidos2 = JSON.stringify(est);
+const $ = s => document.querySelector(s);
+let audio = null, sonando = null;
+function toca(src, el, bucle) {
+  if (audio) { audio.pause(); sonando?.classList.remove('suena'); }
+  if (sonando === el) { sonando = null; return; }
+  audio = new Audio(src); audio.loop = !!bucle; audio.volume = +$('#vol').value; audio.play(); sonando = el; el.classList.add('suena');
+  audio.onended = () => { el.classList.remove('suena'); if (sonando === el) sonando = null; };
+}
+$('#vol').oninput = e => { if (audio) audio.volume = +e.target.value; };
+const op = (sel, src, t, sub, on) => `<div class="op ${sel ? 'si' : ''} ${src ? '' : 'ning'}">${src ? `<button class="play" data-src="${src}" aria-label="Escuchar">▶</button>` : ''}<button class="pick" data-on='${on}'>${t}${sub ? `<em>${sub}</em>` : ''}</button></div>`;
+function pinta() {
+  $('#bucles').innerHTML = B.map(([k, n, f]) => `<div class="fila"><div class="q"><b>${n}</b><small>Se repite sola</small></div><div class="ops"><div class="op"><button class="play" data-src="candidatos/${f}" data-bucle="1" aria-label="Escuchar">▶</button><button class="pick" disabled>Escuchar en bucle</button></div></div></div>`).join('');
+  $('#sonidos').innerHTML = S.map(([k, n, nota, desc, antes]) => `<div class="fila"><div class="q"><b>${n}</b><small>${nota}</small></div><div><div class="ops">${
+    ['a', 'b'].map((v, i) => op(est[k] === v, `candidatos/${k}-${v}.wav`, `${v.toUpperCase()} · ${desc[i]}`, '', JSON.stringify([k, v]))).join('')
+  }${antes ? op(est[k] === 'antes', `candidatos/${antes}.wav`, 'La de la 1ª ronda', '', JSON.stringify([k, 'antes'])) : ''}${op(est[k] === 0, null, 'Ninguno', '', JSON.stringify([k, 0]))}</div><input class="nota" data-k="${k}" placeholder="Nota (opcional)" value="${(est.notas[k] || '').replace(/"/g, '&quot;')}"></div></div>`).join('');
+}
+document.addEventListener('click', e => {
+  const p = e.target.closest('.play'); if (p) return toca(p.dataset.src, p.closest('.op'), p.dataset.bucle);
+  const k = e.target.closest('.pick'); if (k && k.dataset.on) { const [c, v] = JSON.parse(k.dataset.on); est[c] = v; guarda(); pinta(); sonando = null; }
+});
+document.addEventListener('input', e => { if (e.target.classList.contains('nota')) { est.notas[e.target.dataset.k] = e.target.value; guarda(); } });
+$('#todos').onclick = async () => { for (const [k, , , , antes] of S) { if (!est[k]) continue; const a = new Audio(est[k] === 'antes' ? `candidatos/${antes}.wav` : `candidatos/${k}-${est[k]}.wav`); a.volume = +$('#vol').value; await new Promise(r => { a.onended = r; a.onerror = r; a.play(); setTimeout(r, 4500); }); } };
+const exporta = async () => { const r = {}; S.forEach(([k]) => { r[k] = est.notas[k] ? { elige: est[k], nota: est.notas[k] } : est[k]; }); const t = JSON.stringify(r, null, 1); $('#salida').value = t; $('#salida').scrollIntoView(); try { await navigator.clipboard.writeText(t); } catch {} };
+$('#exportar').onclick = $('#exportar2').onclick = exporta;
+pinta();
+</script>
+</body></html>
