@@ -53,8 +53,18 @@ function pintaFase() {
     c.innerHTML = `<img src="${E.FASES[k]}" alt=""><b>${FASE6[i][1].toUpperCase()}</b><small>${QUE[k]()}</small>`;
     requestAnimationFrame(() => c.classList.add('ve')); so(k === 'amanecer' ? 'amanecer' : k === 'noche' ? 'sirena' : 'fase'); clearTimeout(cartelT); cartelT = setTimeout(() => c.classList.remove('ve'), 1500);
   }
-  if (k && !G.fin && !rapido) window.SONIDO?.musica(k === 'noche' ? 'noche' : 'dia');
+  musicaFase(k);
   faseVista = k;
+}
+/* música: al caer la noche, primero la sirena (en el cartel) y, cuando acaba, la música de asedio */
+let musicaQuiere = null, nocheT;
+function musicaFase(k) {
+  if (!k || G.fin || rapido) return;
+  const quiere = k === 'noche' ? 'noche' : 'dia';
+  if (quiere === musicaQuiere) return;
+  musicaQuiere = quiere; clearTimeout(nocheT);
+  if (quiere === 'noche' && !repaso) { window.SONIDO?.musica(null); nocheT = setTimeout(() => { if (musicaQuiere === 'noche' && !G.fin) window.SONIDO?.musica('noche'); }, 2800); }
+  else window.SONIDO?.musica(quiere);
 }
 /* marca de cada jugador: ✓ listo, ... pensando (fases a la vez), ↗ fuera */
 const marcaDe = p => { if (!p.vivo || G.fin) return null; const f = G.fase, vv = recuento || listos;
@@ -381,7 +391,7 @@ const EV = {
   async listo() { $('map').classList.remove('noche'); di(`El vehículo está listo. ${A.vivos(G).length <= G.plazas ? 'Cabéis todos los que seguís con vida.' : 'Y sobra alguien.'}`); await sigue(null); },
   async expulsion({ det, votos, j, empate }) { sentados = A.vivos(G).filter(p => p.i !== j).map(p => p.i); di(`${det.map(x => `${of(G.jug[x.p])} ${x.p === YO ? 'votas' : 'vota'} contra ${x.j === YO ? 'ti' : el(G.jug[x.j])}${x.peso > 1 ? ` (vale ${x.peso})` : ''}`).join('. ')}.\n${j === YO ? 'Te quedas fuera.' : `Se queda fuera: ${el(G.jug[j])}.`} ${empate ? `Empate a ${votos[j]}: lo ha decidido la suerte` : `Con ${votos[j]} en contra`}.`); await sigue(null); },
   async fin(f) {
-    rapido = false; pinta(); window.SONIDO?.musica(null);
+    rapido = false; pinta(); clearTimeout(nocheT); musicaQuiere = null; window.SONIDO?.musica(null);
     if (!repaso) { const r = yo.gana ? 'ganar' : 'perder'; if (f.tipo === 'huida' || f.tipo === 'robo') { so('motor'); setTimeout(() => so(r), 1800); } else so(r); }
     const c = G.furgo.includes('correa') ? 'La correa acabó en el vehículo.' : (() => { const q = G.jug.find(p => p.mano.includes('correa')), l = G.mazos.findIndex(m => m.includes('correa')); return q ? `La correa la tenía ${mio(q) ? 'tú' : el(q)}.`.replace('la tenía tú', 'la tenías tú') : `La correa seguía en un mazo: ${LUGARES[l].n}.`; })();
     const t = yo.gana ? 'Has ganado' : f.dentro.includes(YO) ? 'Escapas, pero no ganas' : 'Has perdido';
@@ -484,5 +494,6 @@ async function enRed() {
     cola.push(m); bucle(); };
   es.onerror = () => { if (gid == null && !sala) aviso('Sin conexión con el anfitrión. Reintentando…'); };
 }
+window.SONIDO?.musica('menu'); // la otra versión de la música de día, hasta que empieza la partida
 if (RED) enRed(); else portada();
 }

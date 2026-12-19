@@ -1,3 +1,4 @@
 sirena-a https://backblaze.pixellab.ai/file/pixellab-characters/audio/acfb49d0-87e1-401e-ab25-9c9b152dc917/504d1961-63c1-4d24-a1bd-222cb3c5615f/adm3-sirena-a.wav
 sirena-b https://backblaze.pixellab.ai/file/pixellab-characters/audio/acfb49d0-87e1-401e-ab25-9c9b152dc917/05b8d3d8-d10a-46bc-a09c-9ed84608ca11/adm3-sirena-b.wav
 sirena-c https://backblaze.pixellab.ai/file/pixellab-characters/audio/acfb49d0-87e1-401e-ab25-9c9b152dc917/076ab99d-9f57-44e0-acf5-3bacb1f76abe/adm3-sirena-c.wav
+musica-menu-loop https://api.pixellab.ai/mcp/music/ce8f4fa8-469f-4271-89f6-de769a7b6ff3/loop-files

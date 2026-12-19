@@ -19,6 +19,7 @@
  },
  "musica": {
   "dia": "bucle-dia.ogg",
-  "noche": "bucle-noche.ogg"
+  "noche": "bucle-noche.ogg",
+  "menu": "bucle-menu.ogg"
  }
 }
