@@ -68,7 +68,7 @@ details .dentro a{font-size:14px}
 .chip.marcha{background:var(--azul)}
 </style></head><body><main>
 <h1>Alguien debe morir · plan</h1>
-<div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.11</b> · objetivo: la APK para jugar con los amigos</div>
+<div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.12</b> · objetivo: la APK para jugar con los amigos</div>
 <div class="leyenda"><span><i style="background:var(--verde)"></i>Hecho</span><span><i style="background:var(--azul)"></i>En marcha</span><span><i style="background:var(--amarillo)"></i>Decidido, para hacer</span><span><i style="background:var(--rojo)"></i>Espera una decisión tuya</span><span><i style="background:var(--marron)"></i>Más adelante</span></div>
 
 <h2>Ahora mismo</h2><div id="ahora"></div>
@@ -83,7 +83,7 @@ details .dentro a{font-size:14px}
 <script>
 /* e: hecha · marcha · lista · espera · (vacío) más adelante */
 const AHORA = [
-  { t: 'Lista para la 0.1.12 (sin publicar)', e: 'marcha', f: 'Guardado en git',
+  { t: 'Publicada la 0.1.12', e: 'hecha', f: '19-12',
     l: [['ok', 'IA: vota el lugar según lo que de verdad se puede sacar. Ya no va en grupo a lugares con una carta (de 344 a 40 rondas en 300 partidas)'], ['ok', 'En red no se espera a los muertos: miran la partida sin botones y no la atascan (prueba nueva: prueba-muertos.js)'], ['ok', 'Llevarse la furgoneta: aviso que late, eliges acompañantes, dos dados con 9 o más (28 %); si fallas, votan si te dejan atrás'], ['ok', 'Más difícil: calle con un zombi más y horda que crece más rápido. Escapa alguien en 46/59/61/51 % de las partidas (3/4/5/6 jugadores); antes 61/81/78/73'], ['', 'Ver en pantalla el aviso y elegir acompañantes'], ['ok', 'Huida nueva (la D): el barrio de las fotos en ruinas, carretera rota y, cada 4 o 5 vueltas, atropella un zombi y la furgo queda manchada'], ['', 'Probarlo en móviles de verdad']] },
   { t: 'Sonidos y música de fondo', e: 'hecha', f: 'PixelLab, unas 125 generaciones', u: 'sonido/elegir-sonidos-2.html',
     l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['ok', 'Primera ronda elegida: música C1 de día y D2 de noche, ya en bucle sin cortes'], ['ok', 'Rehechos con PixelLab los 9 sonidos con nota (A y B de cada uno)'], ['ok', 'En el juego: efectos en cada momento, música que cambia de noche, botón de silencio (0.1.10)'], ['ok', 'Segunda ronda elegida y aplicada al juego'], ['ok', 'Sirena de la noche: la B, con subida más rápida y más corta'], ['ok', 'De noche, primero la sirena y luego la música; en el menú, la otra versión de la música de día (0.1.11)']] },
@@ -104,6 +104,7 @@ const FALLOS = [
   { t: 'Móvil anfitrión de la APK', e: 'espera', p: 'El servidor que monta el móvil anfitrión (Java) no se ha probado con la preparación y la votación a la vez.' },
 ];
 const VERSIONES = [
+  ['0.1.12', '19-12', ['IA que vota con sentido', 'Los muertos ya no atascan la partida en red', 'Llevarse la furgoneta: aviso, acompañantes, dos dados con 9 o más y voto para dejarle atrás', 'Más difícil: calle y horda más duras', 'Huida nueva por el barrio en ruinas, con atropello']],
   ['0.1.11', '19-12', ['De noche, primero la sirena y luego la música de asedio', 'Otra versión de la música de día en el menú']],
   ['0.1.10', '19-12', ['Sonido: música acústica de día y de asedio por la noche, en bucle', 'Efectos: dado, golpe, herida, mordisco, muerte, horda, barricada, tuercas, motor, cambio de fase, amanecer, sirena, ganar y perder', 'Botón para quitar el sonido']],
   ['0.1.9', '19-12', ['Animaciones del final: la furgo huyendo (huida B) y la horda entrando por la ventana (caída A)', 'Arreglado: fallo si el vehículo se completaba en plena preparación']],
