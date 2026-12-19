@@ -84,15 +84,15 @@ details .dentro a{font-size:14px}
 /* e: hecha · marcha · lista · espera · (vacío) más adelante */
 const AHORA = [
   { t: 'Sonidos y música de fondo', e: 'marcha', f: 'PixelLab, unas 125 generaciones', u: 'sonido/elegir-sonidos-2.html',
-    l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['ok', 'Primera ronda elegida: música C1 de día y D2 de noche, ya en bucle sin cortes'], ['ok', 'Rehechos con PixelLab los 9 sonidos con nota (A y B de cada uno)'], ['ok', 'En el juego: efectos en cada momento, música que cambia de noche, botón de silencio (sin publicar)'], ['', 'Segunda ronda: elegir entre las versiones rehechas']] },
+    l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['ok', 'Primera ronda elegida: música C1 de día y D2 de noche, ya en bucle sin cortes'], ['ok', 'Rehechos con PixelLab los 9 sonidos con nota (A y B de cada uno)'], ['ok', 'En el juego: efectos en cada momento, música que cambia de noche, botón de silencio (sin publicar)'], ['ok', 'Segunda ronda elegida y aplicada al juego'], ['', 'Tercera ronda: la sirena de la noche, parecida a la de «La purga»']] },
 ];
 const DECIDIR = [
-  { t: 'Sonidos, segunda ronda', e: 'espera', p: 'Elegir entre las versiones rehechas de los 9 sonidos con nota y escuchar la música en bucle. Mientras, el juego usa la versión A.', u: 'sonido/elegir-sonidos-2.html' },
+  { t: 'Sirena de la noche', e: 'espera', p: 'Tres sirenas nuevas, al estilo de «La purga», arriba de la página de la segunda ronda. Mientras, el juego usa la A de la segunda ronda.', u: 'sonido/elegir-sonidos-2.html' },
   { t: 'Mapa según dónde juguéis', e: 'espera', p: 'Visto bueno para bajar datos de OpenStreetMap y empezar la primera fase del mapa por ubicación.' },
   { t: 'Ideas del grupo', e: 'espera', p: 'Sabotear en secreto las salidas a saquear. Poder atacar a otros jugadores. Pendientes de valorar.' },
 ];
 const PLAN = [
-  { t: 'Publicar el sonido', e: 'lista', p: 'Cuando elijas la segunda ronda: cambiar elegidos.json, regenerar y publicar la 0.1.10.' },
+  { t: 'Publicar el sonido', e: 'lista', p: 'Con la sirena elegida: regenerar y publicar la 0.1.10.' },
   { t: 'Mapa según dónde juguéis', e: '', p: 'El refugio donde esté el anfitrión (GPS al crear la partida, o elegido antes en un mapa), zona de unos 3 km, ocho lugares reales que encajen aunque no haya hospital o comisaría. Las Fuentes y la ciudad inventada siguen como opción. Con el estilo del juego: humo, daños, barricadas y ciclo de día y noche.' },
   { t: 'Ojo del plano', e: '', p: 'En un lugar mirado con el plano, un ojo a la izquierda que al tocarlo muestra la lista de sus cartas.' },
   { t: 'Psicópata', e: '', p: 'Difícil a propósito; revisarlo cuando haya partidas reales.' },

@@ -36,6 +36,9 @@ textarea{width:100%;height:220px;background:var(--tinta);color:var(--crema);bord
 <button class="btn" id="exportar">Exportar JSON</button></header>
 <main>
 <p class="ayuda">Los sonidos que llevaban nota, rehechos según lo que pediste: dos versiones nuevas (A y B) y la de la primera ronda para comparar. Los demás ya están elegidos. Al acabar, «Exportar JSON» y me lo pegas.</p>
+<h2>Sirena de la noche · tercera ronda</h2>
+<p class="ayuda">Rehecha para parecerse a la de «La purga»: arranque lento, un aullido largo y sostenido y la caída, con eco por la ciudad. No he podido escuchar el vídeo, así que van tres intentos de 6 s. La A de la segunda ronda está para comparar.</p>
+<div id="sirena"></div>
 <h2>Música en bucle</h2>
 <p class="ayuda">La parte que se repite sin cortes de la C1 (de día) y la D2 (de noche). Pulsa ▶ y déjala sonar para oír el salto del final al principio.</p>
 <div id="bucles"></div>
@@ -57,9 +60,10 @@ const S = [
   ['fase', 'Cambio de fase', 'Más corto, suave y con eco', ['Campana grave con eco', 'Gong apagado con eco'], 'fase-1'],
   ['noche', 'Noche', 'Sirena de mal rollo, tipo «La purga»', ['Sirena que sube y baja', 'Sirena antiaérea arrancando'], null],
 ];
+const SIR = [['a', 'Arranque lento, aullido alto sostenido y caída'], ['b', 'Sirena lejana sobre las casas, mucho eco'], ['c', 'Toque de queda: sube, se mantiene y baja']];
 const B = [['dia', 'De día · C1 acústica', 'bucle-dia.ogg'], ['noche', 'De noche · D2 asedio', 'bucle-noche.ogg']];
 const est = Object.assign({ notas: {} }, JSON.parse(localStorage.eleccionSonidos2 || '{}'));
-S.forEach(([k]) => { if (!(k in est)) est[k] = 'a'; });
+S.forEach(([k]) => { if (!(k in est)) est[k] = 'a'; }); if (!('sirena' in est)) est.sirena = null;
 const guarda = () => localStorage.eleccionSonidos2 = JSON.stringify(est);
 const $ = s => document.querySelector(s);
 let audio = null, sonando = null;
@@ -72,6 +76,7 @@ function toca(src, el, bucle) {
 $('#vol').oninput = e => { if (audio) audio.volume = +e.target.value; };
 const op = (sel, src, t, sub, on) => `<div class="op ${sel ? 'si' : ''} ${src ? '' : 'ning'}">${src ? `<button class="play" data-src="${src}" aria-label="Escuchar">▶</button>` : ''}<button class="pick" data-on='${on}'>${t}${sub ? `<em>${sub}</em>` : ''}</button></div>`;
 function pinta() {
+  $('#sirena').innerHTML = `<div class="fila"><div class="q"><b>Sirena</b><small>Al caer la noche</small></div><div><div class="ops">${SIR.map(([v, d]) => op(est.sirena === v, `candidatos/sirena-${v}.wav`, `${v.toUpperCase()} · ${d}`, '', JSON.stringify(['sirena', v]))).join('')}${op(est.sirena === 'antes', 'candidatos/noche-a.wav', 'La A de la 2ª ronda', '', JSON.stringify(['sirena', 'antes']))}</div><input class="nota" data-k="sirena" placeholder="Nota (opcional)" value="${(est.notas.sirena || '').replace(/"/g, '&quot;')}"></div></div>`;
   $('#bucles').innerHTML = B.map(([k, n, f]) => `<div class="fila"><div class="q"><b>${n}</b><small>Se repite sola</small></div><div class="ops"><div class="op"><button class="play" data-src="candidatos/${f}" data-bucle="1" aria-label="Escuchar">▶</button><button class="pick" disabled>Escuchar en bucle</button></div></div></div>`).join('');
   $('#sonidos').innerHTML = S.map(([k, n, nota, desc, antes]) => `<div class="fila"><div class="q"><b>${n}</b><small>${nota}</small></div><div><div class="ops">${
     ['a', 'b'].map((v, i) => op(est[k] === v, `candidatos/${k}-${v}.wav`, `${v.toUpperCase()} · ${desc[i]}`, '', JSON.stringify([k, v]))).join('')
@@ -83,7 +88,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (e.target.classList.contains('nota')) { est.notas[e.target.dataset.k] = e.target.value; guarda(); } });
 $('#todos').onclick = async () => { for (const [k, , , , antes] of S) { if (!est[k]) continue; const a = new Audio(est[k] === 'antes' ? `candidatos/${antes}.wav` : `candidatos/${k}-${est[k]}.wav`); a.volume = +$('#vol').value; await new Promise(r => { a.onended = r; a.onerror = r; a.play(); setTimeout(r, 4500); }); } };
-const exporta = async () => { const r = {}; S.forEach(([k]) => { r[k] = est.notas[k] ? { elige: est[k], nota: est.notas[k] } : est[k]; }); const t = JSON.stringify(r, null, 1); $('#salida').value = t; $('#salida').scrollIntoView(); try { await navigator.clipboard.writeText(t); } catch {} };
+const exporta = async () => { const r = { sirena: est.notas.sirena ? { elige: est.sirena, nota: est.notas.sirena } : est.sirena }; S.forEach(([k]) => { r[k] = est.notas[k] ? { elige: est[k], nota: est.notas[k] } : est[k]; }); const t = JSON.stringify(r, null, 1); $('#salida').value = t; $('#salida').scrollIntoView(); try { await navigator.clipboard.writeText(t); } catch {} };
 $('#exportar').onclick = $('#exportar2').onclick = exporta;
 pinta();
 </script>
