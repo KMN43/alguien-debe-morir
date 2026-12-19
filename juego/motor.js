@@ -6,9 +6,10 @@
 /* ---------- datos (aquí se ajusta el juego) ---------- */
 const AJUSTES = {
   base: 12, vida: 4, robo: 9, manoInicial: 3, cartas: n => [0, 0, 0, 4, 5, 6, 6][n],
-  oleada: (noche, n) => Math.round((1 + noche * 1.35) * n * 0.2),
+  /* dificultad: que escape alguien como mucho en el 65 % de las partidas, con cualquier número de jugadores */
+  oleada: (noche, n) => Math.round((1 + noche * 2.1) * n * 0.2),
   salen: (noche, n, vivos) => Math.max(1, Math.min(vivos - 1, Math.ceil((n + 1) / 2) - Math.floor((noche - 1) / 4))) || 1,
-  extraZombie: noche => Math.floor((noche - 1) / 4) - 1,
+  extraZombie: noche => Math.floor((noche - 1) / 4),
   /* ruido: seis supervivientes atraen más zombis; en cuanto muere uno, se acaba */
   ruido: (noche, vivos) => Math.max(0, vivos - 5) * (noche + 2),
 };
