@@ -68,7 +68,7 @@ details .dentro a{font-size:14px}
 .chip.marcha{background:var(--azul)}
 </style></head><body><main>
 <h1>Alguien debe morir · plan</h1>
-<div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.9</b> · objetivo: la APK para jugar con los amigos</div>
+<div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.10</b> · objetivo: la APK para jugar con los amigos</div>
 <div class="leyenda"><span><i style="background:var(--verde)"></i>Hecho</span><span><i style="background:var(--azul)"></i>En marcha</span><span><i style="background:var(--amarillo)"></i>Decidido, para hacer</span><span><i style="background:var(--rojo)"></i>Espera una decisión tuya</span><span><i style="background:var(--marron)"></i>Más adelante</span></div>
 
 <h2>Ahora mismo</h2><div id="ahora"></div>
@@ -84,15 +84,14 @@ details .dentro a{font-size:14px}
 /* e: hecha · marcha · lista · espera · (vacío) más adelante */
 const AHORA = [
   { t: 'Sonidos y música de fondo', e: 'hecha', f: 'PixelLab, unas 125 generaciones', u: 'sonido/elegir-sonidos-2.html',
-    l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['ok', 'Primera ronda elegida: música C1 de día y D2 de noche, ya en bucle sin cortes'], ['ok', 'Rehechos con PixelLab los 9 sonidos con nota (A y B de cada uno)'], ['ok', 'En el juego: efectos en cada momento, música que cambia de noche, botón de silencio (sin publicar)'], ['ok', 'Segunda ronda elegida y aplicada al juego'], ['ok', 'Sirena de la noche: la B, con subida más rápida y más corta']] },
+    l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['ok', 'Primera ronda elegida: música C1 de día y D2 de noche, ya en bucle sin cortes'], ['ok', 'Rehechos con PixelLab los 9 sonidos con nota (A y B de cada uno)'], ['ok', 'En el juego: efectos en cada momento, música que cambia de noche, botón de silencio (0.1.10)'], ['ok', 'Segunda ronda elegida y aplicada al juego'], ['ok', 'Sirena de la noche: la B, con subida más rápida y más corta']] },
 ];
 const DECIDIR = [
   { t: 'Mapa según dónde juguéis', e: 'espera', p: 'Visto bueno para bajar datos de OpenStreetMap y empezar la primera fase del mapa por ubicación.' },
   { t: 'Ideas del grupo', e: 'espera', p: 'Sabotear en secreto las salidas a saquear. Poder atacar a otros jugadores. Pendientes de valorar.' },
 ];
 const PLAN = [
-  { t: 'Publicar el sonido', e: 'lista', p: 'Todo elegido y metido en el juego: falta publicar la 0.1.10 cuando digas.' },
-  { t: 'Mapa según dónde juguéis', e: '', p: 'El refugio donde esté el anfitrión (GPS al crear la partida, o elegido antes en un mapa), zona de unos 3 km, ocho lugares reales que encajen aunque no haya hospital o comisaría. Las Fuentes y la ciudad inventada siguen como opción. Con el estilo del juego: humo, daños, barricadas y ciclo de día y noche.' },
+    { t: 'Mapa según dónde juguéis', e: '', p: 'El refugio donde esté el anfitrión (GPS al crear la partida, o elegido antes en un mapa), zona de unos 3 km, ocho lugares reales que encajen aunque no haya hospital o comisaría. Las Fuentes y la ciudad inventada siguen como opción. Con el estilo del juego: humo, daños, barricadas y ciclo de día y noche.' },
   { t: 'Ojo del plano', e: '', p: 'En un lugar mirado con el plano, un ojo a la izquierda que al tocarlo muestra la lista de sus cartas.' },
   { t: 'Psicópata', e: '', p: 'Difícil a propósito; revisarlo cuando haya partidas reales.' },
   { t: 'Más mapas fijos', e: '', p: 'El Gancho y el Actur.' },
@@ -102,6 +101,7 @@ const FALLOS = [
   { t: 'Móvil anfitrión de la APK', e: 'espera', p: 'El servidor que monta el móvil anfitrión (Java) no se ha probado con la preparación y la votación a la vez.' },
 ];
 const VERSIONES = [
+  ['0.1.10', '19-12', ['Sonido: música acústica de día y de asedio por la noche, en bucle', 'Efectos: dado, golpe, herida, mordisco, muerte, horda, barricada, tuercas, motor, cambio de fase, amanecer, sirena, ganar y perder', 'Botón para quitar el sonido']],
   ['0.1.9', '19-12', ['Animaciones del final: la furgo huyendo (huida B) y la horda entrando por la ventana (caída A)', 'Arreglado: fallo si el vehículo se completaba en plena preparación']],
   ['0.1.8', '19-12', ['La base: balanza defensa contra horda, cartas de la barricada con su desgaste, tres fondos según la vida, quién está', 'Dados de PixelLab con animación de lanzamiento (pelea, horda, Médica)', 'Preparación y votación de todos a la vez, con «Listo» y los votos en directo (solo números, empates al azar)', 'Dar cartas solo en la preparación; curarse y poner piezas casi siempre', 'Barra de fases, mapa que cambia, marcas ✓ ... ↗ y cartel al cambiar de fase', 'Aviso de «calles más infestadas»', 'La espera ya no delata a quien puede robar el vehículo']],
   ['0.1.7', '19-12', ['La barricada se queda hasta romperse, sin tope', 'Bombero: carga 2 y traje (la primera herida no infecta)', 'Ruido: con 6 vivos la horda es mayor']],
