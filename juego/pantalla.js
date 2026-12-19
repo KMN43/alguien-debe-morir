@@ -79,6 +79,7 @@ function pinta() {
       + `<span class="horda" title="Fuerza de la oleada de esta noche"><img src="${R.spr('zombie')}" alt="Horda">${Math.max(0, ola + 1)}-${Math.max(0, ola + 6)}</span>`; }
   $('vida').className = 'vida ' + (G.base <= 3 ? 'baja' : G.base <= 6 ? 'media' : ''); $('vida').setAttribute('aria-label', `Refugio: ${G.base} de ${max}`);
   $('vida').innerHTML = '<span class="rt">Refugio</span><span class="tramos">' + Array.from({ length: max }, (_, i) => `<i class="${i < G.base ? 'ok' : ''}"></i>`).join('') + `</span><b>${G.base}<small>/${max}</small></b>`;
+  { const h = puedoHuir(); $('veh').classList.toggle('escapa', h); $('veh').setAttribute('aria-label', h ? 'Ver el vehículo. Puedes llevártelo: quédate en la base el día que salgan' : 'Ver el vehículo'); }
   const firmaV = G.furgo.join() + G.plazas; if ($('veh').dataset.f !== firmaV) { $('veh').dataset.f = firmaV; if (!$('hfurgo').hidden) pintaFurgo(); if (!$('hrefugio').hidden) pintaRefugio();
     $('veh').innerHTML = img(E.furgoMini, 'Vehículo') + `<div class="pz">${PIEZAS.map(c => `<img class="${G.furgo.includes(c) ? 'ok' : ''}" src="${E.PIEZA16[c] || obj(c)}" alt="${nom(c)}${G.furgo.includes(c) ? ', puesta' : ', falta'}" title="${nom(c)}">`).join('')}<span title="Plazas">${G.plazas}</span><img src="${mini('plaza')}" alt="plazas" style="width:12px;filter:none"></div>`; }
   let h = ''; for (let i = 0; i < Math.min(Math.max(ola, 1) + 2, 34); i++) { const t = i * 2.4, d = 1.05 + i % 4 * .2; h += `<img class="z" alt="" src="${R.spr('zombie')}" style="left:${R.BASE[0] + Math.cos(t) * 9 * d}%;top:${R.BASE[1] + Math.sin(t) * (R.BASE[1] > 70 ? 11 : 15) * d}%">`; }
@@ -139,6 +140,8 @@ const cuenta = t => { $('aviso-mano').hidden = false; $('aviso-mano').textConten
 $('grupo').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) cuenta(b.title); });
 $('objetivo').addEventListener('click', e => { e.stopPropagation(); cuenta(METAS[yo.meta].n + '. ' + $('objetivo').title); });
 $('veh').addEventListener('click', () => { pintaFurgo(); $('hfurgo').hidden = false; });
+/* con la correa y todo lo que falta en la mano: la furgo y la correa laten para avisar de que puedes llevártela */
+const puedoHuir = () => !!(G && yo && yo.vivo && !G.fin && A.puedeRobar(G, yo));
 $('map').addEventListener('click', e => { if (e.target.closest('[data-base]')) { pintaRefugio(); $('hrefugio').hidden = false; } });
 /* botón de sonido: altavoz con ondas o tachado */
 const pintaSonido = () => { const on = window.SONIDO?.on !== false; $('versonido').classList.toggle('no', !on); $('versonido').setAttribute('aria-pressed', String(on)); $('versonido').title = on ? 'Quitar el sonido' : 'Poner el sonido'; };
@@ -177,7 +180,7 @@ function pintaMano() {
   const paso = n > 1 ? Math.min(cw * .78, (W - cw - 24) / (n - 1)) : 0, abre = Math.min(8, 56 / Math.max(n, 1));
   const decide = !!cur?.mano;
   caja.querySelectorAll('.carta').forEach((el, i) => { const c = cs[i], k = i - (n - 1) / 2, v = verbo(c, i), sirve = decide && cur.mano(i) !== false, alta = destacada === i || encima === i;
-    el.classList.toggle('juega', !!v); el.classList.toggle('marcada', sel.has(i)); el.classList.toggle('apagada', decide && !sirve && !alta); el.classList.toggle('alta', alta);
+    el.classList.toggle('juega', !!v); el.classList.toggle('marcada', sel.has(i)); el.classList.toggle('escapa', c === 'correa' && puedoHuir()); el.classList.toggle('apagada', decide && !sirve && !alta); el.classList.toggle('alta', alta);
     const t = el.querySelector('.verbo'); t.hidden = !v && !sel.has(i); t.textContent = sel.has(i) ? '✓ ' + (v || '') : v || '';
     el.style.transformOrigin = ''; el.style.zIndex = alta ? 40 : i; el.style.transform = `translateX(${k * paso}px) translateY(${k * k * 2 - (alta ? 30 : sel.has(i) ? 22 : v ? 10 : 0)}px) rotate(${alta ? 0 : k * abre}deg)`; });
   const ia = destacada ?? encima, lu = $('lupa');
@@ -336,7 +339,14 @@ const PIDE = {
     return marca(`Defensa para la base, boca abajo.\nOleada de ${Math.max(0, o + 1)} a ${Math.max(0, o + 6)}${A.ruido(G) ? ` (con +${A.ruido(G)} por el ruido)` : ''}; los que se quedan suman ${hay}${A.muro(G) ? ` y la barricada ${A.muro(G)}` : ''}. Lo que pongas se queda en la barricada hasta romperse. ${sale ? 'Tú sales: guárdate un arma.' : 'Tú te quedas.'}`, c => A.def(c) > 0,
       () => { const t = [...sel].reduce((x, i) => x + A.def(yo.mano[i]), 0); return [{ t: sel.size ? `Dar ${t} de defensa` : 'No dar nada', v: 1, sig: 1 }]; }, 'aportar');
   },
-  robar() { const n = A.vivos(G).filter(q => q.i !== YO && !G.fuera.includes(q.i)).length; return elige(`Tienes todo lo que falta y parte del grupo está fuera. ¿Te llevas el vehículo?\nTiras un dado y sumas ${A.ataque(yo)}. ${n ? `${n > 1 ? `Los ${n} que siguen` : 'La otra persona que sigue'} en la base ${n > 1 ? 'tiran otro y suman' : 'tira otro y suma'} ${n}.` : 'No queda nadie para impedirlo.'} Si fallas, pierdes las piezas, una vida y su confianza.`, [{ t: 'Robarlo', k: 'r', v: true }, { t: 'Todavía no', k: 'p', v: false }], { p: yo }); },
+  robar() {
+    const def = otros(q => !G.fuera.includes(q.i)), lleva = new Set(), max = G.plazas - 1, R = A.AJUSTES.robo;
+    const pct = Math.round([...Array(36)].filter((_, x) => (x / 6 | 0) + x % 6 + 2 >= R).length / 36 * 100);
+    const ops = () => [...def.map(q => ({ j: q.i, s: lleva.has(q.i), t: of(q) + (lleva.has(q.i) ? ' · viene' : ''), f: () => { if (lleva.has(q.i)) lleva.delete(q.i); else if (lleva.size < max) lleva.add(q.i); } })),
+      { t: lleva.size ? `Llevármela con ${lleva.size}` : 'Llevármela solo', k: 'r huye', v: [...lleva] }, { t: 'Todavía no', k: 'p', v: false }];
+    return elige(`¡Puedes llevarte la furgoneta! Tienes todo lo que falta y parte del grupo está fuera.\nTiras dos dados: con ${R} o más arrancas (${pct} %).${def.length ? ` Toca a quien quieras llevarte de la base (${max} ${max === 1 ? 'plaza' : 'plazas'} libres); no puede negarse.` : ''} Si fallas, la furgo queda completa y el resto votará si te deja atrás.`, ops, { p: yo });
+  },
+  dejar: (p, q) => elige(`${El(q)} intentó llevarse la furgoneta. Antes de salir, ¿le dejáis atrás?\nTu voto vale ${1 + yo.puestas}: uno, y uno más por cada pieza que pusiste.`, [{ t: 'Dejarle atrás', k: 'r', v: true }, { t: 'Que venga', v: false }], { p: q }),
   pelea() {
     const l = LUGARES[G.lugar], x = l.peligro + A.AJUSTES.extraZombie(G.noche) + A.calle(G) - (yo.mano.includes('linterna') ? 1 : 0);
     return marca(`Entras: ${l.n}. Tu ataque es ${A.ataque(yo)}.\nLos zombies tiran un dado${x ? ` y ${x > 0 ? 'suman' : 'restan'} ${Math.abs(x)}` : ''}. Si te superan, te hieren y te infectan.`, c => CARTAS[c].t === 'gasto',
@@ -345,7 +355,7 @@ const PIDE = {
   elegir: (p, cs) => elige(`Miras ${cs.length} cartas. ¿Cuál te llevas?`, cs.map((c, i) => ({ t: nom(c), k: 'p', v: i })), { p: yo }),
   declarar: (p, cs) => elige(`Te llevas: ${lista(cs.map(min))}.\n${cs.includes('correa') ? '¡Es la única correa! ' : ''}Los demás solo han visto que cargas ${cs.length} ${cs.length > 1 ? 'cartas' : 'carta'}. ¿Qué les dices?`, [{ t: 'La verdad', v: 'verdad' }, { t: '«Nada útil»', k: 'p', v: 'nada' }, { t: '«Traigo armas»', k: 'p', v: 'armas' }], { foto: obj(cs.includes('correa') ? 'correa' : cs[0]) }),
   trato: (p, q) => elige(`${El(q)} tiene la correa. La pone si le garantizáis una plaza.\nSi aceptáis, nadie podrá votar contra ${q.of === 2 || q.of > 3 ? 'ella' : 'él'}.`, [{ t: 'Aceptar', v: true }, { t: 'Negarse', k: 'r', v: false }], { p: q }),
-  expulsar: () => elige(`Hay ${A.vivos(G).length} personas y ${G.plazas} plazas. ¿Quién se queda?\nTu voto vale ${1 + yo.puestas}: uno, y uno más por cada pieza que pusiste.`, otros(p => p.i !== G.garantia).map(p => ({ j: p.i, v: p.i }))),
+  expulsar: (p, cand) => elige(`Hay ${cand ? cand.length : A.vivos(G).length} personas y ${G.plazas} plazas. ¿Quién se queda?\nTu voto vale ${1 + yo.puestas}: uno, y uno más por cada pieza que pusiste.`, otros(q => q.i !== G.garantia && (!cand || cand.includes(q.i))).map(p => ({ j: p.i, v: p.i }))),
 };
 
 /* ---------- avisos del motor ---------- */
@@ -376,7 +386,15 @@ const EV = {
     sitio = 'calle'; const n = papeletas.filter(b => b.l === G.lugar).length;
     di(`Gana: ${LUGARES[G.lugar].n}, con ${n} de ${papeletas.length} votos. ${G.fuera.length > 1 ? 'Salen' : 'Sale'}: ${lista(G.fuera.map(i => i === YO ? 'tú' : el(G.jug[i])))}.`); await sigue(null); sitio = 'base'; },
   async saco({ saco, suma, hay, corto }) { if (saco.length) so('barricada'); nuevasN = saco.length; rotasAnoche = []; di(`${saco.length ? `A la barricada van: ${lista(saco.map(min))}.` : 'Nadie pone nada en la barricada.'} La barricada suma ${suma}, y con los que se quedan, ${hay}.${corto > 0 ? '\nEs poco. Alguien se está guardando algo.' : ''}`); sitio = 'calle'; await sigue(null); },
-  async robo({ p, ok, mio: m, suyo, conmigo }) { sentados = ok ? [p.i, ...conmigo.map(q => q.i)] : []; di(`${mio(p) ? 'Intentas' : El(p) + ' intenta'} llevarse el vehículo. ${m} contra ${suyo}. ${ok ? 'El motor arranca y no mira atrás.' : 'Le paran a tiempo y las piezas quedan puestas.'}`.replace('Intentas llevarse', 'Intentas llevarte').replace(mio(p) ? 'Le paran' : '\0', 'Te paran'), { p }); if (!ok) notas[p.i] = 'Intentó robar el vehículo'; await sigue(null); },
+  async robo({ p, ok, a, b, conmigo }) {
+    const R = A.AJUSTES.robo, quien = conmigo.length ? ` con ${lista(conmigo.map(q => mio(q) ? 'contigo' : el(q)))}` : ' solo';
+    await tirada('hueso', a, { t: mio(p) ? 'Primer dado' : `${El(p)} se lleva la furgo${quien}`, v: `Necesita ${R} entre los dos`, ok: true, si: '…', no: '' }); await pausa(600);
+    await tirada('hueso', b, { t: `${a} + ${b} = ${a + b}`, v: `Necesita ${R} o más`, ok, si: 'El motor arranca', no: mio(p) ? 'Te paran' : 'Le paran' });
+    sentados = ok ? [p.i, ...conmigo.map(q => q.i)] : [];
+    di(`${mio(p) ? 'Intentas llevarte' : El(p) + ' intenta llevarse'} la furgoneta${quien.replace('con contigo', 'contigo')}. Saca ${a} y ${b}: ${a + b}. ${ok ? 'El motor arranca y no mira atrás.' : `${mio(p) ? 'Te paran' : 'Le paran'} a tiempo. Las piezas quedan puestas: la furgo ya está completa.`}`, { p });
+    if (!ok) notas[p.i] = 'Intentó llevarse la furgo'; await sigue(null); quitaDado();
+  },
+  async dejar({ p, si, no, fuera }) { di(`${si} votos para dejar${mio(p) ? 'te' : 'le'} atrás y ${no} para llevar${mio(p) ? 'te' : 'le'}. ${fuera ? (mio(p) ? 'Te dejan atrás.' : `Dejan atrás a ${el(p)}.`) : (mio(p) ? 'Te llevan.' : `${El(p)} viene.`)}`, { p }); await sigue(null); },
   async pelea({ p, d, z, at }) { so('golpe'); await tirada('rojo', d, { t: `Zombis ${d}${z !== d ? ` → ${z}` : ''}`, v: `${mio(p) ? 'Tu ataque' : 'Ataque ' + de(p)}: ${at}`, ok: z <= at, si: mio(p) ? 'Los repeles' : 'Los repele', no: mio(p) ? 'Te hieren' : 'Le hieren' }); di(`Los zombies sacan un ${d}${z !== d ? `, que se queda en ${z}` : ''}. ${mio(p) ? 'Tu ataque' : `El ataque ${de(p)}`} es ${at}. ${z > at ? 'Superado.' : mio(p) ? 'Sales sin un rasguño.' : 'Sale sin un rasguño.'}`, { foto: E.DADOS.rojo[d - 1] }); mio(p) ? await sigue(null) : await pausa(1700); quitaDado(); },
   async chaleco({ p }) { di(mio(p) ? 'El chaleco te salva y se rompe.' : `El chaleco salva ${a(p)} y se rompe.`, { p }); await pausa(1300); },
   async herida({ p, causa, nueva, traje }) { so(nueva ? 'mordisco' : 'herida'); di(`${mio(p) ? 'Pierdes' : El(p) + ' pierde'} una vida${causa === 'base' ? ' defendiendo la base' : ''}${nueva ? ' y coge la infección'.replace('coge', mio(p) ? 'coges' : 'coge') : ''}${traje ? ', pero el traje evita la infección (solo la primera vez)' : ''}.`, { p }); mio(p) ? await sigue(null) : await pausa(1500); },
@@ -428,7 +446,7 @@ if (!RED) $('jugar').onclick = async () => {
 };
 $('ayuda').innerHTML = `<div><h2>Cada ronda</h2><ol><li>De día usas cartas, acusas o pones piezas.</li><li>Se vota adónde ir y quién sale. Cada 4 noches las calles se infestan más y pueden salir menos. Siempre se queda alguien en el refugio.</li><li>Todos aportan defensa boca abajo. Se queda en la barricada hasta que los zombis la rompen.</li><li>Los que salen pelean y se llevan cartas. Pueden mentir sobre ellas.</li><li>Por la noche, la oleada es un dado más una fuerza que no para de crecer.</li><li>Si te infectas, pierdes una vida cada dos noches hasta curarte.</li></ol></div>
 <div><h2>Objetivos</h2><ul>${Object.values(METAS).map(m => `<li><b>${m.n}:</b> ${m.x}</li>`).join('')}</ul><h2 style="margin-top:16px">Cartas</h2><ul><li>El ataque cuenta al salir; la defensa, al aportar a la base.</li><li>Si el vehículo ya tiene combustible, batería o llave inglesa, las que sobren se usan de día para ayudar a todos.</li></ul><p style="margin-top:8px">Puede faltar cualquiera de ellos, y puede haber varios supervivientes o enamorados.</p></div>
-<div><h2>La huida</h2><ul><li>Con las cuatro piezas puestas, el vehículo sale.</li><li>Si sobra alguien, se vota quién se queda. Cada pieza que pusiste suma un voto.</li><li>Con la correa en la mano puedes exigir una plaza.</li><li>Si tienes todo lo que falta y te quedas en la base, puedes robar el vehículo.</li></ul></div>`;
+<div><h2>La huida</h2><ul><li>Con las cuatro piezas puestas, el vehículo sale.</li><li>Si sobra alguien, se vota quién se queda. Cada pieza que pusiste suma un voto.</li><li>Con la correa en la mano puedes exigir una plaza.</li><li>Si tienes la correa y todo lo que falta y te quedas en la base el día que sale el grupo, puedes llevarte la furgoneta con quien elijas: dos dados, 9 o más. Si fallas, se vota si te dejan atrás.</li></ul></div>`;
 /* ---------- en pareja: la partida corre en servidor.js; aquí solo se ve y se responde ---------- */
 let api;
 async function enRed() {

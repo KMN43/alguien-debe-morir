@@ -5,7 +5,7 @@
 
 /* ---------- datos (aquí se ajusta el juego) ---------- */
 const AJUSTES = {
-  base: 12, vida: 4, manoInicial: 3, cartas: n => [0, 0, 0, 4, 5, 6, 6][n],
+  base: 12, vida: 4, robo: 9, manoInicial: 3, cartas: n => [0, 0, 0, 4, 5, 6, 6][n],
   oleada: (noche, n) => Math.round((1 + noche * 1.35) * n * 0.2),
   salen: (noche, n, vivos) => Math.max(1, Math.min(vivos - 1, Math.ceil((n + 1) / 2) - Math.floor((noche - 1) / 4))) || 1,
   extraZombie: noche => Math.floor((noche - 1) / 4) - 1,
@@ -209,13 +209,15 @@ const IA = {
     for (const c of pos) { if (cuota <= 0.4) break; da.push(c); cuota -= def(c); }
     return da;
   },
+  /* llevarse el vehículo: false, o la lista de defensores que se lleva consigo */
   robar(G, p) {
-    const otros = vivos(G).filter(q => q !== p && !G.fuera.includes(q.i)).length;
     if (p.meta === 'heroe') return false;
-    if (p.meta === 'psicopata') return ataque(p) + 3.5 > otros + 3 || G.base <= 4;
-    if (p.meta === 'enamorado') return !G.fuera.includes(p.amor) && G.jug[p.amor].vivo && G.base <= 3;
-    return p.exigio && G.base <= 4 || p.vida === 1 && p.inf;
+    if (p.meta === 'psicopata') return G.base <= 6 || G.r() < 0.35 ? [] : false;
+    if (p.meta === 'enamorado') return !G.fuera.includes(p.amor) && G.jug[p.amor].vivo && G.base <= 4 ? [p.amor] : false;
+    return p.exigio && G.base <= 4 || p.vida === 1 && p.inf ? [] : false;
   },
+  /* tras un robo fallido: ¿le dejáis atrás? */
+  dejar(G, p, q) { if (q.i === p.amor) return false; if (p.meta === 'psicopata') return true; return G.r() < 0.7 + p.sosp[q.i] * 0.3; },
   pelea(G, p) { const z = LUGARES[G.lugar].peligro + AJUSTES.extraZombie(G.noche) + calle(G) + 4; return p.mano.filter(c => CARTAS[c].t === 'gasto').slice(0, ataque(p) < z ? 1 : 0); },
   elegir(G, p, cs) { const f = faltan(G); const v = c => f.includes(c) ? 20 + (c === 'correa' ? 5 : 0) : c === 'medicinas' ? (p.inf ? 18 : 5) : def(c) || (sobra(G, c) ? 4 : 2); return cs.map((c, i) => [v(c), i]).sort((a, b) => b[0] - a[0])[0][1]; },
   declarar(G, p, cs) {
@@ -226,7 +228,7 @@ const IA = {
     return G.r() < 0.85 ? 'verdad' : 'nada';
   },
   trato(G, p, q) { if (p.meta === 'psicopata') return G.base <= 5; const miedo = (AJUSTES.base - G.base) / AJUSTES.base; return q.i === p.amor || p.sosp[q.i] < 0.6 + miedo * 0.4; },
-  expulsar(G, p) { return vivos(G).filter(q => q !== p && q.i !== G.garantia).map(q => [p.sosp[q.i] - q.puestas * 0.12 - (q.inf ? -0.15 : 0) - (q.i === p.amor ? 9 : 0) + G.r() * 0.2, q.i]).sort((a, b) => b[0] - a[0])[0][1]; },
+  expulsar(G, p, cand) { return vivos(G).filter(q => q !== p && q.i !== G.garantia && (!cand || cand.includes(q.i))).map(q => [p.sosp[q.i] - q.puestas * 0.12 - (q.inf ? -0.15 : 0) - (q.i === p.amor ? 9 : 0) + G.r() * 0.2, q.i]).sort((a, b) => b[0] - a[0])[0][1]; },
 };
 
 /* ---------- bucle de juego ----------
@@ -276,9 +278,16 @@ async function jugar(G, ui) {
   async function huida() {
     const v = vivos(G);
     await ev('listo');
+    const lad = G.ladron != null && G.jug[G.ladron].vivo ? G.jug[G.ladron] : null;
+    if (lad && v.length > 1) {
+      let si = 0, no = 0; const det = [];
+      for (const o of v) if (o !== lad) { const s = await pide(o, 'dejar', lad), w = 1 + o.puestas; s ? si += w : no += w; det.push({ p: o.i, s: !!s }); }
+      const fuera = si > no || si === no && G.r() < 0.5; await ev('dejar', { p: lad, si, no, det, fuera });
+      if (fuera) { v.splice(v.indexOf(lad), 1); if (v.length <= G.plazas) return acaba('huida', v.map(p => p.i)); }
+    }
     if (v.length <= G.plazas) return acaba('huida', v.map(p => p.i));
     const votos = {}, det = [];
-    for (const p of v) { const j = await pide(p, 'expulsar'); const peso = 1 + p.puestas; votos[j] = (votos[j] || 0) + peso; det.push({ p: p.i, j, peso }); }
+    for (const p of v) { const j = await pide(p, 'expulsar', v.map(q => q.i)); const peso = 1 + p.puestas; votos[j] = (votos[j] || 0) + peso; det.push({ p: p.i, j, peso }); }
     const max = Math.max(...Object.values(votos)), emp = Object.keys(votos).filter(j => votos[j] === max).map(Number), j = emp[G.r() * emp.length | 0];
     await ev('expulsion', { det, votos, j, empate: emp.length > 1 });
     acaba('huida', v.filter(p => p.i !== j).map(p => p.i));
@@ -373,13 +382,17 @@ async function jugar(G, ui) {
 
     /* 4. Con parte del grupo fuera, alguien puede intentar llevarse el vehículo */
     G.fase = 'robo';
-    for (const p of enBase) if (p.vivo && puedeRobar(G, p) && await pide(p, 'robar')) {
-      const otros = enBase.filter(q => q !== p && q.vivo), conmigo = p.meta === 'enamorado' ? otros.filter(q => q.i === p.amor) : [];
-      const a = d6(G), b = d6(G), mio = a + ataque(p), suyo = otros.length - conmigo.length ? b + (otros.length - conmigo.length) : 0, ok = mio > suyo;
-      await ev('robo', { p, ok, a, b, mio, suyo, conmigo });
+    /* con dos dados, 9 o más: se va con quien elija de los que defienden la base (no pueden negarse) */
+    for (const p of enBase) {
+      if (!p.vivo || !puedeRobar(G, p)) continue;
+      const r = await pide(p, 'robar'); if (!r) continue;
+      const conmigo = (Array.isArray(r) ? r : []).map(j => G.jug[j]).filter((q, x, t) => q && q !== p && q.vivo && enBase.includes(q) && t.indexOf(q) === x).slice(0, G.plazas - 1);
+      const a = d6(G), b = d6(G), ok = a + b >= AJUSTES.robo;
+      await ev('robo', { p, ok, a, b, conmigo });
       for (const c of faltan(G)) { quita(p, c); G.furgo.push(c); }
-      if (ok) { acaba('robo', [p.i, ...conmigo.map(q => q.i)].slice(0, G.plazas)); break; }
-      sospecha(G, p.i, 0.9); p.vida--; if (p.vida <= 0) await muere(p, 'robo');
+      if (ok) { acaba('robo', [p.i, ...conmigo.map(q => q.i)]); break; }
+      /* si falla no pierde vida: el resto se queda con todo y, antes de salir, vota si le deja atrás */
+      sospecha(G, p.i, 0.9); G.ladron = p.i;
       break;
     }
     if (G.fin) break;

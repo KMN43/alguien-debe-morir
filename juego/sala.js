@@ -24,12 +24,13 @@ function crearSala(A, ficha) {
     switch (t) {
       case 'dia': return v && typeof v === 'object' && (v.l == null || entero(v.l, A.LUGARES.length)) && (v.j == null || entero(v.j, J)) ? v : null;
       case 'sonsacar': case 'curar': return entero(v, J) && (t === 'sonsacar' || G.jug[v].inf) ? v : null;
-      case 'pedir': case 'trato': case 'robar': return v === true;
+      case 'pedir': case 'trato': case 'dejar': return v === true;
+      case 'robar': return Array.isArray(v) ? v.filter(j => entero(j, J)) : false;
       case 'voto': { const q = [...new Set(v?.quien || [])].filter(j => entero(j, J) && G.jug[j].vivo); return v && entero(v.l, A.LUGARES.length) && q.length === a[0] ? { l: v.l, quien: q } : ia(); }
       case 'aportar': case 'pelea': return Array.isArray(v) ? v.filter(carta) : [];
       case 'elegir': return entero(v, a[0].length) ? v : 0;
       case 'declarar': return ['verdad', 'nada', 'armas'].includes(v) ? v : 'verdad';
-      case 'expulsar': return entero(v, J) && G.jug[v].vivo && v !== p.i && v !== G.garantia ? v : ia();
+      case 'expulsar': return entero(v, J) && G.jug[v].vivo && v !== p.i && v !== G.garantia && (!a[0] || a[0].includes(v)) ? v : ia();
     }
     return ia();
   }
