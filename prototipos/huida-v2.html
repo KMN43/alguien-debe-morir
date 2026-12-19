@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo · huida v2</title>
+<script src="../juego/fuente.js"></script>
+<style>
+body{margin:0;background:#16110e;color:#f2e7cc;font:16px 'ADM Pixel',monospace;padding:18px}
+h1{color:#e0b040;font-weight:400;margin:0 0 6px;font-size:1.5em}
+p{margin:0 0 12px;color:#c8b27c}
+.fila{display:flex;gap:22px;flex-wrap:wrap}
+.var{width:520px}
+.var h3{font-weight:400;margin:0 0 2px;font-size:1.1em}
+.var small{display:block;color:#c8b27c;line-height:1.3;margin-top:6px}
+.tel{width:520px;height:280px;background:#231a16;box-shadow:0 0 0 2px #231a16,0 0 0 4px #5d4a38;margin:8px 0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.anim{image-rendering:pixelated;background-repeat:no-repeat;animation:paso var(--t) steps(var(--n)) infinite}
+@keyframes paso{from{background-position:0 0}to{background-position:var(--fin) 0}}
+.mando{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+button{font:inherit;color:#f2e7cc;background:#3b2d25;border:2px solid #5d4a38;padding:6px 10px;cursor:pointer}
+button[aria-pressed=true]{background:#e0b040;color:#231a16;border-color:#e0b040}
+</style></head><body>
+<h1>La huida, versión 2</h1>
+<p>Propuesta para elegir. Aún no está en el juego. La furgo es la misma de la huida B (mismos píxeles y posición). Se ve a 8 fotogramas por segundo, en bucle.</p>
+<h3 style="font-weight:400;margin:0 0 2px">Actual · Huida B</h3>
+<div class="par" style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+<div class="anim" data-t="1" style="width:512px;height:256px;background-image:url('../arte-pixellab/finales/escape/huida-b.png');background-size:4096px 256px;--n:8;--fin:-4096px;--t:1s;box-shadow:0 0 0 2px #231a16,0 0 0 4px #5d4a38;margin:8px 0"></div>
+<div class="anim" data-t="1" style="width:320px;height:160px;background-image:url('../arte-pixellab/finales/escape/huida-b.png');background-size:2560px 160px;--n:8;--fin:-2560px;--t:1s;box-shadow:0 0 0 2px #231a16,0 0 0 4px #5d4a38;margin:8px 0"></div>
+</div>
+<h2 style="color:#e0b040;font-weight:400;margin:22px 0 4px;font-size:1.2em">Nuevas: el barrio de las fotos, carretera rota y atropello</h2>
+<p>Cada 4 o 5 vueltas (al azar) un zombi se cruza, la furgo lo atropella y desde entonces va manchada de sangre. A la derecha, cómo se vería en la tarjeta del juego (320 px).</p>
+<div class="mando"><button id="reini">Reiniciar</button><span id="estado" style="color:#c8b27c"></span></div>
+<div id="nuevas"></div>
+<h2 style="color:#e0b040;font-weight:400;margin:26px 0 4px;font-size:1.2em">Ronda anterior</h2>
+<div class="mando">Velocidad: <button data-v="2">lenta</button><button data-v="1" aria-pressed="true">normal (8 fps)</button><button data-v="0.7">rápida</button></div>
+<div class="fila" id="huida"></div>
+<style>
+.par{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-bottom:18px}
+.seq{image-rendering:pixelated;background-repeat:no-repeat;box-shadow:0 0 0 2px #231a16,0 0 0 4px #5d4a38;margin:8px 0}
+</style>
+<script>
+(() => {
+  const F = '../arte-pixellab/finales/escape/v2/huida-v2-';
+  const NUEVAS = [
+    { l: 'D', n: 'Ladrillo y mercado', k: 'd',
+      t: 'Bloque de ladrillo arena con persianas, celosías, rejas y cables (foto 1) y bajo de mercado amarillo con toldos rojos y persianas con manchas (foto 3). Esquina derrumbada, humo saliendo de las ventanas, árboles secos, farola apagada y contenedor verde. Carretera con grietas, baches, parches, alcantarilla, escombros y la línea borrada a trozos.' },
+    { l: 'E', n: 'Franjas rojo y beige', k: 'e',
+      t: 'Bloque de franjas de ladrillo rojo y beige con balcones corridos y bajos comerciales (foto 2) junto a un bloque de ladrillo con ventanas reventadas y una esquina caída. Misma calle y misma carretera rota que la D.' },
+  ];
+  const caja = document.getElementById('nuevas');
+  const vistas = [];
+  for (const v of NUEVAS) {
+    const d = document.createElement('div'); d.className = 'var'; d.style.width = 'auto';
+    d.innerHTML = `<h3>${v.l} · ${v.n}</h3><div class="par"><div class="seq g"></div><div class="seq p"></div></div><small style="max-width:860px">${v.t}</small>`;
+    for (const [sel, w] of [['.g', 512], ['.p', 320]]) {
+      const e = d.querySelector(sel), h = w / 2;
+      Object.assign(e.style, { width: w + 'px', height: h + 'px', backgroundSize: `${w * 8}px ${h}px` });
+      vistas.push({ e, w, k: v.k });
+    }
+    caja.appendChild(d);
+  }
+  // precarga
+  for (const v of NUEVAS) for (const s of ['normal', 'atropello', 'manchada']) new Image().src = F + v.k + '-' + s + '.png';
+  let fot = 0, vuelta = 0, antes = 0, fase = 'normal';
+  const est = document.getElementById('estado');
+  function reiniciar() { fot = 0; vuelta = 0; fase = 'normal'; antes = 4 + Math.floor(Math.random() * 2); }
+  function pinta() {
+    for (const v of vistas) {
+      v.e.style.backgroundImage = `url("${F}${v.k}-${fase}.png")`;
+      v.e.style.backgroundPosition = `${-fot * v.w}px 0`;
+    }
+    est.textContent = fase === 'normal' ? `vuelta ${vuelta + 1} de ${antes} antes del atropello` : fase === 'atropello' ? 'atropello' : 'manchada (para siempre)';
+  }
+  reiniciar(); pinta();
+  setInterval(() => {
+    fot++;
+    if (fot === 8) {
+      fot = 0;
+      if (fase === 'normal') { vuelta++; if (vuelta >= antes) fase = 'atropello'; }
+      else if (fase === 'atropello') fase = 'manchada';
+    }
+    pinta();
+  }, 125);
+  document.getElementById('reini').onclick = () => { reiniciar(); pinta(); };
+})();
+</script>
+<script>
+const F = '../arte-pixellab/finales/escape/';
+const V = [
+  { l: 'Actual', n: 'Huida B', s: F + 'huida-b.png',
+    t: 'La que está elegida ahora, para comparar.' },
+  { l: 'A', n: 'Solo humo nuevo', s: F + 'v2/huida-v2-a.png',
+    t: 'El mismo fondo. Del tubo salen bocanadas más densas, que suben, se rompen en trozos y se deshacen atrás. Los edificios del fondo dan un salto al cerrar el bucle, como en la actual.' },
+  { l: 'B', n: 'Barrio abandonado', s: F + 'v2/huida-v2-b.png',
+    t: 'Bloques de ladrillo de 4–5 plantas basados en las fotos, arruinados: tejados derrumbados, boquetes, hollín, ventanas reventadas. Farolas apagadas, árbol seco y contenedor. Humo lejano y una columna de humo saliendo de un bloque. Tres planos a distinta velocidad.' },
+  { l: 'C', n: 'Barrio arrasado', s: F + 'v2/huida-v2-c.png',
+    t: 'Bloques más altos con balcones y toldos hechos jirones, más derrumbados. Va más deprisa, con dos columnas de humo en los edificios, humo bajo en la calle y ceniza cayendo.' },
+];
+const W = 128, H = 64, NF = 8, FPS = 8, E = 4;
+const fila = document.getElementById('huida');
+for (const v of V) {
+  const w = W * E, h = H * E;
+  const d = document.createElement('div'); d.className = 'var';
+  d.innerHTML = `<h3>${v.l} · ${v.n}</h3><div class="tel"><div class="anim"></div></div><small>${v.t}</small>`;
+  const a = d.querySelector('.anim');
+  Object.assign(a.style, { width: w + 'px', height: h + 'px', backgroundImage: `url("${v.s}")`, backgroundSize: `${w * NF}px ${h}px` });
+  a.style.setProperty('--n', NF); a.style.setProperty('--fin', -w * NF + 'px');
+  a.dataset.t = NF / FPS; a.style.setProperty('--t', a.dataset.t + 's');
+  fila.appendChild(d);
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-v]').forEach(o => o.setAttribute('aria-pressed', o === b));
+  document.querySelectorAll('.anim').forEach(a => a.style.setProperty('--t', a.dataset.t * b.dataset.v + 's'));
+});
+</script>
+</body></html>
