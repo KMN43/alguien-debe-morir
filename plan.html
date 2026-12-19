@@ -52,99 +52,101 @@ img{image-rendering:pixelated}
 .decis td{padding:4px 8px;vertical-align:top;border-bottom:2px solid var(--tinta)}
 .decis td:first-child{color:var(--arena2);white-space:nowrap}
 .decis{width:100%;border-collapse:collapse;background:var(--tinta2)}
+
+/* desplegables */
+details{background:var(--tinta2);margin:0 0 6px;box-shadow:inset 4px 0 0 var(--marron)}
+details.hecha{box-shadow:inset 4px 0 0 var(--verde)}details.lista{box-shadow:inset 4px 0 0 var(--amarillo)}details.espera{box-shadow:inset 4px 0 0 var(--rojo)}details.marcha{box-shadow:inset 4px 0 0 var(--azul)}
+summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;padding:8px 12px;font-size:19px;line-height:24px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'▸';color:var(--amarillo);flex:none;width:12px}details[open]>summary::before{content:'▾'}
+summary .t{flex:1}summary .f{font-size:14px;color:var(--metal);white-space:nowrap}
+details .dentro{padding:0 14px 10px 34px;font-size:15px;line-height:21px;color:var(--arena2)}
+details .dentro ul{margin:4px 0;padding-left:18px}details .dentro li.ok{color:var(--metal)}
+details .dentro li.ok::marker{content:'✓  ';color:var(--verde)}
+details .dentro a{font-size:14px}
+.grupo{margin:0 0 4px}
+.chip.marcha{background:var(--azul)}
 </style></head><body><main>
 <h1>Alguien debe morir · plan</h1>
 <div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.9</b> · objetivo: la APK para jugar con los amigos</div>
+<div class="leyenda"><span><i style="background:var(--verde)"></i>Hecho</span><span><i style="background:var(--azul)"></i>En marcha</span><span><i style="background:var(--amarillo)"></i>Decidido, para hacer</span><span><i style="background:var(--rojo)"></i>Espera una decisión tuya</span><span><i style="background:var(--marron)"></i>Más adelante</span></div>
 
-<h2>Por dónde vamos</h2>
-<div class="progreso" id="barra"></div>
-<div class="leyenda"><span><i style="background:var(--verde)"></i>Hecha</span><span><i style="background:var(--arena)"></i>A medias</span><span><i style="background:var(--amarillo)"></i>Decidida, lista para hacer</span><span><i style="background:var(--rojo)"></i>Espera una decisión tuya</span><span><i style="background:var(--tinta2);box-shadow:inset 0 0 0 2px var(--marron)"></i>Pendiente</span></div>
+<h2>Ahora mismo</h2><div id="ahora"></div>
+<h2>Te toca decidir</h2><div id="decidir"></div>
+<h2>Planificado</h2><div id="plan"></div>
+<h2>Fallos conocidos y sin probar</h2><div id="fallos"></div>
+<h2>Versiones publicadas <small>de la más nueva a la primera</small></h2><div id="versiones"></div>
+<h2>Fases del feedback <small>de la partida con los amigos, todas publicadas</small></h2><div id="fases"></div>
+<h2>Arte y prototipos</h2><div id="arte"></div>
+<h2>Lo ya decidido</h2><div id="decidido"></div>
 
-<h2>Orden propuesto</h2>
-<div class="orden"><span class="ya">1 · Reglas</span><i>→</i><span class="ya">2 · La base</span><i>→</i><span class="ya">5 · Dados</span><i>→</i><span class="ya">4 · A la vez</span><i>→</i><span class="ya">3 · Cuándo usar cartas</span><i>→</i><span class="ya">6 · Señal de fase</span><i>→</i><span class="ya">Publicada 0.1.9</span></div>
-
-<h2>Fases del plan <small>del feedback de la partida con los amigos</small></h2>
-<div class="fases" id="fases"></div>
-
-<h2>Te toca decidir</h2>
-<div class="caja" id="decidir"></div>
-
-<h2>Hecho, sin publicar todavía</h2>
-<div class="caja" id="sinpublicar"></div>
-
-<h2>Fallos conocidos</h2>
-<div class="caja" id="fallos"></div>
-
-<h2>Para más adelante</h2>
-<div class="caja" id="luego"></div>
-
-<h2>Lo ya decidido en esta ronda</h2>
-<table class="decis" id="decidido"></table>
-</main>
 <script>
-const FASES = [
-  { n: 1, t: 'Reglas nuevas', e: 'hecha', chip: 'Publicada en la 0.1.7',
-    p: 'La barricada se queda hasta romperse, sin tope. Bombero: carga 2 y traje. Ruido: con 6 vivos la horda es mayor.',
-    l: [['ok', 'Barricada sin tope'], ['ok', 'Bombero con traje y carga 2'], ['ok', 'Ruido con 6 vivos'], ['ok', 'Aviso «calles más infestadas» al bajar las salidas (sin publicar)']] },
-  { n: 2, t: 'Vista del refugio', e: 'hecha', chip: 'Publicada en la 0.1.8',
-    p: 'Que en el refugio se vean de verdad las cartas aportadas, cuánta defensa suman y cómo de grande es la horda.',
-    l: [['ok', 'Balanza defensa contra horda, con veredicto y desglose'], ['ok', 'Cartas de la barricada dibujadas: mordidas y rotas en pedazos (PixelLab)'], ['ok', 'Tres fondos del refugio según la vida'], ['ok', 'Quién está, con el traje del Bombero y la infección']],
-    enl: [['Propuesta', 'prototipos/refugio-base.html']] },
-  { n: 3, t: 'Cuándo usar cada carta', e: 'hecha', chip: 'Publicada en la 0.1.8',
-    p: 'Dar cartas a otro, solo en la Preparación. Curas y poner piezas en la furgoneta, en cualquier momento salvo en combate o con la defensa activa.',
-    l: [['ok', 'Dar cartas: solo en la Preparación'], ['ok', 'Curas y piezas: siempre, menos en combate y defensa'], ['ok', 'Fuera de turno, las cartas que valen llevan su etiqueta (PONER, CURAR)']] },
-  { n: 4, t: 'Preparación y votación a la vez', e: 'hecha', chip: 'Publicada en la 0.1.8',
-    p: 'Todos a la vez; se cierra cuando todos pulsan «Listo», sin reloj. Votación B, solo números: cada lugar y cada jugador muestran en directo cuántos votos llevan, sin decir quién votó. Empates al azar.',
-    l: [['ok', 'Preparación simultánea con «Listo» y «listos 3 de 5»'], ['ok', 'Votación simultánea con los números en directo en el mapa y en cada persona'], ['ok', 'Lo de los demás sale como aviso sin cerrarte la pregunta'], ['ok', 'La espera ya no delata a quien puede robar'], ['ok', 'Probado a dos móviles (servidor del PC)'], ['', 'Marcas ✓ … ↗ por persona: van con la fase 6']],
-    enl: [['Prototipo de la votación', 'prototipos/votacion-en-vivo.html']] },
-  { n: 5, t: 'Dados nuevos', e: 'hecha', chip: 'Publicada en la 0.1.8',
-    p: 'Dados de PixelLab para jugadores (hueso) y zombis (rojo), con un dado rodando de cada color para animar la tirada.',
-    l: [['ok', 'Generar candidatos'], ['ok', 'Elegir una cara por número'], ['ok', 'Animación elegida: C, lanzado desde abajo'], ['ok', 'En el juego: pelea, horda y Médica, con cartel del resultado']],
-    dados: true, enl: [['Muestra', 'prototipos/dados.html']] },
-  { n: 6, t: 'Señal de fase (opción D)', e: 'hecha', chip: 'Publicada en la 0.1.8',
-    p: 'Barra de fases con los iconos elegidos, mapa que cambia según la fase, marcas en los jugadores, cartas que valen levantadas y cartel al cambiar de fase.',
-    l: [['ok', 'Barra de fases: Amanecer, Preparación, Votación, Defensa, Saqueo, Noche'], ['ok', 'Mapa que cambia: amanecer cálido, defensa y saqueo apagados, noche oscura'], ['ok', 'Marcas en cada jugador: ✓ listo, ... pensando, ↗ fuera'], ['ok', 'Cartel con la fase y qué hacer al cambiar']],
-    enl: [['Prototipo', 'prototipos/senal-de-fase.html']] },
+/* e: hecha · marcha · lista · espera · (vacío) más adelante */
+const AHORA = [
+  { t: 'Sonidos y música de fondo', e: 'marcha', f: 'PixelLab, 90 generaciones', u: 'sonido/elegir-sonidos.html',
+    l: [['ok', 'Lista de 18 momentos con sonido: dados, golpe, herida, mordisco, muerte, horda, tablones rotos, poner barricada, motor de la furgo, voto, «Listo», carta, cambio de fase, amanecer, noche, curar, ganar y perder'], ['ok', '4 estilos de música: tensión lo-fi, chiptune, acústica y asedio nocturno (2 versiones de cada uno)'], ['ok', 'Generadas las 2 versiones de cada sonido y las 8 músicas (90 generaciones)'], ['ok', 'Galería para escuchar y elegir, que exporta JSON'], ['', 'Meter los elegidos en el juego, con botón de silencio y volumen']] },
 ];
 const DECIDIR = [
-  ['Publicar la 0.1.8', 'Con el aviso de las calles infestadas y la ayuda corregida. O esperar a juntarla con las fases 4 y 6.'],
-  ['Mapa según dónde juguéis', 'Visto bueno para bajar datos de OpenStreetMap y empezar la fase 1 del mapa por ubicación.'],
-  ['Ideas del grupo', 'Sabotear en secreto las salidas a saquear. Poder atacar a otros jugadores.'],
+  { t: 'Sonidos y música', e: 'espera', p: 'Escuchar la galería y elegir: un sonido por momento (o ninguno), la música de fondo y, si quieres, otra para la noche.', u: 'sonido/elegir-sonidos.html' },
+  { t: 'Mapa según dónde juguéis', e: 'espera', p: 'Visto bueno para bajar datos de OpenStreetMap y empezar la primera fase del mapa por ubicación.' },
+  { t: 'Ideas del grupo', e: 'espera', p: 'Sabotear en secreto las salidas a saquear. Poder atacar a otros jugadores. Pendientes de valorar.' },
 ];
-const SINPUBLICAR = [];
+const PLAN = [
+  { t: 'Sonido en el juego', e: 'lista', p: 'Cuando elijas en la galería: sonidos por momento, música de fondo en bucle, botón de silencio que se recuerda.' },
+  { t: 'Mapa según dónde juguéis', e: '', p: 'El refugio donde esté el anfitrión (GPS al crear la partida, o elegido antes en un mapa), zona de unos 3 km, ocho lugares reales que encajen aunque no haya hospital o comisaría. Las Fuentes y la ciudad inventada siguen como opción. Con el estilo del juego: humo, daños, barricadas y ciclo de día y noche.' },
+  { t: 'Ojo del plano', e: '', p: 'En un lugar mirado con el plano, un ojo a la izquierda que al tocarlo muestra la lista de sus cartas.' },
+  { t: 'Psicópata', e: '', p: 'Difícil a propósito; revisarlo cuando haya partidas reales.' },
+  { t: 'Más mapas fijos', e: '', p: 'El Gancho y el Actur.' },
+];
 const FALLOS = [
-  ['El robo se delata en pareja', 'Tras aportar, si alguien tiene la correa y todas las piezas que faltan, los demás ven «Esperando a [esa persona]…». Se arregla con la fase 4.'],
-  ['Sin probar en móviles reales', 'La prueba a dos móviles en el PC no se ha pasado desde la 0.1.7.'],
+  { t: 'Sin probar en móviles de verdad', e: 'espera', p: 'Desde la 0.1.7 todo se ha probado en el PC: dos móviles simulados con el servidor del PC.' },
+  { t: 'Móvil anfitrión de la APK', e: 'espera', p: 'El servidor que monta el móvil anfitrión (Java) no se ha probado con la preparación y la votación a la vez.' },
 ];
-const LUEGO = [
-  ['Animaciones del final', 'La furgoneta escapando si ganáis; la base echando humo si perdéis.'],
-  ['Ojo del plano', 'En un lugar mirado con el plano, un ojo que al tocarlo muestra sus cartas.'],
-  ['Mapa según dónde juguéis', 'El refugio donde esté el anfitrión, con lugares reales de la zona.'],
-  ['Psicópata', 'Difícil a propósito; revisarlo cuando haya partidas reales.'],
+const VERSIONES = [
+  ['0.1.9', '19-12', ['Animaciones del final: la furgo huyendo (huida B) y la horda entrando por la ventana (caída A)', 'Arreglado: fallo si el vehículo se completaba en plena preparación']],
+  ['0.1.8', '19-12', ['La base: balanza defensa contra horda, cartas de la barricada con su desgaste, tres fondos según la vida, quién está', 'Dados de PixelLab con animación de lanzamiento (pelea, horda, Médica)', 'Preparación y votación de todos a la vez, con «Listo» y los votos en directo (solo números, empates al azar)', 'Dar cartas solo en la preparación; curarse y poner piezas casi siempre', 'Barra de fases, mapa que cambia, marcas ✓ ... ↗ y cartel al cambiar de fase', 'Aviso de «calles más infestadas»', 'La espera ya no delata a quien puede robar el vehículo']],
+  ['0.1.7', '19-12', ['La barricada se queda hasta romperse, sin tope', 'Bombero: carga 2 y traje (la primera herida no infecta)', 'Ruido: con 6 vivos la horda es mayor']],
+  ['0.1.6', '18-12', ['Refugio en el mapa: etiqueta roja con casita y cuadrados de quién está, sin fichas', 'Los que salen aparecen en el lugar', 'Noches en casillas, vida del refugio en barra por tramos', 'Silueta clara en la furgoneta y los suministros', '<b>La versión que jugasteis con los amigos</b>']],
+  ['0.1.5', '18-12', ['Arte de PixelLab: objetos de las cartas, furgoneta, piezas y fondo del refugio', 'La furgoneta y el refugio se abren al tocarlos']],
+  ['0.1.4', '18-12', ['Banda arriba y abajo para la barra de estado y la de gestos del móvil']],
+  ['0.1.3', '18-12', ['Móvil: eventos y botones abajo, cartas enteras, mapa recortado que llena su recuadro']],
+  ['0.1.2', '18-12', ['Arreglado el cierre al actualizar: permiso para instalar actualizaciones']],
+  ['0.1.1', '18-12', ['Mapa fijo y entero, nuevo orden en el móvil, triángulo de turno, cara verde al infectarse']],
+  ['0.1.0', '18-12', ['Primera APK: juego contra IA, partida en persona con el móvil anfitrión y QR, buscar actualización y compartir la app']],
+];
+const FASES = [
+  ['1', 'Reglas nuevas', '0.1.7', ['Barricada sin tope', 'Bombero con traje y carga 2', 'Ruido con 6 vivos', 'Aviso «calles más infestadas» (0.1.8)']],
+  ['2', 'Vista del refugio', '0.1.8', ['Balanza defensa contra horda, con veredicto y desglose', 'Cartas de la barricada mordidas y rotas en pedazos', 'Tres fondos del refugio según la vida', 'Quién está, con el traje y la infección'], 'prototipos/refugio-base.html'],
+  ['3', 'Cuándo usar cada carta', '0.1.8', ['Dar cartas: solo en la preparación', 'Curas y piezas: siempre, menos en combate y defensa', 'Etiquetas PONER y CURAR fuera de turno']],
+  ['4', 'Preparación y votación a la vez', '0.1.8', ['Preparación simultánea con «Listo»', 'Votación con los números en directo', 'Avisos de los demás sin cerrarte la pregunta', 'Probado a dos móviles en el PC'], 'prototipos/votacion-en-vivo.html'],
+  ['5', 'Dados nuevos', '0.1.8', ['Caras de hueso (jugadores) y rojas (zombis)', 'Animación C: lanzado desde abajo'], 'prototipos/dados.html'],
+  ['6', 'Señal de fase (opción D)', '0.1.8', ['Barra con los seis iconos', 'Mapa que cambia según la fase', 'Marcas ✓ ... ↗', 'Cartel al cambiar de fase'], 'prototipos/senal-de-fase.html'],
+  ['+', 'Animaciones finales', '0.1.9', ['Huida B y caída A'], 'prototipos/finales.html'],
+];
+const ARTE = [
+  ['Objetos de las cartas', 'arte-pixellab/elegir-objetos.html'], ['Iconos de fase', 'arte-pixellab/elegir-fases.html'], ['Dados', 'arte-pixellab/elegir-dados.html'],
+  ['Cabecera y refugio', 'arte-pixellab/elegir-cabecera-refugio.html'], ['Refugio: base', 'prototipos/refugio-base.html'], ['Cabecera y refugio (prototipo)', 'prototipos/cabecera-y-refugio.html'],
+  ['Votación en vivo', 'prototipos/votacion-en-vivo.html'], ['Señal de fase', 'prototipos/senal-de-fase.html'], ['Dados (animación)', 'prototipos/dados.html'], ['Finales', 'prototipos/finales.html'], ['Guía de estilo', 'guia-estilo/index.html'], ['Sonidos y música', 'sonido/elegir-sonidos.html'],
 ];
 const DECIDIDO = [
-  ['Barricada', 'Sin tope; lo aportado se queda hasta romperse'],
-  ['Bombero', 'Carga 2; el traje evita la infección de la primera herida'],
-  ['6 jugadores', 'Regla del ruido'],
-  ['Salidas', 'Una persona menos cada 4 noches, con el motivo de las calles infestadas'],
-  ['Psicópata', 'Difícil a propósito'],
-  ['Votación', 'Simultánea, cierre con todos «Listo», sin reloj; B, solo números; empates al azar'],
-  ['Preparación', 'Simultánea (antes «Mañana»)'],
-  ['Refugio', 'Las cartas aportadas se muestran al revelarlas, todas juntas'],
-  ['Señal de fase', 'Opción D, iconos monocromos de PixelLab'],
-  ['Dados', 'Hueso para jugadores, rojo para zombis, con tirada animada'],
+  ['Barricada', 'Sin tope; lo aportado se queda hasta romperse'], ['Bombero', 'Carga 2; el traje evita la infección de la primera herida'], ['Cargar', 'Máximo 2 y mínimo 1; para más está la mochila'],
+  ['6 jugadores', 'Regla del ruido'], ['Salidas', 'Una persona menos cada 4 noches, con el aviso de las calles infestadas'], ['Psicópata', 'Difícil a propósito'],
+  ['Votación', 'Simultánea, se cierra con todos «Listo», sin reloj; solo números; empates al azar'], ['Preparación', 'Simultánea (antes «Mañana»)'],
+  ['Cartas', 'Dar solo en la preparación; curas y piezas siempre, menos en combate o defensa'], ['Refugio', 'Las cartas aportadas se ven al revelarlas, todas juntas'],
+  ['Refugio en el mapa', 'Etiqueta roja con casita y cuadrados; los que salen, en su lugar'], ['Noches y vida', 'Casillas con «Noches»; vida en barra por tramos'],
+  ['Señal de fase', 'Opción D, iconos monocromos de PixelLab'], ['Dados', 'Hueso para jugadores, rojo para zombis; animación C'], ['Finales', 'Huida B y caída A'],
+  ['Mapa por ubicación', 'De las dos formas (GPS o elegido antes), unos 3 km, y los mapas fijos se quedan'], ['Actualizaciones', 'Desde GitHub, como BiblioScan'],
 ];
 const $ = s => document.querySelector(s);
-const ESTADO = { hecha: 'hecha', medias: 'medias', lista: 'lista', espera: 'espera' };
-$('#barra').innerHTML = FASES.map(f => `<span class="${ESTADO[f.e] || ''}">${f.n}</span>`).join('');
-$('#fases').innerHTML = FASES.map(f => `<div class="fase ${f.e}"><div class="num">${f.n}</div><div><h3>${f.t}</h3><p>${f.p}</p>
-  <ul>${f.l.map(([c, x]) => `<li class="${c}">${x}</li>`).join('')}</ul>
-  ${f.iconos ? `<div class="iconos">${f.iconos.map(k => `<span><img src="arte-pixellab/fases-elegidas/${k}.png">${k}</span>`).join('')}</div>` : ''}
-  ${f.dados ? `<div class="iconos">${['hueso1','hueso2','hueso3','hueso4','hueso5','hueso6','rueda_hueso','rojo1','rojo2','rojo3','rojo4','rojo5','rojo6','rueda_rojo'].map(k => `<span><img src="arte-pixellab/dados-elegidos/${k}.png"></span>`).join('')}</div>` : ''}
-  ${f.enl ? `<div class="enl">${f.enl.map(([t, u]) => `<a href="${u}">${t} →</a>`).join(' · ')}</div>` : ''}</div>
-  <span class="chip ${f.e}">${f.chip}</span></div>`).join('');
-const lista = (id, a, gris) => $(id).innerHTML = a.map(([t, p, u], i) => `<div class="item ${gris ? 'gris' : ''}"><span class="n">${gris ? '·' : i + 1}</span><div><b>${t}</b><p>${p}${u ? ` <a href="${u}">Abrir →</a>` : ''}</p></div></div>`).join('');
-lista('#decidir', DECIDIR); lista('#sinpublicar', SINPUBLICAR, 1); lista('#fallos', FALLOS); lista('#luego', LUEGO, 1);
-$('#decidido').innerHTML = DECIDIDO.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+const ul = l => `<ul>${l.map(x => Array.isArray(x) ? `<li class="${x[0]}">${x[1]}</li>` : `<li class="ok">${x}</li>`).join('')}</ul>`;
+const caja = (it, open) => `<details class="${it.e || ''}" ${open ? 'open' : ''}><summary><span class="t">${it.t}</span>${it.f ? `<span class="f">${it.f}</span>` : ''}</summary><div class="dentro">${it.p ? `<p>${it.p}</p>` : ''}${it.l ? ul(it.l) : ''}${it.u ? `<a href="${it.u}">Abrir →</a>` : ''}</div></details>`;
+$('#ahora').innerHTML = AHORA.map(x => caja(x, 1)).join('');
+$('#decidir').innerHTML = DECIDIR.map(x => caja(x, 1)).join('');
+$('#plan').innerHTML = PLAN.map(x => caja(x)).join('');
+$('#fallos').innerHTML = FALLOS.map(x => caja(x)).join('');
+$('#versiones').innerHTML = VERSIONES.map(([v, d, l], i) => caja({ t: 'Versión ' + v, f: d + '-2026', e: 'hecha', l }, i === 0)).join('');
+$('#fases').innerHTML = FASES.map(([n, t, v, l, u]) => caja({ t: `${n} · ${t}`, f: 'en la ' + v, e: 'hecha', l, u })).join('');
+$('#arte').innerHTML = caja({ t: 'Páginas para elegir y prototipos', e: 'hecha', p: ARTE.map(([t, u]) => `<a href="${u}">${t} →</a>`).join(' · ') });
+$('#decidido').innerHTML = `<details class="hecha"><summary><span class="t">${DECIDIDO.length} decisiones</span></summary><div class="dentro"><table class="decis">${DECIDIDO.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div></details>`;
 </script>
 </body></html>

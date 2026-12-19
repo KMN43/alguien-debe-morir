@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alguien debe morir · elegir sonidos y música</title>
+<script src="../juego/fuente.js"></script>
+<style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--marron:#5d4a38;--crema:#f2e7cc;--arena2:#e6d6b0;--metal:#8f8878;--rojo:#b3261e;--amarillo:#e0ae3c;--verde:#6f7f4e;--azul:#4f7f8c}
+*{box-sizing:border-box}
+body{margin:0;background:#120e0c;color:var(--crema);font:17px/24px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+header{position:sticky;top:0;z-index:5;background:var(--tinta);display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:2px solid var(--marron);flex-wrap:wrap}
+h1{margin:0;font-size:26px;line-height:30px;color:var(--amarillo);flex:1}
+header .vol{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--arena2)}
+main{max-width:980px;margin:auto;padding:14px 16px 60px}
+h2{font-size:22px;line-height:28px;color:var(--amarillo);margin:24px 0 4px}
+.ayuda{font-size:14px;line-height:20px;color:var(--arena2);margin:0 0 10px}
+.fila{background:var(--tinta2);display:grid;grid-template-columns:200px 1fr;gap:12px;padding:10px 12px;margin-bottom:6px;align-items:center}
+.fila .q b{font-weight:400;display:block}.fila .q small{font-size:13px;line-height:17px;color:var(--metal);display:block}
+.ops{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch}
+.op{display:flex;align-items:stretch;background:var(--tinta);box-shadow:inset 0 0 0 2px var(--marron)}
+.op.si{box-shadow:inset 0 0 0 2px var(--amarillo);background:#4a3a1c}
+.op button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:6px 10px}
+.op .play{border-right:2px solid var(--marron);color:var(--amarillo);min-width:40px}
+.op.suena .play{background:var(--amarillo);color:var(--tinta)}
+.op .pick{font-size:14px;line-height:18px;text-align:left;max-width:300px}
+.op .pick em{font-style:normal;color:var(--metal);display:block;font-size:12px;line-height:15px}
+.op.ning .pick{color:var(--metal)}
+.fila.m{grid-template-columns:200px 1fr}
+.btn{font:inherit;background:var(--rojo);color:var(--crema);border:0;padding:6px 14px;cursor:pointer}
+.btn.b{background:none;box-shadow:inset 0 0 0 2px var(--marron)}
+textarea{width:100%;height:220px;background:var(--tinta);color:var(--crema);border:0;font:14px/18px monospace;padding:10px;margin-top:10px}
+.nota{width:100%;font:13px/18px 'ADM Pixel',monospace;background:var(--tinta);color:var(--crema);border:0;box-shadow:inset 0 0 0 2px var(--marron);padding:3px 6px;margin-top:6px}
+@media(max-width:640px){.fila,.fila.m{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Sonidos y música</h1>
+<label class="vol">Volumen <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7"></label>
+<button class="btn b" id="todos">Escuchar mi selección</button>
+<button class="btn" id="exportar">Exportar JSON</button></header>
+<main>
+<p class="ayuda">Pulsa ▶ para escuchar y toca el nombre para elegirlo (queda en amarillo). «Ninguno» deja ese momento sin sonido. Se guarda solo en este navegador; cuando acabes, «Exportar JSON» y me lo pegas. Todo generado con PixelLab.</p>
+
+<h2>Música de fondo</h2>
+<p class="ayuda">Cuatro estilos, dos versiones de cada uno, unos 90 s. La elegida se convertirá en un bucle sin cortes. Puedes elegir otra distinta para la noche.</p>
+<div id="musica"></div>
+
+<h2>Sonidos</h2>
+<div id="sonidos"></div>
+
+<h2>Exportar</h2>
+<button class="btn" id="exportar2">Exportar JSON</button>
+<textarea id="salida" placeholder="Aquí sale el JSON para pegármelo"></textarea>
+</main>
+<script>
+const S = [
+  ['dado', 'Dado', 'Cada tirada: pelea, horda, Médica', ['Un dado rodando sobre madera', 'Dos dados agitados en la mano']],
+  ['golpe', 'Golpe', 'Atacas a un zombi al saquear', ['Bate, golpe sordo', 'Palanca, crujido']],
+  ['herida', 'Herida', 'Alguien pierde una vida', ['Gruñido de hombre', 'Grito corto de mujer']],
+  ['mordisco', 'Mordisco', 'Te infectan', ['Mordisco húmedo con gruñido', 'Zombi que se lanza']],
+  ['muerte', 'Muerte', 'Muere un jugador', ['Piano y cuerdas graves', 'Tambor fúnebre y zumbido']],
+  ['horda', 'Horda', 'Llega la horda por la noche', ['Gemidos que se acercan', 'Golpes en la puerta y gemidos']],
+  ['tablones', 'Barricada rota', 'Se rompe una carta de la barricada', ['Tablones que se astillan', 'Tablón partido de golpe']],
+  ['barricada', 'Poner barricada', 'Se revela lo aportado a la defensa', ['Dos martillazos', 'Tablón arrastrado contra la puerta']],
+  ['motor', 'Furgoneta', 'Se pone una pieza / huida', ['Motor que tose y arranca', 'Portazo y motor alejándose']],
+  ['voto', 'Voto', 'Tocas un lugar o persona al votar', ['Ficha de madera en la mesa', 'Blip retro grave']],
+  ['listo', '«Listo»', 'Pulsas «Listo»', ['Blip retro de dos notas', 'Dos golpecitos en la mesa']],
+  ['carta', 'Carta', 'Juegas, das o robas una carta', ['Carta volteada', 'Carta deslizada']],
+  ['fase', 'Cambio de fase', 'Sale el cartel de la nueva fase', ['Campana grave con soplo', 'Soplo retro con tambor']],
+  ['amanecer', 'Amanecer', 'Empieza el día', ['Pájaros y un cuervo', 'Gallo lejano y brisa']],
+  ['noche', 'Noche', 'Cae la noche', ['Grillos y un perro aullando', 'Búho y gemido lejano']],
+  ['curar', 'Curar', 'Vendas, medicinas o Médica', ['Venda y suspiro', 'Desinfectante y respiro']],
+  ['ganar', 'Ganar', 'Pantalla final si ganas', ['Metales y guitarra, agridulce', 'Jingle chiptune esperanzado']],
+  ['perder', 'Perder', 'Pantalla final si pierdes', ['Chelo y piano disonante', 'Game over chiptune']],
+];
+const M = [
+  ['A', 'Tensión lo-fi', 'Pad oscuro, latido lejano, guitarra suelta. Muy tranquila.'],
+  ['B', 'Chiptune', '16 bits en menor, melancólica y constante.'],
+  ['C', 'Acústica', 'Guitarra sola, contrabajo y armónica: supervivientes junto al fuego.'],
+  ['D', 'Asedio nocturno', 'Bajo pulsante, reloj y cuerdas: para la noche.'],
+];
+const est = Object.assign({ musica: null, musicaNoche: null, notas: {} }, JSON.parse(localStorage.eleccionSonidos || '{}'));
+S.forEach(([k]) => { if (!(k in est)) est[k] = 1; });
+const guarda = () => localStorage.eleccionSonidos = JSON.stringify(est);
+const $ = s => document.querySelector(s);
+let audio = null, sonando = null;
+function toca(src, el) {
+  if (audio) { audio.pause(); sonando?.classList.remove('suena'); }
+  if (sonando === el) { sonando = null; return; }
+  audio = new Audio(src); audio.volume = +$('#vol').value; audio.play(); sonando = el; el.classList.add('suena');
+  audio.onended = () => { el.classList.remove('suena'); if (sonando === el) sonando = null; };
+}
+$('#vol').oninput = e => { if (audio) audio.volume = +e.target.value; };
+const op = (sel, src, t, sub, on) => `<div class="op ${sel ? 'si' : ''} ${src ? '' : 'ning'}">${src ? `<button class="play" data-src="${src}" aria-label="Escuchar">▶</button>` : ''}<button class="pick" data-on='${on}'>${t}${sub ? `<em>${sub}</em>` : ''}</button></div>`;
+function pinta() {
+  $('#musica').innerHTML = [['musica', 'Durante la partida'], ['musicaNoche', 'Solo de noche (opcional)']].map(([campo, tit]) =>
+    `<div class="fila m"><div class="q"><b>${tit}</b><small>${campo === 'musica' ? 'Suena de fondo todo el rato' : 'Si eliges una, cambia al caer la noche'}</small></div><div class="ops">${
+      M.flatMap(([k, n, d]) => [1, 2].map(v => op(est[campo] === k + v, `candidatos/musica-${k}${v}.mp3`, `${k}${v} · ${n}`, v === 1 ? d : 'otra versión', JSON.stringify([campo, k + v])))).join('')
+    }${op(est[campo] == null, null, 'Ninguna', '', JSON.stringify([campo, null]))}</div></div>`).join('');
+  $('#sonidos').innerHTML = S.map(([k, n, cuando, desc]) => `<div class="fila"><div class="q"><b>${n}</b><small>${cuando}</small></div><div><div class="ops">${
+    [1, 2].map(v => op(est[k] === v, `candidatos/${k}-${v}.wav`, `${v} · ${desc[v - 1]}`, '', JSON.stringify([k, v]))).join('')
+  }${op(est[k] === 0, null, 'Ninguno', '', JSON.stringify([k, 0]))}</div><input class="nota" data-k="${k}" placeholder="Nota (opcional): p. ej. más corto, más bajo…" value="${(est.notas[k] || '').replace(/"/g, '&quot;')}"></div></div>`).join('');
+}
+document.addEventListener('click', e => {
+  const p = e.target.closest('.play'); if (p) return toca(p.dataset.src, p.closest('.op'));
+  const k = e.target.closest('.pick'); if (k) { const [c, v] = JSON.parse(k.dataset.on); est[c] = v; guarda(); const s = sonando; pinta(); if (s) sonando = null; }
+});
+document.addEventListener('input', e => { if (e.target.classList.contains('nota')) { est.notas[e.target.dataset.k] = e.target.value; guarda(); } });
+$('#todos').onclick = async () => { for (const [k] of S) { if (!est[k]) continue; const a = new Audio(`candidatos/${k}-${est[k]}.wav`); a.volume = +$('#vol').value; await new Promise(r => { a.onended = r; a.onerror = r; a.play(); setTimeout(r, 3500); }); } };
+const exporta = async () => { const r = { musica: est.musica, musicaNoche: est.musicaNoche }; S.forEach(([k]) => { r[k] = est.notas[k] ? { elige: est[k], nota: est.notas[k] } : est[k]; }); const t = JSON.stringify(r, null, 1); $('#salida').value = t; $('#salida').scrollIntoView(); try { await navigator.clipboard.writeText(t); } catch {} };
+$('#exportar').onclick = $('#exportar2').onclick = exporta;
+pinta();
+</script>
+</body></html>

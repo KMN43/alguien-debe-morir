@@ -1,0 +1,28 @@
+{
+ "sonidos": {
+  "dado": ["b92e4988-b1c6-4be5-b6af-2ce9a6004ecd", "b757dd21-456e-4aab-8435-195f924039f0"],
+  "golpe": ["091fcc2e-29be-44ad-b2f2-b0c2c48d142d", "222bb851-fad1-47d2-9fef-27b9c1e537d0"],
+  "herida": ["415883dd-548a-4993-8d7f-b959231ac84a", "ac14d854-9888-481d-991a-9789e08c5eac"],
+  "mordisco": ["8d33a3ef-7b56-4fa1-8532-c1e2e2c2a1d8", "c070f7a7-4a9f-4afe-9a6f-69e25ed7e4d1"],
+  "muerte": ["fd363299-1521-49b2-a0c1-1148d0c542fc", "3f03b9db-05b7-4867-bd3e-845c3aa24081"],
+  "horda": ["b9d41b3c-0f06-415e-aae5-3711383ed5d5", "79089424-4dda-4f0d-a7c3-de213f824871"],
+  "tablones": ["78ac4ef3-810c-4758-9b5c-f58507ba4409", "8430e195-ac02-42e8-83da-6b632946407e"],
+  "barricada": ["70b596be-5216-4a6c-b704-3c488936b6f8", "46b7330b-557f-49a5-9dfe-f29a94dcac46"],
+  "motor": ["5c0528d5-5b28-4cc8-8bb3-93d16f2bd554", "6ff674e0-49d2-44db-9de2-dd0ea3db492d"],
+  "voto": ["a4aa6d78-5ad7-4829-b1df-bb5570b00ce5", "24c69335-f56a-42aa-9e43-6e82eded8689"],
+  "listo": ["3aaa6a2c-faee-4f6b-aa67-0b977b2bf3c9", "a76eec0c-c425-4b42-b3f8-5dc695c91176"],
+  "carta": ["0bfbbc63-b926-43bb-b96f-fe8a69227ef2", "f5a82e69-ffba-446e-a2c7-b8da6b8fabdb"],
+  "fase": ["4fb64115-d207-49e6-8ef3-7ffa1849c81b", "ff0675cd-8bc6-40f3-8495-f1866018048a"],
+  "amanecer": ["531c10d7-41db-41b7-b8a7-a9a2d564e2a0", "988ed03c-2e77-4cd0-ac79-415429da4685"],
+  "noche": ["0b87bf75-39fc-439a-90a6-8337d5e62a52", "da032ad4-7a3f-4cfe-96cb-7f0488aa7eab"],
+  "curar": ["54aacd79-e859-4b99-b6e4-4e27d1d91724"],
+  "ganar": ["07494fa8-c0bd-4809-8f90-6345b1d2be4c"],
+  "perder": ["43a3354c-8a5e-4181-a1d8-2370a00fa1a1"]
+ },
+ "musica": {
+  "A": ["f96fef2c-5fcf-4ab7-9431-02c444415500", "84ad0705-b27f-4391-b524-a28e9a1f018b"],
+  "B": ["86b2781a-fc7d-46ca-b379-ae39fa7ceee5", "611ce960-bca6-42fe-b2a5-5cadb3832d1f"],
+  "C": ["0bf8035f-dcfd-45cb-a86c-036984d961d0", "007a354a-51d1-4e04-a111-482880b15bde"],
+  "D": ["bb4b9e3d-4299-45a5-b480-876dec840077", "b83672a9-a970-457b-96dc-d77058aba5e8"]
+ }
+}
