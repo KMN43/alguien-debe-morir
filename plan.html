@@ -54,14 +54,14 @@ img{image-rendering:pixelated}
 .decis{width:100%;border-collapse:collapse;background:var(--tinta2)}
 </style></head><body><main>
 <h1>Alguien debe morir · plan</h1>
-<div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.7</b> · objetivo: la APK para jugar con los amigos</div>
+<div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.8</b> · objetivo: la APK para jugar con los amigos</div>
 
 <h2>Por dónde vamos</h2>
 <div class="progreso" id="barra"></div>
 <div class="leyenda"><span><i style="background:var(--verde)"></i>Hecha</span><span><i style="background:var(--arena)"></i>A medias</span><span><i style="background:var(--amarillo)"></i>Decidida, lista para hacer</span><span><i style="background:var(--rojo)"></i>Espera una decisión tuya</span><span><i style="background:var(--tinta2);box-shadow:inset 0 0 0 2px var(--marron)"></i>Pendiente</span></div>
 
 <h2>Orden propuesto</h2>
-<div class="orden"><span class="ya">1 · Reglas</span><i>→</i><span class="ya">2 · La base</span><i>→</i><span class="ya">5 · Dados</span><i>→</i><span class="ya">4 · A la vez</span><i>→</i><span class="ya">3 · Cuándo usar cartas</span><i>→</i><span class="ya">6 · Señal de fase</span><i>→</i><span>Publicar</span></div>
+<div class="orden"><span class="ya">1 · Reglas</span><i>→</i><span class="ya">2 · La base</span><i>→</i><span class="ya">5 · Dados</span><i>→</i><span class="ya">4 · A la vez</span><i>→</i><span class="ya">3 · Cuándo usar cartas</span><i>→</i><span class="ya">6 · Señal de fase</span><i>→</i><span class="ya">Publicada 0.1.8</span></div>
 
 <h2>Fases del plan <small>del feedback de la partida con los amigos</small></h2>
 <div class="fases" id="fases"></div>
@@ -86,22 +86,22 @@ const FASES = [
   { n: 1, t: 'Reglas nuevas', e: 'hecha', chip: 'Publicada en la 0.1.7',
     p: 'La barricada se queda hasta romperse, sin tope. Bombero: carga 2 y traje. Ruido: con 6 vivos la horda es mayor.',
     l: [['ok', 'Barricada sin tope'], ['ok', 'Bombero con traje y carga 2'], ['ok', 'Ruido con 6 vivos'], ['ok', 'Aviso «calles más infestadas» al bajar las salidas (sin publicar)']] },
-  { n: 2, t: 'Vista del refugio', e: 'hecha', chip: 'Hecha, sin publicar',
+  { n: 2, t: 'Vista del refugio', e: 'hecha', chip: 'Publicada en la 0.1.8',
     p: 'Que en el refugio se vean de verdad las cartas aportadas, cuánta defensa suman y cómo de grande es la horda.',
     l: [['ok', 'Balanza defensa contra horda, con veredicto y desglose'], ['ok', 'Cartas de la barricada dibujadas: mordidas y rotas en pedazos (PixelLab)'], ['ok', 'Tres fondos del refugio según la vida'], ['ok', 'Quién está, con el traje del Bombero y la infección']],
     enl: [['Propuesta', 'prototipos/refugio-base.html']] },
-  { n: 3, t: 'Cuándo usar cada carta', e: 'hecha', chip: 'Hecha, sin publicar',
+  { n: 3, t: 'Cuándo usar cada carta', e: 'hecha', chip: 'Publicada en la 0.1.8',
     p: 'Dar cartas a otro, solo en la Preparación. Curas y poner piezas en la furgoneta, en cualquier momento salvo en combate o con la defensa activa.',
     l: [['ok', 'Dar cartas: solo en la Preparación'], ['ok', 'Curas y piezas: siempre, menos en combate y defensa'], ['ok', 'Fuera de turno, las cartas que valen llevan su etiqueta (PONER, CURAR)']] },
-  { n: 4, t: 'Preparación y votación a la vez', e: 'hecha', chip: 'Hecha, sin publicar',
+  { n: 4, t: 'Preparación y votación a la vez', e: 'hecha', chip: 'Publicada en la 0.1.8',
     p: 'Todos a la vez; se cierra cuando todos pulsan «Listo», sin reloj. Votación B, solo números: cada lugar y cada jugador muestran en directo cuántos votos llevan, sin decir quién votó. Empates al azar.',
     l: [['ok', 'Preparación simultánea con «Listo» y «listos 3 de 5»'], ['ok', 'Votación simultánea con los números en directo en el mapa y en cada persona'], ['ok', 'Lo de los demás sale como aviso sin cerrarte la pregunta'], ['ok', 'La espera ya no delata a quien puede robar'], ['ok', 'Probado a dos móviles (servidor del PC)'], ['', 'Marcas ✓ … ↗ por persona: van con la fase 6']],
     enl: [['Prototipo de la votación', 'prototipos/votacion-en-vivo.html']] },
-  { n: 5, t: 'Dados nuevos', e: 'hecha', chip: 'Hecha, sin publicar',
+  { n: 5, t: 'Dados nuevos', e: 'hecha', chip: 'Publicada en la 0.1.8',
     p: 'Dados de PixelLab para jugadores (hueso) y zombis (rojo), con un dado rodando de cada color para animar la tirada.',
     l: [['ok', 'Generar candidatos'], ['ok', 'Elegir una cara por número'], ['ok', 'Animación elegida: C, lanzado desde abajo'], ['ok', 'En el juego: pelea, horda y Médica, con cartel del resultado']],
     dados: true, enl: [['Muestra', 'prototipos/dados.html']] },
-  { n: 6, t: 'Señal de fase (opción D)', e: 'hecha', chip: 'Hecha, sin publicar',
+  { n: 6, t: 'Señal de fase (opción D)', e: 'hecha', chip: 'Publicada en la 0.1.8',
     p: 'Barra de fases con los iconos elegidos, mapa que cambia según la fase, marcas en los jugadores, cartas que valen levantadas y cartel al cambiar de fase.',
     l: [['ok', 'Barra de fases: Amanecer, Preparación, Votación, Defensa, Saqueo, Noche'], ['ok', 'Mapa que cambia: amanecer cálido, defensa y saqueo apagados, noche oscura'], ['ok', 'Marcas en cada jugador: ✓ listo, ... pensando, ↗ fuera'], ['ok', 'Cartel con la fase y qué hacer al cambiar']],
     enl: [['Prototipo', 'prototipos/senal-de-fase.html']] },
@@ -112,14 +112,8 @@ const DECIDIR = [
   ['Ideas del grupo', 'Sabotear en secreto las salidas a saquear. Poder atacar a otros jugadores.'],
 ];
 const SINPUBLICAR = [
-  ['Señal de fase (fase 6)', 'Barra con las seis fases, mapa que cambia, marcas ✓ ... ↗ en cada jugador y cartel al cambiar de fase.'],
-  ['A la vez (fase 4)', 'Preparación y votación de todos a la vez, con «Listo», recuento de votos en directo y sin delatar a quien puede robar.'],
-  ['Cuándo usar cartas (fase 3)', 'Dar cartas solo en la Preparación; curarse y poner piezas en cualquier momento salvo en combate o con la defensa activa.'],
-  ['Los dados (fase 5)', 'Dados de PixelLab con la animación C en la pelea, la horda y la Médica, con el cartel del resultado.'],
-  ['La base (fase 2)', 'Balanza de la noche, cartas de la barricada con su desgaste, tres fondos del refugio según la vida y quién está.'],
-  ['Aviso de calles infestadas', 'Las noches 5 y 9: «Las calles están cada vez más infestadas. Desde hoy solo pueden salir…», y recordatorio al votar.'],
-  ['Ayuda corregida', 'La defensa ya no «se gasta»: se queda en la barricada hasta romperse.'],
-];
+  ['Animaciones finales', 'Huida B (la furgo con humo) y caída A (la horda por la ventana) en la pantalla final.'],
+  ['Arreglo', 'La partida ya no falla si el vehículo se completa en plena preparación.'],];
 const FALLOS = [
   ['El robo se delata en pareja', 'Tras aportar, si alguien tiene la correa y todas las piezas que faltan, los demás ven «Esperando a [esa persona]…». Se arregla con la fase 4.'],
   ['Sin probar en móviles reales', 'La prueba a dos móviles en el PC no se ha pasado desde la 0.1.7.'],

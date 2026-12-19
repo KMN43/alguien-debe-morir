@@ -268,7 +268,7 @@ const sigue = (t, o) => rapido || repaso || cur ? pausa(cur ? 900 : 1) : elige(t
 const otros = (f = () => true) => A.vivos(G).filter(p => p.i !== YO && f(p));
 const quien = (t, ps, volver = 'Volver') => elige(t, [...ps.map(p => ({ j: p.i, v: p.i })), ...(volver ? [{ t: volver, k: 'p', v: null }] : [])]);
 /* elegir varias cartas de la mano */
-function marca(t, vale, ops, fase) { sel = new Set(); const pr = elige(t, ops, { mano: i => vale(yo.mano[i]), fase }); cur.toca = i => { if (vale(yo.mano[i])) sel.has(i) ? sel.delete(i) : sel.add(i); }; return pr.then(v => { const r = v === 'no' ? [] : [...sel].map(i => yo.mano[i]); sel = new Set(); return r; }); }
+function marca(t, vale, ops, fase) { sel = new Set(); const pr = elige(t, ops, { mano: i => vale(yo.mano[i]), fase }); if (cur) cur.toca = i => { if (vale(yo.mano[i])) sel.has(i) ? sel.delete(i) : sel.add(i); }; return pr.then(v => { const r = v === 'no' ? [] : [...sel].map(i => yo.mano[i]); sel = new Set(); return r; }); }
 
 /* ---------- decisiones del humano ---------- */
 const PIDE = {
@@ -280,7 +280,7 @@ const PIDE = {
       if (!yo.acusoHoy && otros().length) ops.push({ t: 'Acusar a alguien', k: 'p', v: 'acusar' });
       ops.push({ t: 'Listo', v: 'fin', sig: 1 });
       const pr = elige(`Preparación: todos a la vez. Cuando acabes, pulsa «Listo».\nToca una carta para jugarla o darla. Dar cartas solo se puede ahora.`, ops, { p: yo, mano: () => true, fase: 'dia' });
-      cur.toca = i => cur.fin({ c: yo.mano[i] });
+      if (cur) cur.toca = i => cur.fin({ c: yo.mano[i] });
       const v = await pr;
       if (v === 'fin' || v == null) return null;
       if (v === 'trato' || v === 'pedir') return { a: v };
@@ -377,7 +377,7 @@ const EV = {
     rapido = false; pinta();
     const c = G.furgo.includes('correa') ? 'La correa acabó en el vehículo.' : (() => { const q = G.jug.find(p => p.mano.includes('correa')), l = G.mazos.findIndex(m => m.includes('correa')); return q ? `La correa la tenía ${mio(q) ? 'tú' : el(q)}.`.replace('la tenía tú', 'la tenías tú') : `La correa seguía en un mazo: ${LUGARES[l].n}.`; })();
     const t = yo.gana ? 'Has ganado' : f.dentro.includes(YO) ? 'Escapas, pero no ganas' : 'Has perdido';
-    $('fin').innerHTML = `<div class="sheet"><div class="tit">FIN DE LA PARTIDA</div><div class="cuerpo"><h2>${t}</h2><p>${{ huida: `El vehículo sale la mañana ${G.noche} con ${f.dentro.length} a bordo.`, robo: `Robaron el vehículo en la noche ${G.noche}.`, cae: `La base cayó en la noche ${G.noche}.`, muertos: `No queda nadie con vida tras la noche ${G.noche}.` }[f.tipo]} ${c}</p><div class="res">${G.jug.map(p => `<div class="q ${p.gana ? 'g' : ''} ${f.dentro.includes(p.i) ? '' : 'm'}">${img(cara(p.of))}<div><b>${OFICIOS[p.of].n}${mio(p) ? ' (tú)' : ''}</b>${METAS[p.meta].n}${p.amor != null ? `, de ${mio(G.jug[p.amor]) ? 'ti' : el(G.jug[p.amor])}`.replace('de el ', 'del ') : ''}.<br>${f.dentro.includes(p.i) ? 'Escapó' : p.vivo ? 'Se quedó atrás' : `Murió la noche ${p.murio}`}${p.gana ? ' y gana' : ''}. Dio ${p.dio || 0} de defensa.</div></div>`).join('')}</div><div><button class="ticket r" onclick="location.reload()">Otra partida</button></div></div></div>`;
+    $('fin').innerHTML = `<div class="sheet"><div class="tit">FIN DE LA PARTIDA</div><div class="cuerpo">${(an => `<div class="final ${an === E.FINALES.huida ? 'h' : 'c'}" role="img" aria-label="${an === E.FINALES.huida ? 'La furgoneta se aleja echando humo' : 'La horda entra por la ventana'}" style="background-image:url(${an.src});--t:${an.n / an.fps}s"></div>`)(['huida', 'robo'].includes(f.tipo) ? E.FINALES.huida : E.FINALES.caida)}<h2>${t}</h2><p>${{ huida: `El vehículo sale la mañana ${G.noche} con ${f.dentro.length} a bordo.`, robo: `Robaron el vehículo en la noche ${G.noche}.`, cae: `La base cayó en la noche ${G.noche}.`, muertos: `No queda nadie con vida tras la noche ${G.noche}.` }[f.tipo]} ${c}</p><div class="res">${G.jug.map(p => `<div class="q ${p.gana ? 'g' : ''} ${f.dentro.includes(p.i) ? '' : 'm'}">${img(cara(p.of))}<div><b>${OFICIOS[p.of].n}${mio(p) ? ' (tú)' : ''}</b>${METAS[p.meta].n}${p.amor != null ? `, de ${mio(G.jug[p.amor]) ? 'ti' : el(G.jug[p.amor])}`.replace('de el ', 'del ') : ''}.<br>${f.dentro.includes(p.i) ? 'Escapó' : p.vivo ? 'Se quedó atrás' : `Murió la noche ${p.murio}`}${p.gana ? ' y gana' : ''}. Dio ${p.dio || 0} de defensa.</div></div>`).join('')}</div><div><button class="ticket r" onclick="location.reload()">Otra partida</button></div></div></div>`;
     if (RED) $('fin').querySelector('button').onclick = async () => { await api('otra'); location.reload(); };
     $('fin').hidden = false; if (!repaso) $('fin').querySelector('button').focus();
   },

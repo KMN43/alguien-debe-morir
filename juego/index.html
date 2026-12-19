@@ -212,6 +212,10 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 #fin{position:fixed;inset:0;background:#0b0806e0;z-index:80;overflow:auto;padding:calc(30px + var(--sat)) 18px calc(30px + var(--sab))}
 #fin .sheet{max-width:860px;margin:auto}
 #fin .cuerpo{display:grid;gap:16px}
+#fin .final{justify-self:center;width:min(100%,512px);background-repeat:no-repeat;background-size:800% 100%;image-rendering:pixelated;box-shadow:0 0 0 2px var(--metal);animation:final var(--t) steps(8,jump-none) infinite}
+#fin .final.h{aspect-ratio:2/1}#fin .final.c{aspect-ratio:1/1;width:min(100%,320px)}
+@keyframes final{from{background-position:0 0}to{background-position:100% 0}}
+@media(prefers-reduced-motion:reduce){#fin .final{animation:none}}
 #fin h2{font-size:40px;line-height:44px;color:var(--crema)}#fin .res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #fin .q{display:flex;gap:12px;box-shadow:0 0 0 2px var(--metal);padding-right:8px;line-height:24px}#fin .q img{width:80px;border-right:2px solid var(--metal);flex:none}#fin .q.g{box-shadow:0 0 0 3px var(--amarillo)}#fin .q.m img{opacity:.5}
 #fin .q div{padding:6px 0}#fin .q b{font-weight:400;display:block;color:var(--amarillo)}

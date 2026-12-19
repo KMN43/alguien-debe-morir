@@ -25,6 +25,9 @@ Orden recomendado: **4 y 6 juntas** (las dos tocan las marcas de «listo» y la 
 
 ## Hecho sin publicar todavía
 
+- **Animaciones finales**: huida B y caída A en la pantalla final.
+- **Arreglo**: fallo si el vehículo se completaba en plena preparación.
+
 - **Fase 6, señal de fase**: barra de fases, mapa que cambia, marcas por jugador y cartel al cambiar.
 
 - **Fase 4, a la vez**: preparación y votación simultáneas con «Listo», recuento en directo, avisos de los demás sin cerrar tu pregunta, sin delatar a quien puede robar.
