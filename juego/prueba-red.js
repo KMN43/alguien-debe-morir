@@ -16,6 +16,8 @@ const mal = (s, m) => { if (fallos.length < 20) fallos.push(`partida ${s}: ${m}`
       ev(t, d) { for (const h of H) { const x = A.redacta(G, t, d, h); mira(t, x, A.vista(G, h, t === 'fin'), h, t === 'fin');
         for (const [k, ven] of Object.entries({ paquete: 'p', rata: 'p', whisky: 'p', plano: 'p', botin: 'p', sonsaca: 'pq', dar: 'pq' })) if (t === k && ![...ven].some(w => d[w].i === h) && JSON.stringify(x).match(/"cs?":(\[[^\]]*[a-z][^\]]*\]|"[a-z]+")/)) mal(s, `${t}: ve la carta`);
         if (t === 'diario' && d.p.i !== h && x.q.meta) mal(s, 'diario ajeno'); } },
+      /* lo que va en directo (recuento de votos, listos) solo lleva números */
+      vivo(t, d) { if (!['recuento', 'listos'].includes(t) || /"\$j"|mano|meta|quien|"p"/.test(JSON.stringify(d))) mal(s, `en directo ${t}: dato de más`); },
       pide(p, t, ...a) { mira('pide ' + t, A.ser(G, a), A.vista(G, p.i), p.i); return A.IA[t](G, p, ...a); },
     });
     if (!G.fin) mal(s, 'sin final');

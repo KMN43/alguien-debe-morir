@@ -52,10 +52,10 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .nums{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.nums button{min-width:54px;padding:0 12px;background:var(--tinta);border:2px solid var(--arena2)}
 
 /* mesa: lo importante es el mapa, las cartas y los jugadores; todo cabe en una pantalla */
-#mesa{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(110px,1fr) auto auto auto;grid-template-areas:"cab" "map" "grupo" "mano" "panel";background:var(--tinta)}
+#mesa{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(110px,1fr) auto auto auto;grid-template-areas:"cab" "fases" "map" "grupo" "mano" "panel";background:var(--tinta)}
 
 .lado{display:contents}
-@media(min-width:900px){#mesa{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr) 260px;grid-template-areas:"cab cab" "map lado" "mano lado";max-width:1500px;margin:auto}
+@media(min-width:900px){#mesa{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto auto minmax(0,1fr) 260px;grid-template-areas:"cab cab" "fases fases" "map lado" "mano lado";max-width:1500px;margin:auto}
   .lado{grid-area:lado;display:flex;flex-direction:column;min-height:0;border-left:2px solid var(--tinta2)}#grupo{flex-direction:column;overflow:visible}#grupo .jug{flex:none}#panel{flex:1;overflow:auto}}
 /* cabecera: noches, refugio y vehículo */
 #cab{grid-area:cab;display:flex;align-items:center;gap:10px;padding:calc(6px + var(--sat)) 8px 6px;background:var(--tinta2);border-bottom:2px solid var(--tinta);line-height:20px}
@@ -64,12 +64,56 @@ button:disabled{cursor:not-allowed;opacity:.45}
 #cab .fila1 .rt{color:var(--crema)}
 .casillas{display:flex;gap:1px}.casillas i{font-style:normal;width:17px;height:18px;display:grid;place-items:center;font-size:13px;line-height:18px;background:var(--tinta);color:var(--metal)}.casillas i.pasada{background:var(--rojo1,#7c2a20);color:var(--arena2)}.casillas i.hoy{background:var(--amarillo);color:var(--tinta)}
 .horda{background:var(--rojo);color:var(--crema);padding:0 4px 0 2px;white-space:nowrap;display:inline-flex;align-items:center;gap:2px}.horda img{height:16px;image-rendering:pixelated}
-#refugio{overflow:auto;padding:10px 14px 14px;display:grid;gap:8px}#refugio .fondo{width:100%;max-width:600px;margin:auto;display:block;image-rendering:pixelated}
-#refugio .cifras{display:flex;flex-wrap:wrap;gap:6px}#refugio .cifras span{background:var(--tinta);padding:2px 8px}#refugio .cifras b{font-weight:400;color:var(--amarillo)}#refugio .cifras .horda b{color:var(--crema)}
-#refugio h3{margin:4px 0 0;font-size:inherit;font-weight:400;color:var(--arena2)}#refugio p{margin:0}#refugio p b{font-weight:400;color:var(--amarillo)}
+#eco{position:absolute;left:6px;right:6px;bottom:6px;z-index:30;background:var(--tinta);box-shadow:0 0 0 2px var(--marron);padding:3px 8px;font-size:.85em;line-height:1.25;pointer-events:none}
+#envivo{align-self:flex-start;background:var(--amarillo);color:var(--tinta);padding:0 8px;font-size:.85em;margin:2px 0}
+.jug .votos{top:2px!important;left:2px;right:auto!important}
+.place .votos,.jug .votos{position:absolute;top:-9px;right:-9px;min-width:18px;height:18px;line-height:18px;text-align:center;background:var(--crema);color:var(--tinta);box-shadow:0 0 0 2px var(--tinta);font-size:.8em;z-index:2}
+.place .votos.gana{background:var(--amarillo)}.jug{position:relative}
+/* fase 6: barra de fases, ambiente del mapa, marcas de cada jugador y cartel al cambiar de fase */
+#fases{grid-area:fases;display:flex;gap:2px;padding:3px 6px;background:var(--tinta);border-bottom:2px solid var(--tinta2)}
+#fases span{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;padding:2px 0;background:var(--tinta2);font-size:0;line-height:0;color:var(--tinta)}
+#fases span img{width:24px;height:24px;image-rendering:pixelated;opacity:.5}
+#fases span.pas img{opacity:.2}
+#fases span.hoy{flex:3;background:var(--amarillo);font-size:15px;line-height:20px}#fases span.hoy img{opacity:1;filter:brightness(.15)}
+#map.f-amanecer #city{filter:sepia(.35) brightness(1.05)}
+#map.f-defensa #city,#map.f-saqueo #city{filter:brightness(.6) saturate(.7)}
+#map #city{transition:filter .5s}
+#map.f-defensa .place{opacity:.4}#map.f-saqueo .place:not(.aqui){opacity:.4}
+#map.f-defensa .base .et{box-shadow:0 0 0 3px var(--amarillo)}
+.jug .est{position:absolute;right:2px;bottom:2px;min-width:16px;height:16px;line-height:16px;text-align:center;font-size:12px;box-shadow:0 0 0 2px var(--tinta);z-index:2}
+.jug .est.listo{background:var(--verde);color:var(--crema)}.jug .est.piensa{background:var(--amarillo);color:var(--tinta)}.jug .est.fuera{background:var(--crema);color:var(--tinta)}
+#cartel{position:absolute;z-index:40;left:0;right:0;top:50%;transform:translateY(-50%) scaleY(0);background:var(--tinta);border-block:3px solid var(--amarillo);text-align:center;padding:6px 8px;transition:transform .2s steps(4);display:grid;justify-items:center;pointer-events:none}
+#cartel.ve{transform:translateY(-50%) scaleY(1)}#cartel img{width:48px;height:48px;image-rendering:pixelated;filter:sepia(1) saturate(3) hue-rotate(-10deg)}
+#cartel b{font-weight:400;font-size:30px;line-height:34px;color:var(--amarillo)}#cartel small{font-size:15px;line-height:19px;color:var(--arena2)}
+#dado{position:fixed;z-index:9999;overflow:hidden;cursor:pointer}
+#dado .velo{position:absolute;inset:0;background:#0009;animation:dvelo .2s}
+#dado img{position:absolute;left:0;top:0;width:96px;height:96px;image-rendering:pixelated;filter:drop-shadow(3px 3px 0 #0009)}
+#dado .som{position:absolute;width:64px;height:10px;background:#0008;border-radius:50%;opacity:0}
+#dado .cartel{position:absolute;left:50%;bottom:8px;transform:translate(-50%,6px);background:var(--tinta);box-shadow:0 0 0 2px var(--marron);padding:4px 10px;text-align:center;width:min(240px,90%);opacity:0;transition:.2s;line-height:1.2}
+#dado .cartel.ve{opacity:1;transform:translate(-50%,0)}#dado .cartel small{display:block;color:var(--arena2)}
+#dado .cartel b{display:block;font-weight:400;margin-top:3px;padding:1px 6px}#dado .cartel b.si{background:var(--verde)}#dado .cartel b.no{background:var(--rojo)}
+@keyframes dvelo{from{opacity:0}}
+@keyframes dcae{0%{transform:var(--p) scale(1.3,.7)}45%{transform:var(--p) translateY(-10px) scale(.9,1.12)}100%{transform:var(--p)}}
+@keyframes dluz{0%{filter:brightness(2) drop-shadow(3px 3px 0 #0009)}100%{filter:drop-shadow(3px 3px 0 #0009)}}
+#dado img.cae{animation:dcae .3s steps(5),dluz .35s}
+#refugio{overflow:auto;padding:8px 10px 14px;display:grid;gap:8px;align-content:start}
+#refugio .foto{position:relative;height:150px;overflow:hidden;box-shadow:0 0 0 2px var(--tinta)}#refugio .foto img{width:100%;position:absolute;top:-30px;image-rendering:pixelated}#refugio .foto .oscuro{position:absolute;inset:0;background:#141832a0}
+#refugio .balanza{background:var(--tinta);padding:8px;display:grid;gap:6px}
+#refugio .nums{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;text-align:center}#refugio .nums b{font-weight:400;font-size:2em;line-height:1}#refugio .nums small{display:block;font-size:.7em;color:var(--arena2)}#refugio .nums .vs{color:var(--metal);padding-bottom:10px;font-size:.8em}
+#refugio .nums .def b{color:#8fa060}#refugio .nums .hor b{color:var(--rojo)}
+#refugio .regla{position:relative;height:18px;background:var(--tinta2)}#refugio .regla i{position:absolute}#refugio .regla .d{left:0;top:0;bottom:0;background:var(--verde)}#refugio .regla .h{top:-3px;bottom:-3px;background:repeating-linear-gradient(90deg,var(--rojo) 0 6px,var(--rojo1) 6px 12px);opacity:.85}
+#refugio .veredicto{text-align:center;padding:2px}#refugio .veredicto.bien{background:var(--verde)}#refugio .veredicto.duda{background:var(--amarillo);color:var(--tinta)}#refugio .veredicto.mal{background:var(--rojo)}
+#refugio .desglose{display:flex;flex-wrap:wrap;gap:4px;font-size:.7em;line-height:1.4}#refugio .desglose span{background:var(--tinta2);padding:0 5px;color:var(--arena2)}#refugio .desglose b{font-weight:400;color:var(--crema)}#refugio .desglose .ruido{background:var(--rojo1)}
+#refugio h3{margin:4px 0 0;font-size:inherit;font-weight:400;color:var(--arena2);display:flex;justify-content:space-between}#refugio h3 b{font-weight:400;color:var(--amarillo)}#refugio p{margin:0}#refugio .nota{font-size:.75em;color:var(--arena2)}
+#refugio .bcartas{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px 6px}
+#refugio .bc{position:relative;display:grid;justify-items:center;gap:3px}#refugio .bc img{width:80px;image-rendering:pixelated;display:block}
+#refugio .bc .pips{display:flex;gap:1px}#refugio .bc .pips i{width:8px;height:8px;background:var(--verde)}#refugio .bc .pips i.no{background:var(--tinta);box-shadow:inset 0 0 0 1px var(--marron)}
+#refugio .bc .resto{font-size:.7em;line-height:1}#refugio .bc .tag{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:.6em;line-height:1.3;padding:0 4px;background:var(--amarillo);color:var(--tinta);z-index:1}
+#refugio .bc.nueva img{box-shadow:0 0 0 2px var(--amarillo)}#refugio .bc .sello{position:absolute;top:40px;left:50%;transform:translateX(-50%) rotate(-12deg);background:var(--rojo);padding:0 6px;box-shadow:0 0 0 2px var(--tinta)}
 #refugio ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
-#refugio li{display:flex;align-items:center;gap:8px;background:var(--tinta);padding:4px 6px}#refugio li img{width:40px;flex:none}
-#refugio li b{font-weight:400;display:block}#refugio li small{color:var(--arena2);line-height:1.1;display:block}
+#refugio li{display:flex;align-items:center;gap:8px;background:var(--tinta);padding:4px 6px}#refugio li img{width:40px;flex:none;image-rendering:pixelated}
+#refugio li b{font-weight:400;display:block}#refugio li small{color:var(--arena2);line-height:1.1;display:block}#refugio li em{font-style:normal;color:#8fa060}
+#refugio li .traje{display:block;color:var(--amarillo)}#refugio li .infe{display:block;color:#a3b077}#refugio li.inf img{filter:sepia(.4) hue-rotate(50deg) saturate(1.6) brightness(.9)}
 #refugio li.fuera{opacity:.75}#refugio li.muerto{opacity:.45}#refugio li.muerto img{filter:grayscale(1)}
 #furgo{overflow:auto;padding:10px 14px 14px;display:grid;gap:10px}
 #furgo .grande{width:100%;max-width:420px;margin:auto;image-rendering:pixelated;display:block}
@@ -194,6 +238,7 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
     <button id="veh" type="button" aria-label="Ver el vehículo"></button>
     <div id="botones"><button id="verdiario" title="Lo que ha pasado" aria-label="Lo que ha pasado">≡</button><button id="verayuda" title="Cómo se juega" aria-label="Cómo se juega">?</button></div>
   </header>
+  <nav id="fases" aria-label="Fase de la ronda"></nav>
   <div class="map" id="map"><div class="capa"><canvas id="city" width="480" height="320"></canvas><div id="pins"></div><div id="osc"></div><span class="cred" id="cred" hidden>© OpenStreetMap</span></div></div>
   <div class="lado">
     <div id="grupo" aria-label="El grupo"></div>

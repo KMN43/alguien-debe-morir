@@ -226,7 +226,23 @@ const IA = {
    ui.ev(tipo, datos)      -> aviso para la pantalla; puede devolver una promesa para dar ritmo */
 async function jugar(G, ui) {
   const ev = async (t, d = {}) => { if (ui.ev) await ui.ev(t, d); };
-  const pide = async (p, t, ...a) => { G.turno = p.i; return p.bot ? IA[t](G, p, ...a) : ui.pide(p, t, ...a); };
+  /* a cada persona se le pregunta de una en una cosa (en las fases a la vez puede tener dos preguntas en cola) */
+  const colas = new Map();
+  const pide = (p, t, ...a) => {
+    if (!G.simul) G.turno = p.i;
+    if (p.bot) return Promise.resolve(IA[t](G, p, ...a));
+    const r = (colas.get(p.i) || Promise.resolve()).then(() => ui.pide(p, t, ...a));
+    colas.set(p.i, r.catch(() => {})); return r;
+  };
+  /* aviso al momento para todas las pantallas, sin esperar a nadie (recuentos en directo) */
+  const vivo = (t, d) => { try { ui.vivo?.(t, d); } catch {} };
+  /* Cartas fuera de turno: curarse y poner piezas en el vehículo, salvo en combate o con la defensa activa */
+  const LIBRE_NO = ['aportar', 'robo', 'saqueo', 'noche', 'huida', 'fin'];
+  ui.libre = async (i, x) => {
+    const p = G.jug[i]; if (!p?.vivo || G.fin || LIBRE_NO.includes(G.fase) || !x) return false;
+    const ok = x.a === 'poner' ? faltan(G).includes(x.c) && p.mano.includes(x.c) : x.a === 'usar' && (x.c === 'vendas' ? p.vida < AJUSTES.vida : x.c === 'medicinas' && p.inf) && p.mano.includes(x.c);
+    if (!ok) return false; await accion(p, { a: x.a, c: x.c }); return true;
+  };
 
   async function muere(p, causa) {
     if (!p.vivo) return;
@@ -297,31 +313,47 @@ async function jugar(G, ui) {
     for (const p of G.jug) { p.acusoHoy = p.pidioHoy = p.pidioMed = false; }
     if (!G.sucesos.length) G.sucesos = G.baraja(SUCESOS);
     G.suceso = G.noche === 1 ? SUCESOS[9] : G.sucesos.pop();
+    G.fase = 'amanecer';
     await ev('dia');
     if (G.suceso.base) G.base = Math.min(AJUSTES.base, Math.max(1, G.base + G.suceso.base));
     if (G.suceso.carta) for (const p of vivos(G)) { const c = 'cuchillo bate tablones alambrada vendas medicinas hacha'.split(' ')[G.r() * 7 | 0]; p.mano.push(c); await ev('paquete', { p, c }); }
     if (G.suceso.rata) { const v = vivos(G).filter(p => p.mano.some(c => c !== 'correa')); if (v.length) { const p = v[G.r() * v.length | 0], cs = p.mano.filter(c => CARTAS[c].t !== 'pieza'); if (cs.length) { const c = cs[G.r() * cs.length | 0]; quita(p, c); await ev('rata', { p, c }); } } }
 
-    /* 1. Mañana: oficios y acciones libres */
+    /* 1. Preparación: todos a la vez; cada uno acaba cuando pulsa «Listo» */
     const orden = G.jug.map((_, i) => G.jug[(i + G.noche - 1) % G.n]).filter(p => p.vivo);
-    for (const p of orden) {
-      if (!p.vivo) continue;
-      if (p.of === 2) { const j = await pide(p, 'sonsacar'); const q = G.jug[j]; if (q?.mano.length) { const c = q.mano[G.r() * q.mano.length | 0]; if (p.bot && faltan(G).includes(c)) p.sosp[j] = clamp(p.sosp[j] + 0.35); await ev('sonsaca', { p, q, c }); } }
-      if (p.of === 5 && vivos(G).some(q => q.inf)) { const j = await pide(p, 'curar'); if (j != null) { const d = d6(G), ok = d >= 4; if (ok) { G.jug[j].inf = false; G.jug[j].sosp[p.i] = clamp(G.jug[j].sosp[p.i] - 0.2); } await ev('medica', { p, q: G.jug[j], d, ok }); } }
+    G.fase = 'manana'; G.simul = true; G.turno = null; G.listos = [];
+    const avisaListos = () => vivo('listos', { fase: 'manana', listos: G.listos.length, de: vivos(G).length, ya: G.listos.slice() });
+    avisaListos();
+    await Promise.all(orden.map(async p => {
+      if (p.of === 2 && p.vivo) { const j = await pide(p, 'sonsacar'); const q = G.jug[j]; if (q?.mano.length) { const c = q.mano[G.r() * q.mano.length | 0]; if (p.bot && faltan(G).includes(c)) p.sosp[j] = clamp(p.sosp[j] + 0.35); await ev('sonsaca', { p, q, c }); } }
+      if (p.of === 5 && p.vivo && vivos(G).some(q => q.inf)) { const j = await pide(p, 'curar'); if (j != null && G.jug[j].inf) { const d = d6(G), ok = d >= 4; if (ok) { G.jug[j].inf = false; G.jug[j].sosp[p.i] = clamp(G.jug[j].sosp[p.i] - 0.2); } await ev('medica', { p, q: G.jug[j], d, ok }); } }
       for (let k = 0; k < (p.bot ? 8 : 99) && p.vivo && faltan(G).length; k++) { const x = await pide(p, 'dia'); if (!x) break; await accion(p, x); }
-      if (!faltan(G).length) break;
-    }
-    if (!faltan(G).length) { await huida(); break; }
+      G.listos.push(p.i); avisaListos();
+      /* con el vehículo completo se corta la preparación de los demás */
+      if (!faltan(G).length) ui.corta?.();
+    }));
+    G.simul = false; G.listos = [];
+    if (!faltan(G).length) { G.fase = 'huida'; await huida(); break; }
 
     /* 2. Votación: adónde y quiénes */
     const v = vivos(G), k = v.length === 1 ? 1 : AJUSTES.salen(G.noche, G.n, v.length), bl = {}, bq = {}; G.k = k;
-    const papeletas = [];
-    for (const p of v) { const b = await pide(p, 'voto', k); bl[b.l] = (bl[b.l] || 0) + 1 + G.r() * 0.1; for (const j of b.quien) bq[j] = (bq[j] || 0) + 1 + G.r() * 0.1; papeletas.push({ p: p.i, ...b }); }
+    /* todos votan a la vez; las pantallas ven en directo cuántos votos lleva cada lugar y cada persona, sin saber de quién son */
+    G.fase = 'voto'; G.simul = true; G.turno = null;
+    const prov = {}, hechos = new Set();
+    const recuento = () => { const l = {}, q = {}; for (const b of Object.values(prov)) { if (b.l != null) l[b.l] = (l[b.l] || 0) + 1; for (const j of b.quien || []) q[j] = (q[j] || 0) + 1; } vivo('recuento', { l, q, listos: hechos.size, de: v.length, k, ya: [...hechos] }); };
+    ui.alVotar = (i, b) => { if (!hechos.has(i) && v.some(p => p.i === i) && b && typeof b === 'object') { prov[i] = { l: Number.isInteger(b.l) && b.l >= 0 && b.l < LUGARES.length ? b.l : null, quien: (Array.isArray(b.quien) ? b.quien : []).filter(j => v.some(p => p.i === j)).slice(0, k) }; recuento(); } };
+    recuento();
+    const papeletas = await Promise.all(v.map(async p => { const b = await pide(p, 'voto', k); prov[p.i] = b; hechos.add(p.i); recuento(); return { p: p.i, ...b }; }));
+    ui.alVotar = null; G.simul = false;
+    /* se cuenta en el orden de la mesa; los empates, al azar */
+    for (const b of papeletas) { bl[b.l] = (bl[b.l] || 0) + 1 + G.r() * 0.1; for (const j of b.quien) bq[j] = (bq[j] || 0) + 1 + G.r() * 0.1; }
     G.lugar = +Object.keys(bl).sort((a, b) => bl[b] - bl[a])[0];
     G.fuera = v.map(p => p.i).sort((a, b) => (bq[b] || 0) - (bq[a] || 0)).slice(0, k);
     await ev('votado', { papeletas });
+    if (!faltan(G).length) { G.fase = 'huida'; await huida(); break; }
 
     /* 3. Aportar boca abajo */
+    G.fase = 'aportar';
     let saco = [];
     for (const p of v) for (const c of await pide(p, 'aportar')) if (def(c) && quita(p, c)) { saco.push(c); p.dio = (p.dio || 0) + def(c); }
     /* lo aportado entra en la barricada en orden al azar (así nadie sabe de quién es) y se queda hasta romperse */
@@ -332,6 +364,7 @@ async function jugar(G, ui) {
     await ev('saco', { saco, suma, hay, corto, barricada: G.barricada.map(x => ({ ...x })) });
 
     /* 4. Con parte del grupo fuera, alguien puede intentar llevarse el vehículo */
+    G.fase = 'robo';
     for (const p of enBase) if (p.vivo && puedeRobar(G, p) && await pide(p, 'robar')) {
       const otros = enBase.filter(q => q !== p && q.vivo), conmigo = p.meta === 'enamorado' ? otros.filter(q => q.i === p.amor) : [];
       const a = d6(G), b = d6(G), mio = a + ataque(p), suyo = otros.length - conmigo.length ? b + (otros.length - conmigo.length) : 0, ok = mio > suyo;
@@ -344,6 +377,7 @@ async function jugar(G, ui) {
     if (G.fin) break;
 
     /* 5. Saqueo */
+    G.fase = 'saqueo';
     for (const i of G.fuera) {
       const p = G.jug[i]; if (!p.vivo) continue;
       const gasto = (await pide(p, 'pelea')).filter(c => CARTAS[c].t === 'gasto'), at = ataque(p, gasto); gasto.forEach(c => quita(p, c));
@@ -366,6 +400,7 @@ async function jugar(G, ui) {
     }
 
     /* 6. Noche */
+    G.fase = 'noche';
     const dz = d6(G), fuerza = Math.max(0, ola(G) + dz), queda = enBase.filter(p => p.vivo), total = suma + presencia(G, queda), dif = fuerza - total;
     /* la gente aguanta su parte sin gastarse; el resto del golpe rompe la barricada empezando por lo más antiguo */
     let golpe = Math.max(0, fuerza - presencia(G, queda)); const rotas = [];
@@ -377,10 +412,12 @@ async function jugar(G, ui) {
       if (G.base <= 0) { G.base = 0; await ev('cae'); acaba('cae', []); break; }
     }
     /* 7. Amanecer: la infección avanza cada dos noches */
+    G.fase = 'amanecer';
     for (const p of vivos(G)) if (p.inf) { p.dias = (p.dias || 0) + 1; if (p.dias >= 2) { p.dias = 0; p.vida--; await ev('infeccion', { p }); if (p.vida <= 0) await muere(p, 'infeccion'); } } else p.dias = 0;
     if (!vivos(G).length) acaba('muertos', []);
-    else if (!faltan(G).length) { await huida(); }
+    else if (!faltan(G).length) { G.fase = 'huida'; await huida(); }
   }
+  G.fase = 'fin';
   await ev('fin', G.fin);
   return G;
 }
@@ -390,7 +427,7 @@ async function jugar(G, ui) {
 const ser = (G, x) => Array.isArray(x) ? x.map(y => ser(G, y)) : x && typeof x === 'object' ? (G.jug.includes(x) ? { $j: x.i } : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ser(G, v)]))) : x;
 function vista(G, h, todo = false) {
   const suyo = q => todo || q.i === h, tapa = a => a.map(() => '?');
-  return { n: G.n, plazas: G.plazas, noche: G.noche, base: G.base, barricada: G.barricada.map(x => ({ ...x })), furgo: G.furgo.slice(), fin: G.fin, garantia: G.garantia, turno: G.turno, suceso: G.suceso, fuera: G.fuera.slice(), lugar: G.lugar, hoy: { ...G.hoy }, k: G.k,
+  return { n: G.n, plazas: G.plazas, noche: G.noche, base: G.base, barricada: G.barricada.map(x => ({ ...x })), furgo: G.furgo.slice(), fin: G.fin, garantia: G.garantia, turno: G.turno, fase: G.fase, suceso: G.suceso, fuera: G.fuera.slice(), lugar: G.lugar, hoy: { ...G.hoy }, k: G.k,
     mazos: G.mazos.map(m => todo ? m.slice() : tapa(m)),
     jug: G.jug.map(q => ({ i: q.i, of: q.of, vida: q.vida, inf: q.inf, trajeRoto: q.trajeRoto, vivo: q.vivo, murio: q.murio, puestas: q.puestas, dio: q.dio, acusoHoy: q.acusoHoy, pidioHoy: q.pidioHoy, pidioMed: q.pidioMed, humano: !q.bot,
       mano: suyo(q) ? q.mano.slice() : tapa(q.mano), meta: suyo(q) ? q.meta : null, amor: suyo(q) ? q.amor : null, gana: G.fin ? q.gana : undefined })) };

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alguien debe morir · plan</title>
+<script src="juego/fuente.js"></script>
+<style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--marron:#5d4a38;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e6d6b0;--metal:#8f8878;--rojo:#b3261e;--rojo1:#7c2a20;--amarillo:#e0ae3c;--verde:#6f7f4e;--azul:#4f7f8c}
+*{box-sizing:border-box}
+body{margin:0;background:#120e0c;color:var(--crema);font:18px/26px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+main{max-width:1000px;margin:auto;padding:20px 16px 60px}
+h1{font-size:34px;line-height:40px;color:var(--amarillo);margin:0}
+.sub{color:var(--arena2);font-size:15px;margin:2px 0 18px}
+h2{font-size:24px;line-height:30px;color:var(--amarillo);margin:30px 0 10px;display:flex;align-items:center;gap:10px}
+h2 small{font-size:15px;color:var(--metal)}
+a{color:var(--amarillo)}
+img{image-rendering:pixelated}
+/* progreso */
+.progreso{display:flex;gap:3px;margin:8px 0 4px}
+.progreso span{flex:1;height:22px;background:var(--tinta2);box-shadow:inset 0 0 0 2px var(--marron);display:grid;place-items:center;font-size:13px;color:var(--metal)}
+.progreso span.hecha{background:var(--verde);box-shadow:none;color:var(--crema)}
+.progreso span.medias{background:linear-gradient(90deg,var(--verde) 50%,var(--tinta2) 50%);box-shadow:none;color:var(--crema)}
+.progreso span.lista{background:var(--amarillo);box-shadow:none;color:var(--tinta)}
+.progreso span.espera{background:var(--rojo);box-shadow:none;color:var(--crema)}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--arena2)}
+.leyenda i{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-1px}
+/* tarjetas de fase */
+.fases{display:grid;gap:8px}
+.fase{background:var(--tinta2);display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:start;padding:10px 12px;box-shadow:inset 4px 0 0 var(--marron)}
+.fase.hecha{box-shadow:inset 4px 0 0 var(--verde)}.fase.medias{box-shadow:inset 4px 0 0 var(--arena)}.fase.lista{box-shadow:inset 4px 0 0 var(--amarillo)}.fase.espera{box-shadow:inset 4px 0 0 var(--rojo)}
+.fase .num{font-size:30px;line-height:34px;color:var(--metal);text-align:center}
+.fase.hecha .num{color:var(--verde)}.fase.lista .num{color:var(--amarillo)}
+.fase h3{margin:0;font-size:20px;line-height:26px;font-weight:400}
+.fase p{margin:2px 0 0;font-size:15px;line-height:20px;color:var(--arena2)}
+.fase ul{margin:6px 0 0;padding-left:18px;font-size:15px;line-height:20px;color:var(--arena2)}
+.fase li.ok{color:var(--metal);text-decoration:line-through}
+.fase .enl{margin-top:6px;font-size:14px}
+.chip{font-size:14px;line-height:22px;padding:0 8px;white-space:nowrap}
+.chip.hecha{background:var(--verde)}.chip.medias{background:var(--arena);color:var(--tinta)}.chip.lista{background:var(--amarillo);color:var(--tinta)}.chip.espera{background:var(--rojo)}.chip.pend{background:var(--tinta);color:var(--metal);box-shadow:inset 0 0 0 2px var(--marron)}
+.iconos{display:flex;gap:6px;margin-top:6px}.iconos span{display:grid;justify-items:center;font-size:11px;line-height:13px;color:var(--metal)}.iconos img{width:32px;height:32px}
+/* listas */
+.caja{background:var(--tinta2);padding:4px 12px}
+.item{display:grid;grid-template-columns:28px 1fr;gap:8px;padding:8px 0;border-bottom:2px solid var(--tinta)}
+.item:last-child{border-bottom:0}
+.item .n{background:var(--rojo);color:var(--crema);width:24px;height:24px;display:grid;place-items:center;font-size:15px;margin-top:1px}
+.item.gris .n{background:var(--marron)}
+.item b{font-weight:400}
+.item p{margin:2px 0 0;font-size:15px;line-height:20px;color:var(--arena2)}
+.orden{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:16px}
+.orden span{background:var(--tinta2);padding:2px 10px;box-shadow:inset 0 0 0 2px var(--marron)}
+.orden span.ya{background:var(--amarillo);color:var(--tinta);box-shadow:none}
+.orden i{color:var(--metal);font-style:normal}
+.decis{font-size:15px;line-height:20px}
+.decis td{padding:4px 8px;vertical-align:top;border-bottom:2px solid var(--tinta)}
+.decis td:first-child{color:var(--arena2);white-space:nowrap}
+.decis{width:100%;border-collapse:collapse;background:var(--tinta2)}
+</style></head><body><main>
+<h1>Alguien debe morir · plan</h1>
+<div class="sub">Actualizado el 19-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.7</b> · objetivo: la APK para jugar con los amigos</div>
+
+<h2>Por dónde vamos</h2>
+<div class="progreso" id="barra"></div>
+<div class="leyenda"><span><i style="background:var(--verde)"></i>Hecha</span><span><i style="background:var(--arena)"></i>A medias</span><span><i style="background:var(--amarillo)"></i>Decidida, lista para hacer</span><span><i style="background:var(--rojo)"></i>Espera una decisión tuya</span><span><i style="background:var(--tinta2);box-shadow:inset 0 0 0 2px var(--marron)"></i>Pendiente</span></div>
+
+<h2>Orden propuesto</h2>
+<div class="orden"><span class="ya">1 · Reglas</span><i>→</i><span class="ya">2 · La base</span><i>→</i><span class="ya">5 · Dados</span><i>→</i><span class="ya">4 · A la vez</span><i>→</i><span class="ya">3 · Cuándo usar cartas</span><i>→</i><span class="ya">6 · Señal de fase</span><i>→</i><span>Publicar</span></div>
+
+<h2>Fases del plan <small>del feedback de la partida con los amigos</small></h2>
+<div class="fases" id="fases"></div>
+
+<h2>Te toca decidir</h2>
+<div class="caja" id="decidir"></div>
+
+<h2>Hecho, sin publicar todavía</h2>
+<div class="caja" id="sinpublicar"></div>
+
+<h2>Fallos conocidos</h2>
+<div class="caja" id="fallos"></div>
+
+<h2>Para más adelante</h2>
+<div class="caja" id="luego"></div>
+
+<h2>Lo ya decidido en esta ronda</h2>
+<table class="decis" id="decidido"></table>
+</main>
+<script>
+const FASES = [
+  { n: 1, t: 'Reglas nuevas', e: 'hecha', chip: 'Publicada en la 0.1.7',
+    p: 'La barricada se queda hasta romperse, sin tope. Bombero: carga 2 y traje. Ruido: con 6 vivos la horda es mayor.',
+    l: [['ok', 'Barricada sin tope'], ['ok', 'Bombero con traje y carga 2'], ['ok', 'Ruido con 6 vivos'], ['ok', 'Aviso «calles más infestadas» al bajar las salidas (sin publicar)']] },
+  { n: 2, t: 'Vista del refugio', e: 'hecha', chip: 'Hecha, sin publicar',
+    p: 'Que en el refugio se vean de verdad las cartas aportadas, cuánta defensa suman y cómo de grande es la horda.',
+    l: [['ok', 'Balanza defensa contra horda, con veredicto y desglose'], ['ok', 'Cartas de la barricada dibujadas: mordidas y rotas en pedazos (PixelLab)'], ['ok', 'Tres fondos del refugio según la vida'], ['ok', 'Quién está, con el traje del Bombero y la infección']],
+    enl: [['Propuesta', 'prototipos/refugio-base.html']] },
+  { n: 3, t: 'Cuándo usar cada carta', e: 'hecha', chip: 'Hecha, sin publicar',
+    p: 'Dar cartas a otro, solo en la Preparación. Curas y poner piezas en la furgoneta, en cualquier momento salvo en combate o con la defensa activa.',
+    l: [['ok', 'Dar cartas: solo en la Preparación'], ['ok', 'Curas y piezas: siempre, menos en combate y defensa'], ['ok', 'Fuera de turno, las cartas que valen llevan su etiqueta (PONER, CURAR)']] },
+  { n: 4, t: 'Preparación y votación a la vez', e: 'hecha', chip: 'Hecha, sin publicar',
+    p: 'Todos a la vez; se cierra cuando todos pulsan «Listo», sin reloj. Votación B, solo números: cada lugar y cada jugador muestran en directo cuántos votos llevan, sin decir quién votó. Empates al azar.',
+    l: [['ok', 'Preparación simultánea con «Listo» y «listos 3 de 5»'], ['ok', 'Votación simultánea con los números en directo en el mapa y en cada persona'], ['ok', 'Lo de los demás sale como aviso sin cerrarte la pregunta'], ['ok', 'La espera ya no delata a quien puede robar'], ['ok', 'Probado a dos móviles (servidor del PC)'], ['', 'Marcas ✓ … ↗ por persona: van con la fase 6']],
+    enl: [['Prototipo de la votación', 'prototipos/votacion-en-vivo.html']] },
+  { n: 5, t: 'Dados nuevos', e: 'hecha', chip: 'Hecha, sin publicar',
+    p: 'Dados de PixelLab para jugadores (hueso) y zombis (rojo), con un dado rodando de cada color para animar la tirada.',
+    l: [['ok', 'Generar candidatos'], ['ok', 'Elegir una cara por número'], ['ok', 'Animación elegida: C, lanzado desde abajo'], ['ok', 'En el juego: pelea, horda y Médica, con cartel del resultado']],
+    dados: true, enl: [['Muestra', 'prototipos/dados.html']] },
+  { n: 6, t: 'Señal de fase (opción D)', e: 'hecha', chip: 'Hecha, sin publicar',
+    p: 'Barra de fases con los iconos elegidos, mapa que cambia según la fase, marcas en los jugadores, cartas que valen levantadas y cartel al cambiar de fase.',
+    l: [['ok', 'Barra de fases: Amanecer, Preparación, Votación, Defensa, Saqueo, Noche'], ['ok', 'Mapa que cambia: amanecer cálido, defensa y saqueo apagados, noche oscura'], ['ok', 'Marcas en cada jugador: ✓ listo, ... pensando, ↗ fuera'], ['ok', 'Cartel con la fase y qué hacer al cambiar']],
+    enl: [['Prototipo', 'prototipos/senal-de-fase.html']] },
+];
+const DECIDIR = [
+  ['Publicar la 0.1.8', 'Con el aviso de las calles infestadas y la ayuda corregida. O esperar a juntarla con las fases 4 y 6.'],
+  ['Mapa según dónde juguéis', 'Visto bueno para bajar datos de OpenStreetMap y empezar la fase 1 del mapa por ubicación.'],
+  ['Ideas del grupo', 'Sabotear en secreto las salidas a saquear. Poder atacar a otros jugadores.'],
+];
+const SINPUBLICAR = [
+  ['Señal de fase (fase 6)', 'Barra con las seis fases, mapa que cambia, marcas ✓ ... ↗ en cada jugador y cartel al cambiar de fase.'],
+  ['A la vez (fase 4)', 'Preparación y votación de todos a la vez, con «Listo», recuento de votos en directo y sin delatar a quien puede robar.'],
+  ['Cuándo usar cartas (fase 3)', 'Dar cartas solo en la Preparación; curarse y poner piezas en cualquier momento salvo en combate o con la defensa activa.'],
+  ['Los dados (fase 5)', 'Dados de PixelLab con la animación C en la pelea, la horda y la Médica, con el cartel del resultado.'],
+  ['La base (fase 2)', 'Balanza de la noche, cartas de la barricada con su desgaste, tres fondos del refugio según la vida y quién está.'],
+  ['Aviso de calles infestadas', 'Las noches 5 y 9: «Las calles están cada vez más infestadas. Desde hoy solo pueden salir…», y recordatorio al votar.'],
+  ['Ayuda corregida', 'La defensa ya no «se gasta»: se queda en la barricada hasta romperse.'],
+];
+const FALLOS = [
+  ['El robo se delata en pareja', 'Tras aportar, si alguien tiene la correa y todas las piezas que faltan, los demás ven «Esperando a [esa persona]…». Se arregla con la fase 4.'],
+  ['Sin probar en móviles reales', 'La prueba a dos móviles en el PC no se ha pasado desde la 0.1.7.'],
+];
+const LUEGO = [
+  ['Animaciones del final', 'La furgoneta escapando si ganáis; la base echando humo si perdéis.'],
+  ['Ojo del plano', 'En un lugar mirado con el plano, un ojo que al tocarlo muestra sus cartas.'],
+  ['Mapa según dónde juguéis', 'El refugio donde esté el anfitrión, con lugares reales de la zona.'],
+  ['Psicópata', 'Difícil a propósito; revisarlo cuando haya partidas reales.'],
+];
+const DECIDIDO = [
+  ['Barricada', 'Sin tope; lo aportado se queda hasta romperse'],
+  ['Bombero', 'Carga 2; el traje evita la infección de la primera herida'],
+  ['6 jugadores', 'Regla del ruido'],
+  ['Salidas', 'Una persona menos cada 4 noches, con el motivo de las calles infestadas'],
+  ['Psicópata', 'Difícil a propósito'],
+  ['Votación', 'Simultánea, cierre con todos «Listo», sin reloj; B, solo números; empates al azar'],
+  ['Preparación', 'Simultánea (antes «Mañana»)'],
+  ['Refugio', 'Las cartas aportadas se muestran al revelarlas, todas juntas'],
+  ['Señal de fase', 'Opción D, iconos monocromos de PixelLab'],
+  ['Dados', 'Hueso para jugadores, rojo para zombis, con tirada animada'],
+];
+const $ = s => document.querySelector(s);
+const ESTADO = { hecha: 'hecha', medias: 'medias', lista: 'lista', espera: 'espera' };
+$('#barra').innerHTML = FASES.map(f => `<span class="${ESTADO[f.e] || ''}">${f.n}</span>`).join('');
+$('#fases').innerHTML = FASES.map(f => `<div class="fase ${f.e}"><div class="num">${f.n}</div><div><h3>${f.t}</h3><p>${f.p}</p>
+  <ul>${f.l.map(([c, x]) => `<li class="${c}">${x}</li>`).join('')}</ul>
+  ${f.iconos ? `<div class="iconos">${f.iconos.map(k => `<span><img src="arte-pixellab/fases-elegidas/${k}.png">${k}</span>`).join('')}</div>` : ''}
+  ${f.dados ? `<div class="iconos">${['hueso1','hueso2','hueso3','hueso4','hueso5','hueso6','rueda_hueso','rojo1','rojo2','rojo3','rojo4','rojo5','rojo6','rueda_rojo'].map(k => `<span><img src="arte-pixellab/dados-elegidos/${k}.png"></span>`).join('')}</div>` : ''}
+  ${f.enl ? `<div class="enl">${f.enl.map(([t, u]) => `<a href="${u}">${t} →</a>`).join(' · ')}</div>` : ''}</div>
+  <span class="chip ${f.e}">${f.chip}</span></div>`).join('');
+const lista = (id, a, gris) => $(id).innerHTML = a.map(([t, p, u], i) => `<div class="item ${gris ? 'gris' : ''}"><span class="n">${gris ? '·' : i + 1}</span><div><b>${t}</b><p>${p}${u ? ` <a href="${u}">Abrir →</a>` : ''}</p></div></div>`).join('');
+lista('#decidir', DECIDIR); lista('#sinpublicar', SINPUBLICAR, 1); lista('#fallos', FALLOS); lista('#luego', LUEGO, 1);
+$('#decidido').innerHTML = DECIDIDO.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+</script>
+</body></html>

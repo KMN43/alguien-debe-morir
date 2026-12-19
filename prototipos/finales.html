@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo · los finales</title>
+<script src="../juego/fuente.js"></script>
+<style>
+body{margin:0;background:#16110e;color:#f2e7cc;font:16px 'ADM Pixel',monospace;padding:18px}
+h1{color:#e0b040;font-weight:400;margin:0 0 6px;font-size:1.5em}
+h2.blo{color:#e0b040;font-weight:400;margin:26px 0 4px;font-size:1.2em}
+p{margin:0 0 12px;color:#c8b27c}
+.fila{display:flex;gap:22px;flex-wrap:wrap}
+.var{width:390px}
+.var h3{font-weight:400;margin:0 0 2px;font-size:1.1em}
+.var small{display:block;color:#c8b27c;line-height:1.3;margin-top:6px}
+.tel{width:390px;height:420px;background:#231a16;box-shadow:0 0 0 2px #231a16,0 0 0 4px #5d4a38;margin:8px 0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.anim{image-rendering:pixelated;background-repeat:no-repeat;animation:paso var(--t) steps(var(--n)) infinite}
+@keyframes paso{from{background-position:0 0}to{background-position:var(--fin) 0}}
+.mando{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+button{font:inherit;color:#f2e7cc;background:#3b2d25;border:2px solid #5d4a38;padding:6px 10px;cursor:pointer}
+button[aria-pressed=true]{background:#e0b040;color:#231a16;border-color:#e0b040}
+</style></head><body>
+<h1>Los finales: la huida y la caída</h1>
+<p>Propuesta para elegir. Aún no está en el juego. Cada pantalla repite su animación sola, ampliada en píxeles.</p>
+<div class="mando">Velocidad: <button data-v="1.6">lenta</button><button data-v="1" aria-pressed="true">normal</button><button data-v="0.7">rápida</button></div>
+
+<h2 class="blo">Huida: os vais en la furgo</h2>
+<div class="fila" id="huida"></div>
+<h2 class="blo">Caída: la horda entra por la ventana</h2>
+<div class="fila" id="caida"></div>
+
+<script>
+const F = '../arte-pixellab/finales/';
+const V = {
+  huida: [
+    { l: 'A', n: 'La furgo del juego', s: F + 'escape/huida-a.png', w: 128, h: 64, f: 8, fps: 10,
+      t: 'La misma furgo del juego, dibujada por código: bota con la rueda pinchada, los radios giran, humo por detrás y la carretera y las ruinas pasan.' },
+    { l: 'B', n: 'Animada con IA', s: F + 'escape/huida-b.png', w: 128, h: 64, f: 8, fps: 10,
+      t: 'La furgo animada en PixelLab, con nubes de humo más grandes y desordenadas. Misma carretera que la A.' },
+  ],
+  caida: [
+    { l: 'A', n: 'Tablones cruzados', s: F + 'caida/caida-a.png', w: 128, h: 128, f: 8, fps: 8,
+      t: 'Ventana con los tablones rotos y la horda empujando con los brazos. Hecha en PixelLab, con la paleta del juego.' },
+    { l: 'B', n: 'Dibujo simple', s: F + 'caida/caida-b.png', w: 96, h: 96, f: 12, fps: 10,
+      t: 'Figuras sencillas: la horda se agolpa al fondo y los zombis trepan por el alféizar y caen dentro. Dibujada por código.' },
+    { l: 'C', n: 'Hueco astillado', s: F + 'caida/caida-c.png', w: 128, h: 128, f: 8, fps: 8,
+      t: 'Los tablones colgando astillados arriba y una fila de zombis entrando. Hecha en PixelLab, más oscura.' },
+  ],
+};
+const ANCHO = 384;
+for (const [k, lista] of Object.entries(V)) {
+  const fila = document.getElementById(k);
+  for (const v of lista) {
+    const e = Math.floor(ANCHO / v.w), w = v.w * e, h = v.h * e;
+    const d = document.createElement('div'); d.className = 'var';
+    d.innerHTML = `<h3>${v.l} · ${v.n}</h3><div class="tel"><div class="anim"></div></div><small>${v.t} ${v.f} fotogramas de ${v.w}×${v.h} px.</small>`;
+    const a = d.querySelector('.anim');
+    Object.assign(a.style, { width: w + 'px', height: h + 'px', backgroundImage: `url("${v.s}")`, backgroundSize: `${w * v.f}px ${h}px` });
+    a.style.setProperty('--n', v.f); a.style.setProperty('--fin', -w * v.f + 'px');
+    a.dataset.t = v.f / v.fps; a.style.setProperty('--t', a.dataset.t + 's');
+    fila.appendChild(d);
+  }
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-v]').forEach(o => o.setAttribute('aria-pressed', o === b));
+  document.querySelectorAll('.anim').forEach(a => a.style.setProperty('--t', a.dataset.t * b.dataset.v + 's'));
+});
+</script>
+</body></html>

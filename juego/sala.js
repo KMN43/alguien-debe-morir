@@ -14,6 +14,8 @@ function crearSala(A, ficha) {
   function escribe(h, m, id) { const s = (id != null ? `id: ${id}\n` : '') + `data: ${JSON.stringify(m)}\n\n`; for (const c of h.conns) c.write(s); }
   function manda(h, m) { m.seq = h.log.length; m.gid = sala.gid; m.yo = h.asiento; h.log.push(m); escribe(h, m, m.seq); }
   const espera = (h, m) => new Promise(res => { manda(h, m); h.esperas.set(m.seq, v => { m.hecho = true; res(v); }); });
+  /* lo que llega en directo (recuentos, listos): no se espera a nadie ni se guarda para repetir */
+  const enDirecto = (h, m) => escribe(h, { ...m, gid: sala.gid });
 
   /* ---------- la partida ---------- */
   const entero = (x, n) => Number.isInteger(x) && x >= 0 && x < n;
@@ -35,22 +37,28 @@ function crearSala(A, ficha) {
     sala.estado = 'juego'; sala.gid++;
     const gente = sala.gente, gid = sala.gid;
     G = A.nueva({ n: sala.n, humanos: gente.map(h => h.of), semilla: Date.now() }); G.suceso = A.SUCESOS[9];
-    gente.forEach((h, i) => { h.asiento = i; h.log = []; h.esperas = new Map(); });
+    gente.forEach((h, i) => { h.asiento = i; h.log = []; h.esperas = new Map(); h.abiertas = new Map(); });
     avisaSala();
     const sigue = () => { if (sala.gid !== gid) throw Error('partida terminada'); };
-    const ui = {
-      async ev(t, d) { sigue(); await Promise.all(gente.map(h => espera(h, { k: 'ev', t, d: A.redacta(G, t, d, h.asiento), v: A.vista(G, h.asiento, t === 'fin') }))); },
+    /* quien tiene una pregunta abierta recibe los avisos sin que se le espere: así las fases a la vez no se atascan */
+    const ui = sala.ui = {
+      async ev(t, d) { sigue(); await Promise.all(gente.map(h => { const m = { k: 'ev', t, d: A.redacta(G, t, d, h.asiento), v: A.vista(G, h.asiento, t === 'fin') }; if (h.abiertas.size) { m.lado = true; manda(h, m); return null; } return espera(h, m); })); },
       async pide(p, t, ...a) {
         sigue(); const h = gente[p.i];
-        for (const o of gente) if (o !== h) manda(o, { k: 'espera', quien: p.i, v: A.vista(G, o.asiento), hecho: true });
-        const v = await espera(h, { k: 'pide', t, a: A.ser(G, a), v: A.vista(G, p.i) }); sigue();
+        /* a los demás no se les dice a quién se espera (delataría quién puede robar) */
+        for (const o of gente) if (o !== h && !o.abiertas.size) manda(o, { k: 'espera', v: A.vista(G, o.asiento), hecho: true });
+        const m = { k: 'pide', t, a: A.ser(G, a), v: A.vista(G, p.i) }, pr = espera(h, m); h.abiertas.set(m.seq, t);
+        const v = await pr; h.abiertas.delete(m.seq); sigue();
         return sanea(p, t, v, a);
       },
+      vivo(t, d) { for (const h of gente) enDirecto(h, { k: 'vivo', t, d }); },
+      /* el vehículo ya está completo: se cierra la preparación de quien siga con ella */
+      corta() { for (const h of gente) for (const [seq, t] of h.abiertas) if (t === 'dia') { enDirecto(h, { k: 'cierra', seq }); h.esperas.get(seq)?.(null); h.esperas.delete(seq); } },
     };
     try { await ui.ev('inicio', {}); await A.jugar(G, ui); if (sala.gid === gid) { sala.estado = 'fin'; avisaSala(); } }
     catch (e) { if (sala.gid === gid) console.error(e); }
   }
-  function vuelveASala() { sala.estado = 'espera'; sala.gid++; G = null; sala.gente = sala.gente.filter(h => h.conns.size); for (const h of sala.gente) { h.log = []; h.esperas = new Map(); } avisaSala(); }
+  function vuelveASala() { sala.estado = 'espera'; sala.gid++; G = null; sala.ui = null; sala.gente = sala.gente.filter(h => h.conns.size); for (const h of sala.gente) { h.log = []; h.esperas = new Map(); } avisaSala(); }
   const libre = (of, yo) => entero(of, 6) && !sala.gente.some(h => h !== yo && h.of === of) ? of : null;
 
   /* ---------- api ---------- */
@@ -70,6 +78,10 @@ function crearSala(A, ficha) {
     },
     empezar(b, h) { if (anfitrion() === h && sala.estado === 'espera') { sala.gente = sala.gente.filter(x => x.conns.size); partida(); } return {}; },
     resp(b, h) { const f = h?.esperas.get(b.seq); if (f) { h.esperas.delete(b.seq); f(b.v); } return {}; },
+    /* el voto mientras se elige, para el recuento en directo */
+    provisional(b, h) { if (h && h.abiertas?.get(b.seq) === 'voto') sala.ui?.alVotar?.(h.asiento, b.v); return {}; },
+    /* curarse o poner una pieza fuera de turno */
+    libre(b, h) { if (!h || sala.estado !== 'juego' || !sala.ui?.libre) return { ok: false }; const x = b.x && typeof b.x === 'object' ? { a: String(b.x.a), c: String(b.x.c) } : null; sala.ui.libre(h.asiento, x).catch(() => {}); return { ok: true }; },
     otra(b, h) { if (h && sala.estado === 'fin') vuelveASala(); return {}; },
     terminar() { if (sala.estado !== 'espera') vuelveASala(); return {}; },
     irse(b, h) { if (h && sala.estado === 'espera') { sala.gente.splice(sala.gente.indexOf(h), 1); avisaSala(); } return {}; },

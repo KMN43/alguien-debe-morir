@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototipo · los dados</title>
+<script src="../juego/fuente.js"></script>
+<script src="../juego/barrio.js"></script>
+<style>
+body{margin:0;background:#16110e;color:#f2e7cc;font:16px 'ADM Pixel',monospace;padding:18px}
+h1{color:#e0b040;font-weight:400;margin:0 0 6px;font-size:1.5em}
+p{margin:0 0 12px;color:#c8b27c}
+.fila{display:flex;gap:22px;flex-wrap:wrap}
+.var{width:320px}
+.var h2{font-weight:400;margin:0 0 2px;font-size:1.1em}.var small{display:block;color:#c8b27c;min-height:2.6em;line-height:1.3}
+.pant{position:relative;width:320px;height:400px;overflow:hidden;box-shadow:0 0 0 4px #5d4a38;margin:8px 0;background:#231a16 center/cover}
+.velo{position:absolute;inset:0;background:#0009;opacity:0;transition:opacity .2s}.velo.si{opacity:1}
+.dado{position:absolute;left:0;top:0;width:96px;height:96px;image-rendering:pixelated;filter:drop-shadow(3px 3px 0 #0009);will-change:transform}
+.som{position:absolute;width:64px;height:10px;background:#0008;border-radius:50%;opacity:0}
+.cartel{position:absolute;left:50%;top:250px;transform:translate(-50%,6px);background:#231a16;box-shadow:0 0 0 2px #5d4a38;padding:6px 10px;text-align:center;width:230px;opacity:0;transition:.2s}
+.cartel.ve{opacity:1;transform:translate(-50%,0)}.cartel small{display:block;color:#c8b27c}
+.cartel b{display:block;font-weight:400;margin-top:4px;padding:2px 6px}.cartel b.si{background:#5d7a3a}.cartel b.no{background:#b8322a}
+@keyframes cae{0%{transform:var(--p) scale(1.3,.7)}45%{transform:var(--p) translateY(-10px) scale(.9,1.12)}100%{transform:var(--p)}}
+@keyframes luz{0%{filter:brightness(2) drop-shadow(3px 3px 0 #0009)}100%{filter:drop-shadow(3px 3px 0 #0009)}}
+.dado.cae{animation:cae .3s steps(5),luz .35s}
+button{font:inherit;color:#f2e7cc;background:#b8322a;border:0;padding:8px 14px;cursor:pointer}
+.mando{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.mando button.op{background:#3b2d25;border:2px solid #5d4a38;padding:6px 10px}.mando button.op[aria-pressed=true]{background:#e0b040;color:#231a16;border-color:#e0b040}
+</style></head><body>
+<h1>Los dados: tres animaciones</h1>
+<p>Cada pantalla repite su animación sola. Rojo para los zombis, hueso para la Médica. Con «Tirar las tres» se lanzan a la vez para compararlas.</p>
+<div class="mando"><button id="todas">Tirar las tres</button><span id="sits"></span></div>
+<div class="fila" id="fila"></div>
+<script>
+const D = '../arte-pixellab/dados-elegidos/';
+const SIT = [
+  { n: 'Pelea al salir', c: 'rojo', r: d => [`Zombis ${d} + 1 = ${d + 1}`, 'Tu ataque: 4', d + 1 <= 4, 'Los repeles', 'Te hieren'] },
+  { n: 'Horda de la noche', c: 'rojo', r: d => [`Horda 14 + ${d} = ${14 + d}`, 'Defensa: 18', 14 + d <= 18, 'La base aguanta', `La base pierde ${14 + d - 18}`] },
+  { n: 'La Médica', c: 'hueso', r: d => [`Saca un ${d}`, 'Necesita 4 o más', d >= 4, 'Infección curada', 'La infección sigue'] },
+];
+const VAR = [
+  { n: 'A · Rueda y cae', d: 'Entra rodando desde la izquierda, rebota y se queda en su cara.' },
+  { n: 'B · Agitar y parar', d: 'Aparece en el centro y tiembla cambiando de cara cada vez más despacio.' },
+  { n: 'C · Lanzado desde abajo', d: 'Sale desde abajo, gira en el aire y cae en el centro.' },
+];
+let sit = 0;
+const sitsEl = document.getElementById('sits');
+const pintaSits = () => sitsEl.innerHTML = SIT.map((s, i) => `<button class="op" data-i="${i}" aria-pressed="${i === sit}">${s.n}</button>`).join(' ');
+sitsEl.onclick = e => { const b = e.target.closest('button'); if (b) { sit = +b.dataset.i; pintaSits(); todas(); } };
+pintaSits();
+
+const fondo = `url(${window.BARRIO?.img || ''})`;
+const pant = VAR.map((v, i) => {
+  const el = document.createElement('div'); el.className = 'var';
+  el.innerHTML = `<h2>${v.n}</h2><small>${v.d}</small><div class="pant" style="background-image:${fondo}"><i class="velo"></i><i class="som"></i><img class="dado" alt=""><div class="cartel"></div></div><button>Repetir</button>`;
+  document.getElementById('fila').appendChild(el);
+  const P = { i, el, pant: el.querySelector('.pant'), velo: el.querySelector('.velo'), som: el.querySelector('.som'), img: el.querySelector('.dado'), cartel: el.querySelector('.cartel'), corre: 0 };
+  el.querySelector('button').onclick = () => tira(P);
+  return P;
+});
+for (const f of ['1', '2', '3', '4', '5', '6', 'rueda_']) for (const c of ['rojo', 'hueso']) new Image().src = D + (f === 'rueda_' ? 'rueda_' + c : c + f) + '.png';
+
+const W = 320, CX = W / 2 - 48, CY = 140;
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const otra = () => 1 + Math.floor(Math.random() * 6);
+const pon = (P, x, y, extra = '') => { const t = `translate(${x | 0}px,${y | 0}px)`; P.img.style.setProperty('--p', t); P.img.style.transform = t + ' ' + extra; };
+const somb = (P, x, o) => { P.som.style.left = (x + 16) + 'px'; P.som.style.top = (CY + 92) + 'px'; P.som.style.opacity = o; };
+
+async function tira(P) {
+  const id = ++P.corre, vivo = () => P.corre === id, S = SIT[sit], n = otra(), [t, v, ok, si, no] = S.r(n);
+  const cara = k => D + S.c + k + '.png', rueda = D + 'rueda_' + S.c + '.png';
+  P.cartel.classList.remove('ve'); P.img.classList.remove('cae'); P.velo.classList.add('si');
+  P.cartel.innerHTML = `${t}<small>${v}</small><b class="${ok ? 'si' : 'no'}">${ok ? si : no}</b>`;
+  if (P.i === 0) {               // A: rueda desde la izquierda con botes
+    const pasos = 18;
+    for (let k = 0; k <= pasos && vivo(); k++) {
+      const q = k / pasos, x = -100 + (CX + 100) * (1 - (1 - q) ** 2), alto = Math.abs(Math.sin(q * Math.PI * 3)) * 50 * (1 - q);
+      P.img.src = k % 3 === 0 ? rueda : cara(otra()); pon(P, x, CY - alto, `rotate(${(k * 90) % 360}deg)`); somb(P, x, .3 + .5 * q);
+      await espera(45 + k * 4);
+    }
+  } else if (P.i === 1) {        // B: agitar en el centro
+    let ms = 40; somb(P, CX, .7);
+    for (let k = 0; k < 18 && vivo(); k++) {
+      P.img.src = k % 4 === 3 ? rueda : cara(otra());
+      pon(P, CX + (Math.random() * 12 - 6), CY + (Math.random() * 12 - 6), `rotate(${[0, 10, -10, 4][k % 4]}deg)`);
+      await espera(ms); ms *= 1.13;
+    }
+  } else {                       // C: lanzado desde abajo
+    const pasos = 18;
+    for (let k = 0; k <= pasos && vivo(); k++) {
+      const q = k / pasos, y = 420 - (420 - CY) * q - Math.sin(q * Math.PI) * 120, x = CX + Math.sin(q * Math.PI * 2) * 30 * (1 - q);
+      P.img.src = k % 2 ? rueda : cara(otra()); pon(P, x, y, `rotate(${k * 60}deg) scale(${1.5 - .5 * q})`); somb(P, x, q * .8);
+      await espera(42);
+    }
+  }
+  if (!vivo()) return;
+  P.img.src = cara(n); pon(P, CX, CY); somb(P, CX, .8);
+  void P.img.offsetWidth; P.img.classList.add('cae');
+  await espera(300); if (vivo()) P.cartel.classList.add('ve');
+}
+const todas = () => pant.forEach(tira);
+document.getElementById('todas').onclick = todas;
+// cada pantalla se repite sola
+todas(); setInterval(todas, 4500);
+</script>
+</body></html>

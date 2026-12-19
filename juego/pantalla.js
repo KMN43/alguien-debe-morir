@@ -6,6 +6,10 @@ let YO = 0, repaso = false;
 const { CARTAS, LUGARES, OFICIOS, METAS, PIEZAS } = A;
 let G, yo, cur = null, sel = new Set(), lugarSel = null, habla = null, rapido = false, sitio = 'base', sentados = [];
 const notas = {};
+/* fases a la vez: recuento de votos y listos en directo; motor = el ui que comparte el motor (para jugar cartas fuera de turno) */
+let recuento = null, listos = null, motorUI = null, pideSeq = null;
+/* corte: el vehículo se completó mientras te preparabas; las preguntas que queden se cierran solas */
+let corte = false;
 const op = { of: null, n: 5, vel: 1, mapa: 'barrio' };
 try { Object.assign(op, JSON.parse(localStorage.adm || '{}')); } catch {}
 
@@ -32,6 +36,30 @@ const peon = p => R.spr('pawn', R.ROLES[p.of].c, R.ROLES[p.of].d);
 const mini = n => obj('m_' + n);
 /* Lo que sabes de cada jugador, como icono: ojo = le viste cartas; diana = conoces su objetivo */
 const aviso = t => !t ? '' : t.startsWith('Le viste') ? 'ojo' : t === 'Tiene la correa' ? 'correa' : t.startsWith('Intentó') ? 'peligro' : 'diana';
+/* Fase 6: en qué fase de la ronda estáis (barra, ambiente del mapa, marcas y cartel al cambiar) */
+const FASE6 = [['amanecer', 'Amanecer'], ['manana', 'Preparación'], ['voto', 'Votación'], ['defensa', 'Defensa'], ['saqueo', 'Saqueo'], ['noche', 'Noche']];
+const faseDe = f => ({ amanecer: 'amanecer', manana: 'manana', voto: 'voto', aportar: 'defensa', robo: 'defensa', saqueo: 'saqueo', noche: 'noche' })[f] || null;
+const QUE = { amanecer: () => 'Lee lo que pasa hoy.', manana: () => 'Usa, da o pon cartas. Pulsa «Listo» cuando acabes.', voto: () => 'Vota un lugar y quién sale. Pulsa «Listo».',
+  defensa: () => 'Pon cartas boca abajo en la barricada.', saqueo: () => G.fuera.includes(YO) ? 'Sales: pelea y saquea.' : 'Los que salen pelean. Tú esperas en el refugio.', noche: () => 'Llega la horda. No se juegan cartas.' };
+let faseVista = null, cartelT;
+function pintaFase() {
+  if (!$('fases')) return;
+  const k = faseDe(G.fase), i = FASE6.findIndex(x => x[0] === k);
+  if ($('fases').dataset.k !== String(k)) { $('fases').dataset.k = k;
+    $('fases').innerHTML = FASE6.map(([c, n], j) => `<span class="${i < 0 ? '' : j < i ? 'pas' : j === i ? 'hoy' : ''}" ${j === i ? 'aria-current="step"' : ''}><img src="${E.FASES[c]}" alt="${j === i ? '' : n}">${j === i ? n : ''}</span>`).join(''); }
+  for (const c of ['amanecer', 'defensa', 'saqueo']) $('map').classList.toggle('f-' + c, k === c);
+  if (k && k !== faseVista && faseVista !== undefined && !repaso && !rapido && !G.fin) {
+    let c = $('cartel'); if (!c) { c = document.createElement('div'); c.id = 'cartel'; c.setAttribute('aria-hidden', 'true'); $('map').append(c); }
+    c.innerHTML = `<img src="${E.FASES[k]}" alt=""><b>${FASE6[i][1].toUpperCase()}</b><small>${QUE[k]()}</small>`;
+    requestAnimationFrame(() => c.classList.add('ve')); clearTimeout(cartelT); cartelT = setTimeout(() => c.classList.remove('ve'), 1500);
+  }
+  faseVista = k;
+}
+/* marca de cada jugador: ✓ listo, ... pensando (fases a la vez), ↗ fuera */
+const marcaDe = p => { if (!p.vivo || G.fin) return null; const f = G.fase, vv = recuento || listos;
+  if ((f === 'manana' || f === 'voto') && vv) return vv.ya?.includes(p.i) ? 'listo' : 'piensa';
+  if (['aportar', 'robo', 'saqueo'].includes(f) && G.fuera.includes(p.i)) return 'fuera'; return null; };
+const SIGNO = { listo: '✓', piensa: '...', fuera: '↗' };
 function pinta() {
   const ola = A.ola(G), v = A.vivos(G), max = A.AJUSTES.base;
   const firmaL = [G.noche, ola].join(); if ($('linea').dataset.f !== firmaL) { $('linea').dataset.f = firmaL;
@@ -45,14 +73,18 @@ function pinta() {
   let h = ''; for (let i = 0; i < Math.min(Math.max(ola, 1) + 2, 34); i++) { const t = i * 2.4, d = 1.05 + i % 4 * .2; h += `<img class="z" alt="" src="${R.spr('zombie')}" style="left:${R.BASE[0] + Math.cos(t) * 9 * d}%;top:${R.BASE[1] + Math.sin(t) * (R.BASE[1] > 70 ? 11 : 15) * d}%">`; }
   const fuera = p => sitio === 'calle' && G.fuera.includes(p.i), cuad = ps => ps.map(p => `<i class="${p.i === YO ? 'yo' : ''}"></i>`).join('');
   h += `<button type="button" class="base" data-base style="left:${R.BASE[0]}%;top:${R.BASE[1]}%" aria-label="Ver el refugio: ${v.filter(p => !fuera(p)).length} de ${v.length} dentro"><span class="cuad">${v.map(p => `<i class="${fuera(p) ? '' : 'dentro'} ${p.i === YO ? 'yo' : ''}"></i>`).join('')}</span><span class="et"><i class="casa"></i>Refugio</span></button>`;
+  const vl = i => recuento?.l?.[i] || 0, vmax = recuento ? Math.max(0, ...Object.values(recuento.l || {})) : 0, vq = j => recuento?.q?.[j] || 0;
   h += R.PLACES.map((p, i) => { const n = G.mazos[i].length, pe = LUGARES[i].peligro;
-    return `<button class="place" data-l="${i}" aria-pressed="${lugarSel === i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${LUGARES[i].n}, ${n} cartas, peligro ${pe}"><span class="n ${n ? '' : 'cero'}">${n}</span>${sitio === 'calle' && G.lugar === i && G.fuera.length ? `<span class="quien" aria-hidden="true">${cuad(v.filter(fuera))}</span>` : ''}<span class="t">${LUGARES[i].n}</span>${pe ? `<span class="pe">${img(mini('peligro')).repeat(pe)}</span>` : ''}</button>`; }).join('');
+    return `<button class="place ${G.lugar === i && G.fase === 'saqueo' ? 'aqui' : ''}" data-l="${i}" aria-pressed="${lugarSel === i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${LUGARES[i].n}, ${n} cartas, peligro ${pe}${vl(i) ? `, ${vl(i)} votos` : ''}"><span class="n ${n ? '' : 'cero'}">${n}</span>${vl(i) ? `<span class="votos ${vl(i) === vmax ? 'gana' : ''}">${vl(i)}</span>` : ''}${sitio === 'calle' && G.lugar === i && G.fuera.length ? `<span class="quien" aria-hidden="true">${cuad(v.filter(fuera))}</span>` : ''}<span class="t">${LUGARES[i].n}</span>${pe ? `<span class="pe">${img(mini('peligro')).repeat(pe)}</span>` : ''}</button>`; }).join('');
   /* sin fichas: quién está dentro lo dicen los cuadrados del refugio, y quién ha salido, los del lugar */
-  $('pins').innerHTML = h; encuadra();
+  $('pins').innerHTML = h; encuadra(); pintaFase();
+  /* en las fases a la vez: cuántos han terminado */
+  const vv = recuento || listos, ban = $('envivo') || (() => { const d = document.createElement('div'); d.id = 'envivo'; $('ops').before(d); return d; })();
+  ban.hidden = !vv || !!G.fin || vv.listos >= vv.de && !recuento; if (vv) ban.textContent = `${recuento ? 'Votación' : 'Preparación'} · listos ${vv.listos} de ${vv.de}`;
   $('map').classList.toggle('elige', !!cur?.mapa);
   $('grupo').innerHTML = G.jug.map(p => { const av = aviso(notas[p.i]), nombre = OFICIOS[p.of].n + (p.i === YO ? ' (tú)' : '');
     const info = [G.turno === p.i && p.vivo && !G.fin ? 'su turno' : '', nombre, p.vivo ? `${p.vida} vidas, ${p.mano.length} cartas` : 'muerto', p.inf && p.vivo ? 'infectado' : '', G.fuera.includes(p.i) && p.vivo ? 'fuera' : '', G.garantia === p.i ? 'con plaza garantizada' : '', notas[p.i] || ''].filter(Boolean).join('. ');
-    return `<button class="jug ${p.i === YO ? 'yo' : ''} ${p.vivo ? '' : 'muerto'} ${habla === p.i ? 'habla' : ''} ${G.turno === p.i && p.vivo && !G.fin ? 'turno' : ''} ${p.inf && p.vivo ? 'inf' : ''}" data-j="${p.i}" title="${info}" aria-label="${info}">${img(cara(p.of))}<span class="d">${p.vivo ? `<span class="pips">${Array.from({ length: A.AJUSTES.vida }, (_, i) => `<i class="${i < p.vida ? '' : 'x'}"></i>`).join('')}</span>` : ''}<span class="c">${img(mini('carta'))}${p.mano.length}<span class="av">${G.fuera.includes(p.i) && p.vivo ? img(mini('fuera')) : ''}${G.garantia === p.i ? img(mini('plaza')) : ''}${av ? img(av === 'correa' ? obj('correa') : mini(av)) : ''}</span></span></span></button>`; }).join('');
+    return `<button class="jug ${p.i === YO ? 'yo' : ''} ${p.vivo ? '' : 'muerto'} ${habla === p.i ? 'habla' : ''} ${G.turno === p.i && p.vivo && !G.fin ? 'turno' : ''} ${p.inf && p.vivo ? 'inf' : ''}" data-j="${p.i}" title="${info}" aria-label="${info}${vq(p.i) ? `. ${vq(p.i)} votos para salir` : ''}">${img(cara(p.of))}${vq(p.i) ? `<span class="votos">${vq(p.i)}</span>` : ''}${marcaDe(p) ? `<span class="est ${marcaDe(p)}" aria-hidden="true">${SIGNO[marcaDe(p)]}</span>` : ''}<span class="d">${p.vivo ? `<span class="pips">${Array.from({ length: A.AJUSTES.vida }, (_, i) => `<i class="${i < p.vida ? '' : 'x'}"></i>`).join('')}</span>` : ''}<span class="c">${img(mini('carta'))}${p.mano.length}<span class="av">${G.fuera.includes(p.i) && p.vivo ? img(mini('fuera')) : ''}${G.garantia === p.i ? img(mini('plaza')) : ''}${av ? img(av === 'correa' ? obj('correa') : mini(av)) : ''}</span></span></span></button>`; }).join('');
   const m = METAS[yo.meta];
   $('objetivo').innerHTML = img(mini('diana')) + m.n.replace(/^El |^La /, '');
   $('objetivo').title = yo.amor != null ? `Ganas si escapáis tú y ${el(G.jug[yo.amor])}.` : m.x;
@@ -60,16 +92,29 @@ function pinta() {
 }
 let furgoURL = null, avisoT;
 /* El refugio por dentro: quién está, quién ha salido y con qué se defiende */
+/* Lo que se recuerda de la barricada entre eventos: cuántas cartas llegaron en el último aporte y qué se rompió anoche */
+let nuevasN = 0, rotasAnoche = [];
+const URL_B = {};
+const cartaBarr = (c, r, roto) => { const k = c + '|' + r + '|' + (roto ? 1 : 0); return URL_B[k] ??= E.desgaste(E.anverso({ id: c, n: nom(c), t: CARTAS[c].t, v: ['arma', 'gasto'].includes(CARTAS[c].t) ? CARTAS[c].d : null, x: CARTAS[c].x }), r, A.def(c), roto).toDataURL(); };
 function pintaRefugio() {
   if (!G) return; const v = A.vivos(G), dentro = v.filter(p => !G.fuera.includes(p.i)), fuera = v.filter(p => G.fuera.includes(p.i)), muertos = G.jug.filter(p => !p.vivo);
-  const ola = A.ola(G), pres = A.presencia(G, dentro), max = A.AJUSTES.base;
-  const quien = (p, est) => `<li class="${est}"><img src="${cara(p.of)}" alt=""><span><b>${OFICIOS[p.of].n}${p.i === YO ? ' (tú)' : ''}</b><small>${est === 'muerto' ? 'Muerto' : est === 'fuera' ? 'Fuera, saqueando' : `Dentro: +${1 + (p.of === 4 ? 2 : 0)} de defensa`}</small></span></li>`;
-  const mias = yo?.vivo ? yo.mano.filter(c => CARTAS[c].b) : [];
-  $('refugio').innerHTML = (E.refugioFondo ? `<img class="fondo" src="${E.refugioFondo}" alt="Dentro del refugio">` : '')
-    + `<div class="cifras"><span>Refugio <b>${G.base}/${max}</b></span><span>Barricada <b>${A.muro(G)}</b></span><span>Gente <b>${pres}</b></span><span>Total <b>${A.muro(G) + pres}</b></span><span class="horda">Horda esta noche&nbsp;<b>${Math.max(0, ola + 1)}-${Math.max(0, ola + 6)}</b>${A.ruido(G) ? ` (ruido +${A.ruido(G)})` : ''}</span></div>`
-    + `<h3>La barricada</h3><p>${G.barricada?.length ? G.barricada.map(x => `${nom(x.c)} <b>${x.resto}${x.resto < A.def(x.c) ? `/${A.def(x.c)}` : ''}</b>`).join(' · ') : 'Vacía.'} Lo que se aporta se queda hasta que los zombis lo rompen.</p>`
-    + `<h3>Quién está</h3><ul>${dentro.map(p => quien(p, 'dentro')).join('')}${fuera.map(p => quien(p, 'fuera')).join('')}${muertos.map(p => quien(p, 'muerto')).join('')}</ul>`
-    + `<h3>Tus cartas para defender</h3><p>${mias.length ? mias.map(c => `${nom(c)} <b>+${CARTAS[c].b}</b>`).join(' · ') : 'Ninguna.'} Las de los demás son secretas: se aportan boca abajo por la noche.</p>`;
+  const ola = A.ola(G), ruido = A.ruido(G), muro = A.muro(G), pres = A.presencia(G, dentro), total = muro + pres, max = A.AJUSTES.base;
+  const aguanta = Math.max(0, Math.min(6, total - ola)), noche = $('map').classList.contains('noche');
+  const [cls, ver] = aguanta >= 6 ? ['bien', 'Aguanta pase lo que pase'] : aguanta > 0 ? ['duda', `Puede caer: aguanta si el dado saca ${aguanta === 1 ? 'un 1' : `del 1 al ${aguanta}`}`] : ['mal', 'Caerá si no se aporta más'];
+  const top = Math.max(total, ola + 6) + 2, pct = x => Math.min(100, x / top * 100);
+  const fondo = E.refugioFondos[G.base <= 3 ? 2 : G.base <= 6 ? 1 : 0];
+  const barr = G.barricada || [], nuevas = Math.min(nuevasN, barr.length);
+  const carta = (c, r, et) => { const d = A.def(c), roto = et === 'rota';
+    return `<div class="bc ${et || ''}">${et === 'nueva' ? '<span class="tag">NUEVA</span>' : ''}<img src="${cartaBarr(c, r, roto)}" alt="${nom(c)}">${roto ? '<span class="sello">ROTA</span>' : ''}<span class="pips">${Array.from({ length: d }, (_, k) => `<i class="${k < r ? '' : 'no'}"></i>`).join('')}</span><span class="resto">${roto ? 'rota' : `${r}/${d}`}</span></div>`; };
+  const cartas = rotasAnoche.map(c => carta(c, 0, 'rota')).join('') + barr.map((x, k) => carta(x.c, x.resto, k >= barr.length - nuevas ? 'nueva' : '')).join('');
+  const quien = (p, est) => `<li class="${est} ${p.inf && p.vivo ? 'inf' : ''}"><img src="${cara(p.of)}" alt=""><span><b>${OFICIOS[p.of].n}${p.i === YO ? ' (tú)' : ''}</b><small>${est === 'muerto' ? 'Muerto' : est === 'fuera' ? `Fuera, en ${G.lugar != null ? LUGARES[G.lugar].n : 'la calle'}` : `Dentro <em>+${A.presencia(G, [p])}</em>`}${p.vivo && p.of === 1 ? `<span class="traje">${p.trajeRoto ? 'Traje roto' : 'Traje intacto'}</span>` : ''}${p.inf && p.vivo ? '<span class="infe">Infectado</span>' : ''}</small></span></li>`;
+  $('refugio').innerHTML = `<div class="foto"><img src="${fondo}" alt="Dentro del refugio">${noche ? '<i class="oscuro"></i>' : ''}</div>`
+    + `<div class="balanza"><div class="nums"><div class="def"><b>${total}</b><small>defensa</small></div><div class="vs">contra</div><div class="hor"><b>${ola + 1}–${ola + 6}</b><small>horda según el dado</small></div></div>`
+    + `<div class="regla"><i class="d" style="width:${pct(total)}%"></i><i class="h" style="left:${pct(ola + 1)}%;width:${pct(ola + 6) - pct(ola + 1)}%"></i></div>`
+    + `<div class="veredicto ${cls}">${ver}</div>`
+    + `<div class="desglose"><span>Barricada <b>${muro}</b></span><span>Gente <b>${pres}</b></span><span>Horda <b>${ola - ruido} + dado</b></span>${ruido ? `<span class="ruido">Ruido de ser seis <b>+${ruido}</b></span>` : ''}<span>Refugio <b>${G.base}/${max}</b></span></div></div>`
+    + `<h3>La barricada <b>${muro}</b></h3>${cartas ? `<div class="bcartas">${cartas}</div>` : '<p>Vacía.</p>'}<p class="nota">${rotasAnoche.length ? `Anoche se rompió ${lista(rotasAnoche.map(min))}. ` : ''}Lo que se aporta se queda hasta que los zombis lo rompen, empezando por lo más viejo.</p>`
+    + `<h3>Quién está <b>${dentro.length} dentro</b></h3><ul>${dentro.map(p => quien(p, 'dentro')).join('')}${fuera.map(p => quien(p, 'fuera')).join('')}${muertos.map(p => quien(p, 'muerto')).join('')}</ul>`;
 }
 /* La furgoneta en grande: qué piezas tiene y cuáles faltan */
 function pintaFurgo() {
@@ -89,8 +134,13 @@ document.querySelectorAll('[data-cierra]').forEach(b => b.onclick = () => b.clos
 
 /* ---------- la mano en abanico ---------- */
 /* Qué se puede hacer ahora con cada carta: la etiqueta amarilla la marca como jugable. */
+/* Fuera de turno (fase 3): curarse y poner piezas valen siempre, salvo en combate o con la defensa activa */
+const NO_LIBRE = ['aportar', 'robo', 'saqueo', 'noche', 'huida', 'fin'];
+const libre = c => !!G && !G.fin && yo?.vivo && !cur?.mano && !NO_LIBRE.includes(G.fase) && (A.faltan(G).includes(c) || c === 'vendas' && yo.vida < A.AJUSTES.vida || c === 'medicinas' && yo.inf);
+function hazLibre(c) { const x = A.faltan(G).includes(c) ? { a: 'poner', c } : { a: 'usar', c }; if (RED) api('libre', { x }); else motorUI?.libre?.(YO, x); }
 function verbo(c, i) {
-  if (!cur?.mano || cur.mano(i) === false) return null;
+  if (!cur?.mano) return libre(c) ? (A.faltan(G).includes(c) ? 'PONER' : 'CURAR') : null;
+  if (cur.mano(i) === false) return null;
   if (cur.fase === 'dia') { const t = CARTAS[c].t;
     if (A.faltan(G).includes(c)) return 'PONER'; if (A.sobra(G, c)) return 'AL GRUPO';
     if (c === 'medicinas' && yo.inf) return 'CURAR'; if (c === 'vendas' && yo.vida < A.AJUSTES.vida) return 'CURAR';
@@ -123,13 +173,13 @@ function pintaMano() {
     lu.style.left = Math.max(8, Math.min(innerWidth - lw - 8, r.left + r.width / 2 - lw / 2)) + 'px'; lu.style.bottom = Math.max(8, innerHeight - mr.top + 6) + 'px';
     const t = lu.querySelector('.verbo'); t.hidden = !v && !sel.has(ia); t.textContent = sel.has(ia) ? '✓ ' + (v || '') : v || ''; lu.classList.toggle('juega', !!v); lu.classList.toggle('marcada', sel.has(ia)); }
   const d = destacada != null && cs[destacada];
-  if ($('aviso-mano').dataset.fijo) return; $('aviso-mano').hidden = encima != null; $('aviso-mano').textContent = d ? (decide && cur.mano(destacada) !== false ? 'Otro toque: jugar' : 'No sirve ahora') : !decide || !cs.length ? '' : cs.some((c, i) => verbo(c, i)) ? 'Rojas: jugables' : cs.some((c, i) => cur.mano(i) !== false) ? '' : 'Ninguna sirve';
+  if ($('aviso-mano').dataset.fijo) return; $('aviso-mano').hidden = encima != null; $('aviso-mano').textContent = d ? (decide && cur.mano(destacada) !== false || !decide && libre(d) ? 'Otro toque: jugar' : 'No sirve ahora') : !decide || !cs.length ? '' : cs.some((c, i) => verbo(c, i)) ? 'Rojas: jugables' : cs.some((c, i) => cur.mano(i) !== false) ? '' : 'Ninguna sirve';
 }
 $('mano').addEventListener('pointerover', e => { const b = e.target.closest('[data-c]'); if (b && e.pointerType === 'mouse' && !TACTIL && encima !== +b.dataset.c) { encima = +b.dataset.c; pintaMano(); } });
 $('mano').addEventListener('pointerout', e => { const b = e.target.closest('[data-c]'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget)) { encima = null; pintaMano(); } });
 $('mano').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; e.stopPropagation(); const i = +b.dataset.c;
   if (tactil() && destacada !== i) { destacada = i; pintaMano(); return; }
-  destacada = null; if (cur?.toca && cur.mano?.(i) !== false) { cur.toca(i); if (cur) { botones(); pinta(); } else pintaMano(); } else pintaMano(); });
+  destacada = null; if (cur?.toca && cur.mano?.(i) !== false) { cur.toca(i); if (cur) { botones(); pinta(); } else pintaMano(); } else if (libre(yo.mano[i])) { hazLibre(yo.mano[i]); pintaMano(); } else pintaMano(); });
 $('lupa').addEventListener('click', e => { e.stopPropagation(); if (destacada != null) $('mano').children[destacada]?.click(); });
 $('mesa-mano').addEventListener('click', () => { if (destacada != null) { destacada = null; pintaMano(); } });
 addEventListener('resize', () => { if (G) { pintaMano(); encuadra(); } });
@@ -155,16 +205,50 @@ function encuadra() {
 }
 function di(t, { p = null, foto = null, n = false } = {}) {
   habla = p?.i ?? null;
+  /* con una pregunta tuya abierta (fases a la vez), lo de los demás sale como aviso corto encima de la mesa */
+  if (cur && !repasoPropio) { eco(t); const l = document.createElement('p'); l.textContent = t.replace('\n', ' '); $('diario').append(l); $('diario').scrollTop = 1e6; pinta(); return; }
   $('voz').innerHTML = (foto ? `<img class="d" src="${foto}" alt="">` : p ? img(cara(p.of)) : '') + `<div>${t.split('\n').map(x => `<p>${x}</p>`).join('')}</div>`;
   const l = document.createElement('p'); l.textContent = t.replace('\n', ' ').replace(/<[^>]+>/g, ''); if (n) l.className = 'n';
   $('diario').append(l); $('diario').scrollTop = 1e6;
   if (!cur) $('ops').innerHTML = '<p class="espera">Juegan los demás…</p>';
   pinta();
 }
-const pausa = ms => new Promise(r => setTimeout(r, repaso ? 0 : rapido ? 25 : ms / op.vel));
+const pausa = ms => new Promise(r => setTimeout(r, repaso ? 0 : rapido ? 25 : cur ? Math.min(ms, 700) / op.vel : ms / op.vel));
+let repasoPropio = false, ecoT;
+function eco(t) { let e = $('eco'); if (!e) { e = document.createElement('div'); e.id = 'eco'; e.setAttribute('role', 'status'); $('map').append(e); }
+  e.textContent = t.split('\n')[0]; e.hidden = false; clearTimeout(ecoT); ecoT = setTimeout(() => { e.hidden = true; }, 2600); }
 
+/* La tirada: el dado sale desde abajo girando, cae en el centro del mapa, se aplasta y destella, y debajo queda el cartel con la cuenta.
+   En pareja cada móvil anima la misma tirada, que le llega del anfitrión. */
+const quitaDado = () => $('dado')?.remove();
+async function tirada(color, n, { t, v, ok, si, no }) {
+  quitaDado(); if (repaso || rapido) return;
+  const m = $('map').getBoundingClientRect(), caja = document.createElement('div'); caja.id = 'dado';
+  caja.innerHTML = `<i class="velo"></i><i class="som"></i><img alt="Dado: ${n}"><div class="cartel">${t}<small>${v}</small><b class="${ok ? 'si' : 'no'}">${ok ? si : no}</b></div>`;
+  caja.style.cssText = `left:${m.left}px;top:${m.top}px;width:${m.width}px;height:${m.height}px`;
+  caja.onclick = quitaDado; document.body.append(caja);
+  const im = caja.querySelector('img'), som = caja.querySelector('.som'), cx = m.width / 2 - 48, cy = Math.max(10, m.height / 2 - 70), y0 = innerHeight - m.top;
+  const cara = k => E.DADOS[color][k - 1], pon = (x, y, e = '') => { const tr = `translate(${x | 0}px,${y | 0}px)`; im.style.setProperty('--p', tr); im.style.transform = tr + ' ' + e; };
+  som.style.left = (cx + 16) + 'px'; som.style.top = (cy + 92) + 'px';
+  const ri = op.vel > 3 ? op.vel : Math.min(op.vel, 1.6), pasos = 18, ms = 42 / ri; // ritmos del menú hasta 1.6x; las pruebas van muy rápido
+  for (let k = 0; k <= pasos; k++) {
+    if (!caja.isConnected) return;
+    const q = k / pasos, y = y0 - (y0 - cy) * q - Math.sin(q * Math.PI) * 120, x = cx + Math.sin(q * Math.PI * 2) * 30 * (1 - q);
+    im.src = k % 2 ? E.DADOS.rueda[color] : cara(1 + Math.floor(Math.random() * 6)); pon(x, y, `rotate(${k * 60}deg) scale(${1.5 - .5 * q})`); som.style.opacity = q * .8;
+    await new Promise(r => setTimeout(r, ms));
+  }
+  im.src = cara(n); pon(cx, cy); void im.offsetWidth; im.classList.add('cae');
+  await new Promise(r => setTimeout(r, 280 / ri)); caja.querySelector('.cartel').classList.add('ve');
+}
+
+/* recuento y listos en directo (llegan sin esperar a nadie) */
+function enVivo(t, d) {
+  if (t === 'recuento') { recuento = d; listos = null; } else if (t === 'listos') listos = d;
+  if (!G) return; if (cur?.fase === 'voto') botones(); pinta();
+}
 /* Pregunta con botones. mapa(i) y mano(i) permiten responder tocando el plano o una carta. */
 function elige(t, ops, { p = null, mapa = null, mano = null, foto = null, fase = null } = {}) {
+  if (corte) return Promise.resolve(null);
   if (repaso) return Promise.resolve((typeof ops === 'function' ? ops() : ops)[0]?.v);
   return new Promise(res => {
     cur = { mapa, mano, fase, fin(v) { cur = null; $('ops').innerHTML = ''; destacada = null; res(v); } };
@@ -180,7 +264,7 @@ function botones() {
 $('ops').onclick = e => { const b = e.target.closest('[data-o]'); if (!b || !cur) return; const o = cur.vis[b.dataset.o]; if (o.f) { o.f(); botones(); pinta(); } else cur.fin(o.v); };
 addEventListener('keydown', e => { if (e.key === 'Enter' && cur && !e.target.closest('button,input,select')) { const b = $('ops').querySelector('.seguir:not(:disabled)'); if (b) { e.preventDefault(); b.click(); } } });
 $('pins').onclick = e => { const b = e.target.closest('[data-l]'); if (b && cur?.mapa) { cur.mapa(+b.dataset.l); if (cur) { botones(); pinta(); } } };
-const sigue = (t, o) => rapido || repaso ? pausa(1) : elige(t, [{ t: 'Seguir', v: 1, sig: 1 }], o);
+const sigue = (t, o) => rapido || repaso || cur ? pausa(cur ? 900 : 1) : elige(t, [{ t: 'Seguir', v: 1, sig: 1 }], o);
 const otros = (f = () => true) => A.vivos(G).filter(p => p.i !== YO && f(p));
 const quien = (t, ps, volver = 'Volver') => elige(t, [...ps.map(p => ({ j: p.i, v: p.i })), ...(volver ? [{ t: volver, k: 'p', v: null }] : [])]);
 /* elegir varias cartas de la mano */
@@ -194,11 +278,11 @@ const PIDE = {
       if (yo.mano.includes('correa') && f.length === 1 && !yo.pidioHoy) ops.push({ t: 'Exigir plaza a cambio de la correa', k: 'r', v: 'trato' });
       if (yo.inf && !yo.pidioMed && !yo.mano.includes('medicinas')) ops.push({ t: 'Pedir medicinas', k: 'p', v: 'pedir' });
       if (!yo.acusoHoy && otros().length) ops.push({ t: 'Acusar a alguien', k: 'p', v: 'acusar' });
-      ops.push({ t: 'Ir a la votación', v: 'fin', sig: 1 });
-      const pr = elige(`Es de día. ¿Haces algo antes de votar?\nToca una carta para jugarla o darla.`, ops, { p: yo, mano: () => true, fase: 'dia' });
+      ops.push({ t: 'Listo', v: 'fin', sig: 1 });
+      const pr = elige(`Preparación: todos a la vez. Cuando acabes, pulsa «Listo».\nToca una carta para jugarla o darla. Dar cartas solo se puede ahora.`, ops, { p: yo, mano: () => true, fase: 'dia' });
       cur.toca = i => cur.fin({ c: yo.mano[i] });
       const v = await pr;
-      if (v === 'fin') return null;
+      if (v === 'fin' || v == null) return null;
       if (v === 'trato' || v === 'pedir') return { a: v };
       if (v === 'acusar') { const j = await quien('¿De quién quieres que sospechen?\nSi no se fían de ti, te harán menos caso.', otros()); if (j != null) return { a: 'acusar', j }; continue; }
       const c = v.c, t = CARTAS[c].t, o = [];
@@ -222,9 +306,11 @@ const PIDE = {
   pedir: (p, q) => elige(`${El(q)} te pide medicinas.\nNadie sabe que las tienes.`, [{ t: 'Dárselas', v: true }, { t: 'Callarte', k: 'p', v: false }], { p: q }),
   async voto(p, k) {
     const s = new Set(), vv = A.vivos(G), quedan = G.mazos.some(m => m.length); lugarSel = null;
-    const r = await elige(`Vota un lugar y quién sale (${k}).\nLos demás defienden la base.`, () => [
-      ...vv.map(q => ({ j: q.i, s: s.has(q.i), f() { s.has(q.i) ? s.delete(q.i) : s.size < k && s.add(q.i); } })),
-      { t: lugarSel == null ? 'Elige un lugar' : s.size < k ? `${k - s.size > 1 ? 'Faltan' : 'Falta'} ${k - s.size} por elegir` : 'Votar', no: lugarSel == null || s.size < k, v: 1, sig: 1 }], { mapa: i => { if (G.mazos[i].length || !quedan) lugarSel = i; } });
+    /* cada cambio cuenta en el recuento en directo de todos, sin decir de quién es */
+    const manda = () => { const b = { l: lugarSel, quien: [...s] }; if (RED) api('provisional', { seq: pideSeq, v: b }); else motorUI?.alVotar?.(YO, b); };
+    const r = await elige(`Votación a la vez: vota un lugar y quién sale (${k}).\nLos números del mapa son los votos de todos, en directo. Los demás defienden la base.${k === 1 && A.vivos(G).length > 1 && A.AJUSTES.salen(G.noche, G.n, 99) === 1 ? '\nCon las calles así, solo sale una persona.' : ''}`, () => [
+      ...vv.map(q => ({ j: q.i, s: s.has(q.i), t: of(q) + (recuento?.q?.[q.i] ? ` · ${recuento.q[q.i]}` : ''), f() { s.has(q.i) ? s.delete(q.i) : s.size < k && s.add(q.i); manda(); } })),
+      { t: lugarSel == null ? 'Elige un lugar' : s.size < k ? `${k - s.size > 1 ? 'Faltan' : 'Falta'} ${k - s.size} por elegir` : 'Listo', no: lugarSel == null || s.size < k, v: 1, sig: 1 }], { mapa: i => { if (G.mazos[i].length || !quedan) lugarSel = i; manda(); }, fase: 'voto' });
     const l = lugarSel; lugarSel = null; return { l, quien: [...s], r };
   },
   aportar() {
@@ -248,11 +334,11 @@ const PIDE = {
 const mio = p => p.i === YO;
 const EV = {
   async inicio() { const m = METAS[yo.meta]; di(`Eres ${el(yo)}. ${OFICIOS[yo.of].x}\nTu objetivo secreto: ${m.n.toLowerCase()}. ${yo.amor != null ? `Ganas si escapáis tú y ${el(G.jug[yo.amor])}.` : m.x}`, { p: yo }); await sigue(null, { p: yo }); },
-  async dia() { sitio = 'base'; $('map').classList.remove('noche'); for (const q of G.jug) if (q.i !== YO && notas[q.i]?.startsWith('Le viste')) delete notas[q.i]; di(`Noche ${G.noche}`, { n: true }); di(`Amanece. ${G.suceso.n}.\n${G.suceso.x}`); await sigue(null); },
+  async dia() { sitio = 'base'; $('map').classList.remove('noche'); for (const q of G.jug) if (q.i !== YO && notas[q.i]?.startsWith('Le viste')) delete notas[q.i]; di(`Noche ${G.noche}`, { n: true }); di(`Amanece. ${G.suceso.n}.\n${G.suceso.x}`); const v = A.vivos(G).length, hoy = A.AJUSTES.salen(G.noche, G.n, v); if (v > 1 && G.noche > 1 && hoy < A.AJUSTES.salen(G.noche - 1, G.n, v)) di(`Las calles están cada vez más infestadas. Desde hoy solo ${hoy === 1 ? 'puede salir una persona' : 'pueden salir ' + hoy + ' personas'}.`); await sigue(null); },
   async paquete({ p, c }) { if (mio(p)) { di(`En el paquete te toca: ${min(c)}.`, { foto: obj(c) }); await sigue(null); } },
   async rata({ p, c }) { di(mio(p) ? `Las ratas se llevan: ${min(c)}.` : `Las ratas le quitan una carta ${a(p)}.`, { p }); await pausa(1100); },
   async sonsaca({ p, q, c }) { if (mio(p)) { notas[q.i] = `Le viste: ${min(c)}`; di(`${El(q)} tiene: ${min(c)}.`, { foto: obj(c) }); await sigue(null); } else { di(mio(q) ? `${El(p)} te sonsaca. Ha visto: ${min(c)}.` : `${El(p)} le sonsaca una carta ${a(q)}.`, { p }); await pausa(1300); } },
-  async medica({ p, q, d, ok }) { di(`${mio(p) ? 'Sacas' : El(p) + ' saca'} un ${d}. ${ok ? `Infección curada: ${mio(q) ? 'estás a salvo' : el(q)}.` : 'La infección sigue.'}`, { foto: R.dado(d) }); await pausa(1600); },
+  async medica({ p, q, d, ok }) { await tirada('hueso', d, { t: `${mio(p) ? 'Sacas' : El(p) + ' saca'} un ${d}`, v: 'Necesita 4 o más', ok, si: 'Infección curada', no: 'La infección sigue' }); di(`${mio(p) ? 'Sacas' : El(p) + ' saca'} un ${d}. ${ok ? `Infección curada: ${mio(q) ? 'estás a salvo' : el(q)}.` : 'La infección sigue.'}`, { foto: E.DADOS.hueso[d - 1] }); await pausa(1600); quitaDado(); },
   async poner({ p, c, tarde }) { di(mio(p) ? `Pones en el vehículo: ${min(c)}.` : `${El(p)} pone en el vehículo: ${min(c)}. ${una(FR.poner)}${tarde ? '\nY hasta ahora no había dicho que la tenía.' : ''}`, { p }); await pausa(1700); },
   async grupo({ p, c }) { di(`${mio(p) ? 'Usas' : El(p) + ' usa'} para todos: ${min(c)}. ${A.SOBRAS[c].n}.\n${A.SOBRAS[c].x}.`, { p }); await pausa(1800); },
   async hallada({ p, c }) { di(`Al registrar el cuerpo ${de(p)} aparece: ${min(c)}. Va directa al vehículo.`, { foto: obj(c) }); await sigue(null); },
@@ -268,16 +354,17 @@ const EV = {
   async trato({ p }) { di(mio(p) ? 'Enseñas la correa y exiges una plaza.' : `${El(p)} enseña la correa. «La pongo si me garantizáis una plaza.»`, { p }); await pausa(1900); },
   async tratoFin({ p, ok, si, no }) { di(`${si} votos a favor y ${no} en contra. ${ok ? `Plaza garantizada: ${mio(p) ? 'la tuya' : el(p)}.` : 'No hay trato, y ahora todos saben quién tiene la correa.'}`, { p }); if (!ok) notas[p.i] = 'Tiene la correa'; else delete notas[p.i]; await sigue(null); },
   async votado({ papeletas }) {
+    recuento = null; listos = null;
     sitio = 'calle'; const n = papeletas.filter(b => b.l === G.lugar).length;
     di(`Gana: ${LUGARES[G.lugar].n}, con ${n} de ${papeletas.length} votos. ${G.fuera.length > 1 ? 'Salen' : 'Sale'}: ${lista(G.fuera.map(i => i === YO ? 'tú' : el(G.jug[i])))}.`); await sigue(null); sitio = 'base'; },
-  async saco({ saco, suma, hay, corto }) { di(`${saco.length ? `A la barricada van: ${lista(saco.map(min))}.` : 'Nadie pone nada en la barricada.'} La barricada suma ${suma}, y con los que se quedan, ${hay}.${corto > 0 ? '\nEs poco. Alguien se está guardando algo.' : ''}`); sitio = 'calle'; await sigue(null); },
+  async saco({ saco, suma, hay, corto }) { nuevasN = saco.length; rotasAnoche = []; di(`${saco.length ? `A la barricada van: ${lista(saco.map(min))}.` : 'Nadie pone nada en la barricada.'} La barricada suma ${suma}, y con los que se quedan, ${hay}.${corto > 0 ? '\nEs poco. Alguien se está guardando algo.' : ''}`); sitio = 'calle'; await sigue(null); },
   async robo({ p, ok, mio: m, suyo, conmigo }) { sentados = ok ? [p.i, ...conmigo.map(q => q.i)] : []; di(`${mio(p) ? 'Intentas' : El(p) + ' intenta'} llevarse el vehículo. ${m} contra ${suyo}. ${ok ? 'El motor arranca y no mira atrás.' : 'Le paran a tiempo y las piezas quedan puestas.'}`.replace('Intentas llevarse', 'Intentas llevarte').replace(mio(p) ? 'Le paran' : '\0', 'Te paran'), { p }); if (!ok) notas[p.i] = 'Intentó robar el vehículo'; await sigue(null); },
-  async pelea({ p, d, z, at }) { di(`Los zombies sacan un ${d}${z !== d ? `, que se queda en ${z}` : ''}. ${mio(p) ? 'Tu ataque' : `El ataque ${de(p)}`} es ${at}. ${z > at ? 'Superado.' : mio(p) ? 'Sales sin un rasguño.' : 'Sale sin un rasguño.'}`, { foto: R.dado(d) }); mio(p) ? await sigue(null) : await pausa(1700); },
+  async pelea({ p, d, z, at }) { await tirada('rojo', d, { t: `Zombis ${d}${z !== d ? ` → ${z}` : ''}`, v: `${mio(p) ? 'Tu ataque' : 'Ataque ' + de(p)}: ${at}`, ok: z <= at, si: mio(p) ? 'Los repeles' : 'Los repele', no: mio(p) ? 'Te hieren' : 'Le hieren' }); di(`Los zombies sacan un ${d}${z !== d ? `, que se queda en ${z}` : ''}. ${mio(p) ? 'Tu ataque' : `El ataque ${de(p)}`} es ${at}. ${z > at ? 'Superado.' : mio(p) ? 'Sales sin un rasguño.' : 'Sale sin un rasguño.'}`, { foto: E.DADOS.rojo[d - 1] }); mio(p) ? await sigue(null) : await pausa(1700); quitaDado(); },
   async chaleco({ p }) { di(mio(p) ? 'El chaleco te salva y se rompe.' : `El chaleco salva ${a(p)} y se rompe.`, { p }); await pausa(1300); },
   async herida({ p, causa, nueva, traje }) { di(`${mio(p) ? 'Pierdes' : El(p) + ' pierde'} una vida${causa === 'base' ? ' defendiendo la base' : ''}${nueva ? ' y coge la infección'.replace('coge', mio(p) ? 'coges' : 'coge') : ''}${traje ? ', pero el traje evita la infección (solo la primera vez)' : ''}.`, { p }); mio(p) ? await sigue(null) : await pausa(1500); },
   async botin({ p, cs }) { if (!cs.length) { di(mio(p) ? 'Aquí ya no queda nada.' : `${El(p)} vuelve con las manos vacías.`, { p }); await pausa(1200); } },
   async declara({ p, dijo, piezas, num }) { const t = dijo === 'nada' ? una(FR.nada) : dijo === 'armas' ? una(FR.armas) : `«He encontrado: ${lista(piezas.map(min))}.»`; di(mio(p) ? `Dices al grupo: ${t}` : `${El(p)} vuelve con ${num} ${num > 1 ? 'cartas' : 'carta'}. ${t}`, { p }); await pausa(1700); },
-  async noche({ dz, fuerza, total, dif, rotas, barricada }) { sitio = 'base'; $('map').classList.add('noche'); di(`Cae la noche. El dado da un ${dz}: la oleada es de ${fuerza} y la base aguanta ${total}.\n${dif > 0 ? `Entran. La base pierde ${dif}.` : 'La base resiste.'}${rotas?.length ? `\n${rotas.length > 1 ? 'Se rompen' : 'Se rompe'}: ${lista(rotas.map(min))}.` : ''}${barricada?.length ? ` Queda en la barricada: ${barricada.map(x => `${min(x.c)} ${x.resto}`).join(', ')}.` : ''}`, { foto: R.dado(dz) }); await sigue(null); },
+  async noche({ dz, fuerza, total, dif, rotas, barricada }) { rotasAnoche = rotas || []; nuevasN = 0; sitio = 'base'; $('map').classList.add('noche'); await tirada('rojo', dz, { t: `Horda ${fuerza - dz} + ${dz} = ${fuerza}`, v: `Defensa: ${total}`, ok: dif <= 0, si: 'La base aguanta', no: `La base pierde ${dif}` }); di(`Cae la noche. El dado da un ${dz}: la oleada es de ${fuerza} y la base aguanta ${total}.\n${dif > 0 ? `Entran. La base pierde ${dif}.` : 'La base resiste.'}${rotas?.length ? `\n${rotas.length > 1 ? 'Se rompen' : 'Se rompe'}: ${lista(rotas.map(min))}.` : ''}${barricada?.length ? ` Queda en la barricada: ${barricada.map(x => `${min(x.c)} ${x.resto}`).join(', ')}.` : ''}`, { foto: E.DADOS.rojo[dz - 1] }); await sigue(null); quitaDado(); },
   async infeccion({ p }) { di(`La infección avanza: ${mio(p) ? 'pierdes' : el(p) + ' pierde'} una vida.`, { p }); mio(p) ? await sigue(null) : await pausa(1400); },
   async muerte({ p, causa }) {
     di(mio(p) ? 'Has muerto. Alguien tenía que hacerlo.' : `${El(p)} ha muerto${causa === 'infeccion' ? ' por la infección' : causa === 'calle' ? ' en la calle. Lo que llevaba se queda allí' : ''}.`, { p });
@@ -316,9 +403,10 @@ if (!RED) $('jugar').onclick = async () => {
   G = A.nueva({ n: op.n, yo: YO, oficioYo: op.of, semilla }); yo = G.jug[YO];
   G.suceso = A.SUCESOS[9]; window.PARTIDA = G;
   mesa(op.mapa); await EV.inicio();
-  await A.jugar(G, { ev: (t, d) => EV[t]?.(d), pide: (p, t, ...x) => PIDE[t](p, ...x) });
+  motorUI = { ev: (t, d) => EV[t]?.(d), pide: (p, t, ...x) => { corte = false; return PIDE[t](p, ...x); }, vivo: enVivo, corta: () => { corte = true; cur?.fin(null); setTimeout(() => { corte = false; }, 0); } };
+  await A.jugar(G, motorUI);
 };
-$('ayuda').innerHTML = `<div><h2>Cada ronda</h2><ol><li>De día usas cartas, acusas o pones piezas.</li><li>Se vota adónde ir y quién sale. Cada vez pueden salir menos.</li><li>Todos aportan defensa boca abajo. Se gasta.</li><li>Los que salen pelean y se llevan cartas. Pueden mentir sobre ellas.</li><li>Por la noche, la oleada es un dado más una fuerza que no para de crecer.</li><li>Si te infectas, pierdes una vida cada dos noches hasta curarte.</li></ol></div>
+$('ayuda').innerHTML = `<div><h2>Cada ronda</h2><ol><li>De día usas cartas, acusas o pones piezas.</li><li>Se vota adónde ir y quién sale. Cada 4 noches las calles se infestan más y pueden salir menos. Siempre se queda alguien en el refugio.</li><li>Todos aportan defensa boca abajo. Se queda en la barricada hasta que los zombis la rompen.</li><li>Los que salen pelean y se llevan cartas. Pueden mentir sobre ellas.</li><li>Por la noche, la oleada es un dado más una fuerza que no para de crecer.</li><li>Si te infectas, pierdes una vida cada dos noches hasta curarte.</li></ol></div>
 <div><h2>Objetivos</h2><ul>${Object.values(METAS).map(m => `<li><b>${m.n}:</b> ${m.x}</li>`).join('')}</ul><h2 style="margin-top:16px">Cartas</h2><ul><li>El ataque cuenta al salir; la defensa, al aportar a la base.</li><li>Si el vehículo ya tiene combustible, batería o llave inglesa, las que sobren se usan de día para ayudar a todos.</li></ul><p style="margin-top:8px">Puede faltar cualquiera de ellos, y puede haber varios supervivientes o enamorados.</p></div>
 <div><h2>La huida</h2><ul><li>Con las cuatro piezas puestas, el vehículo sale.</li><li>Si sobra alguien, se vota quién se queda. Cada pieza que pusiste suma un voto.</li><li>Con la correa en la mano puedes exigir una plaza.</li><li>Si tienes todo lo que falta y te quedas en la base, puedes robar el vehículo.</li></ul></div>`;
 /* ---------- en pareja: la partida corre en servidor.js; aquí solo se ve y se responde ---------- */
@@ -362,16 +450,30 @@ async function enRed() {
     if (m.gid !== gid) return location.reload();
     G = m.v; yo = G.jug[YO]; window.PARTIDA = G; clearTimeout(quieto);
     if (!$('ops').querySelector('button')) $('ops').innerHTML = '';
-    if (m.k === 'espera') { if (!cola.length) { pinta(); esperando(`Esperando ${a(G.jug[m.quien])}…`); } return; }
+    if (m.k === 'espera') { if (!cola.length) { pinta(); esperando('Esperando a los demás…'); } return; }
     let v = null; repaso = !!m.hecho;
     if (m.k === 'ev') await EV[m.t]?.(vive(m.d));
-    else if (!m.hecho) { navigator.vibrate?.(60); v = await PIDE[m.t](...[yo, ...vive(m.a)]); }
+    else if (!m.hecho) { navigator.vibrate?.(60); pideSeq = m.seq; abierta = m; corte = false;
+      /* los avisos que ya esperaban en la cola se ven de lado, sin cerrar esta pregunta */
+      for (let i = 0; i < cola.length;) if (cola[i].lado) lado(cola.splice(i, 1)[0]); else i++;
+      v = await PIDE[m.t](...[yo, ...vive(m.a)]); abierta = null; }
     repaso = false;
     if (!m.hecho) { m.hecho = true; await api('resp', { seq: m.seq, v }); quieto = setTimeout(() => { if (!cola.length && !$('ops').querySelector('button')) esperando('Esperando a los demás…'); }, 500); }
   }
+  let abierta = null;
+  /* un aviso mientras tienes una pregunta abierta: se ve sin cerrarla */
+  async function lado(m) {
+    if (m.gid !== gid) return; G = m.v; yo = G.jug[YO]; window.PARTIDA = G;
+    try { await EV[m.t]?.(vive(m.d)); } catch (e) { console.error(e); }
+    if (cur) botones(); pinta();
+  }
   async function bucle() { if (ocupado) return; ocupado = true; try { while (cola.length) await atiende(cola.shift()); } catch (e) { console.error(e); aviso('Algo ha fallado: ' + e.message); } ocupado = false; }
   const es = new EventSource('/api/eventos?t=' + t);
-  es.onmessage = e => { cola.push(JSON.parse(e.data)); bucle(); };
+  es.onmessage = e => { const m = JSON.parse(e.data);
+    if (m.k === 'vivo') { if (m.gid === gid) enVivo(m.t, m.d); return; }
+    if (m.k === 'cierra') { if (abierta?.seq === m.seq) { corte = true; cur?.fin(null); setTimeout(() => { corte = false; }, 0); } return; }
+    if (m.lado && abierta) { lado(m); return; }
+    cola.push(m); bucle(); };
   es.onerror = () => { if (gid == null && !sala) aviso('Sin conexión con el anfitrión. Reintentando…'); };
 }
 if (RED) enRed(); else portada();
