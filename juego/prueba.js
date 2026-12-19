@@ -1,6 +1,6 @@
 /* node prueba.js [partidas]  ->  juega partidas solo con bots, vigila las reglas y resume cómo acaban */
 const A = require('./motor.js'), N = +process.argv[2] || 2000;
-let fallos = 0; const falla = (s, t) => { if (fallos++ < 10) console.log('FALLO', s, t); };
+let fallos = 0, votos = 0, vacios = 0; const falla = (s, t) => { if (fallos++ < 10) console.log('FALLO', s, t); };
 
 (async () => {
   for (const n of [3, 4, 5, 6]) {
@@ -9,6 +9,8 @@ let fallos = 0; const falla = (s, t) => { if (fallos++ < 10) console.log('FALLO'
       const G = A.nueva({ n, semilla: s * 7919 + n });
       if (new Set(G.mazos.map(m => m.length)).size > 1) falla(s, 'el tamaño del mazo delata la correa');
       const ev = t => {
+        /* la IA no va en grupo a un lugar casi vacío si hay otros con cartas (la votación es antes de salir) */
+        if (t === 'votado') { votos++; if (G.mazos[G.lugar].length <= 1 && Math.max(...G.mazos.map(m => m.length)) >= 3) vacios++; }
         if (G.base > A.AJUSTES.base) falla(s, 'base por encima del máximo');
         const todas = G.jug.flatMap(p => p.mano).concat(G.mazos.flat(), G.furgo).filter(c => c === 'correa').length;
         if (todas > 1) falla(s, 'correa duplicada en ' + t);
@@ -27,5 +29,6 @@ let fallos = 0; const falla = (s, t) => { if (fallos++ < 10) console.log('FALLO'
     const pc = x => Math.round(x / N * 100) + '%';
     console.log(`${n} jug. | ${Object.entries(fin).map(([k, v]) => k + ' ' + pc(v)).join(', ')} | noches ${(noches / N).toFixed(1)} (máx ${max}) | muertes ${(muertos / N).toFixed(1)} | correa hallada ${pc(correa)} | ganan: ${Object.entries(metas).map(([k, [a, b]]) => k + ' ' + Math.round(a / b * 100) + '%').join(', ')}`);
   }
+  if (vacios / votos > 0.05) falla('IA', `vota en grupo a lugares casi vacíos en el ${(vacios / votos * 100).toFixed(0)} % de las rondas`);
   console.log(fallos ? fallos + ' FALLOS' : 'Reglas: todo bien'); process.exit(fallos ? 1 : 0);
 })();

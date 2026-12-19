@@ -166,14 +166,22 @@ const IA = {
   curar(G, p) { const e = vivos(G).filter(q => q.inf); if (!e.length) return null; return (e.find(q => q === p) || e.find(q => q.i === p.amor) || e.sort((a, b) => p.sosp[a.i] - p.sosp[b.i])[0]).i; },
   pedir(G, p, q) { if (q.i === p.amor || p.meta === 'heroe') return true; if (p.meta === 'psicopata') return false; return p.mano.filter(c => c === 'medicinas').length > 1 || G.r() < 0.45 - p.sosp[q.i]; },
   lugar(G, p) {
-    const f = faltan(G); let mejor = 0, alto = -99;
+    /* cuenta lo que se puede sacar de verdad: un mazo con una carta da una carta, salga quien salga */
+    const f = faltan(G), L0 = AJUSTES.cartas(G.n), saca = Math.max(2, (G.k || 1) * 2);
+    /* la correa está en la mitad de abajo de un mazo al azar: probabilidad de que salga en esta salida en cada lugar, sabiendo que aún no ha salido */
+    const hueco = L0 - 1, sitios = []; for (let t = 0; t < hueco - Math.ceil(hueco / 2); t++) sitios.push(Math.ceil(hueco / 2) + t);
+    const queda = i => { const a = L0 - G.mazos[i].length; return sitios.filter(x => x >= a).length; };
+    const sale = i => { const a = L0 - G.mazos[i].length; return sitios.filter(x => x >= a && x < a + saca).length; };
+    const buscaCorrea = f.includes('correa') && !G.jug.some(q => q.mano.includes('correa')) ? G.mazos.reduce((t, m, i) => t + queda(i), 0) : 0;
+    let mejor = 0, alto = -99;
     LUGARES.forEach((l, i) => {
-      if (!G.mazos[i].length) return;
-      let s = G.r() * 1.5 - l.peligro * (ataque(p) < 4 ? 0.6 : 0.2) + Math.min(G.mazos[i].length, 5) * 0.2;
-      for (const x of f) if (l.p.includes(x) && !p.mano.includes(x)) s += 2;
-      if (p.visto?.[i]) for (const c of p.visto[i]) if (f.includes(c)) s += c === 'correa' ? 3 : 1;
-      const agotado = AJUSTES.cartas(G.n) - G.mazos[i].length;
-      if (!f.some(x => x !== 'correa')) s += G.furgo.includes('correa') ? 0 : agotado * 0.45;
+      const n = G.mazos[i].length; if (!n) return;
+      const lleva = Math.min(n, saca);
+      let s = G.r() * 1.5 - l.peligro * (ataque(p) < 4 ? 0.6 : 0.2) + lleva * 0.3;
+      for (const x of f) if (x !== 'correa' && !p.mano.includes(x)) s += 3 * l.p.filter(y => y === x).length * lleva / L0;
+      if (buscaCorrea) s += (f.length === 1 ? 8 : 3) * sale(i) / buscaCorrea;
+      /* lo visto con el plano, solo lo que sigue en el mazo (se roba por arriba) */
+      if (p.visto?.[i]) for (const c of p.visto[i].slice(-n).slice(0, saca)) if (f.includes(c)) s += c === 'correa' ? 6 : 2;
       if (vivos(G).some(q => q.inf) && i === 0) s += p.inf ? 3 : 1;
       if (G.base < 7 && (i === 6 || i === 3)) s += 1.2;
       if (s > alto) { alto = s; mejor = i; }
