@@ -9,6 +9,8 @@ const AJUSTES = {
   oleada: (noche, n) => Math.round((1 + noche * 1.35) * n * 0.2),
   salen: (noche, n, vivos) => Math.max(1, Math.min(vivos - 1, Math.ceil((n + 1) / 2) - Math.floor((noche - 1) / 4))) || 1,
   extraZombie: noche => Math.floor((noche - 1) / 4) - 1,
+  /* ruido: seis supervivientes atraen más zombis; en cuanto muere uno, se acaba */
+  ruido: (noche, vivos) => Math.max(0, vivos - 5) * (noche + 2),
 };
 /* t: tipo. d: daño al salir. b: lo que suma en la base. */
 const CARTAS = {
@@ -56,7 +58,7 @@ const LUGARES = [
 ];
 const OFICIOS = [
   { n: 'Policía', carga: 2, x: '+1 de ataque al salir.' },
-  { n: 'Bombero', carga: 3, x: 'Carga con más que nadie.' },
+  { n: 'Bombero', carga: 2, x: 'Su traje: la primera herida no le infecta.' },
   { n: 'Prostituta', carga: 2, x: 'Cada mañana sonsaca una carta de otra mano.' },
   { n: 'Profesor', carga: 1, x: 'Mira 4 cartas del mazo y elige 1.' },
   { n: 'Mecánica', carga: 2, x: '+2 de defensa si se queda en la base.' },
@@ -89,7 +91,7 @@ function nueva({ n = 5, yo = null, oficioYo = null, humanos = null, semilla = Da
   humanos = humanos ?? (yo != null ? [oficioYo] : []);
   if (n < 3 || n > 6) throw Error("De 3 a 6 jugadores");
   const r = azar(semilla), baraja = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const G = { r, baraja, n, plazas: n - 1, noche: 0, base: AJUSTES.base, furgo: [], aporto: {}, fin: null, garantia: null, sucesos: [], suceso: null, fuera: [], stats: {} };
+  const G = { r, baraja, n, plazas: n - 1, noche: 0, base: AJUSTES.base, furgo: [], barricada: [], aporto: {}, fin: null, garantia: null, sucesos: [], suceso: null, fuera: [], stats: {} };
   let libres = baraja([0, 1, 2, 3, 4, 5]); const of = humanos.map(o => o != null && libres.includes(o) ? (libres = libres.filter(x => x !== o), o) : null);
   for (let i = 0; i < n; i++) if (of[i] == null) of[i] = libres.shift();
   const metas = baraja(['psicopata', 'enamorado', 'heroe', 'superviviente', 'superviviente', 'enamorado', 'superviviente']);
@@ -114,9 +116,12 @@ const quita = (p, c) => { const k = p.mano.indexOf(c); if (k >= 0) p.mano.splice
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 function sospecha(G, j, dx, menos = []) { for (const p of G.jug) if (p.i !== j && !menos.includes(p.i)) p.sosp[j] = clamp(p.sosp[j] + dx); }
 const puedeRobar = (G, p) => !G.furgo.includes('correa') && p.mano.includes('correa') && faltan(G).every(x => p.mano.includes(x));
-const ola = G => AJUSTES.oleada(G.noche, G.n) + (G.suceso?.ola || 0) + G.hoy.ola;
+const ruido = G => AJUSTES.ruido(G.noche, vivos(G).length);
+const ola = G => AJUSTES.oleada(G.noche, G.n) + ruido(G) + (G.suceso?.ola || 0) + G.hoy.ola;
 const calle = G => (G.suceso?.calle || 0) + G.hoy.calle;
 const sobra = (G, c) => !!SOBRAS[c] && G.furgo.includes(c);
+/* barricada: lo aportado se queda; cada carta guarda la defensa que le queda (resto) */
+const muro = G => G.barricada.reduce((s, x) => s + x.resto, 0);
 
 /* ---------- jugadores IA ---------- */
 const IA = {
@@ -186,7 +191,7 @@ const IA = {
   },
   aportar(G, p) {
     const sale = G.fuera.includes(p.i), enBase = vivos(G).filter(q => !G.fuera.includes(q.i));
-    const hace = Math.max(0, ola(G) + 4 - presencia(G, enBase));
+    const hace = Math.max(0, ola(G) + 4 - presencia(G, enBase) - muro(G));
     let gener = { heroe: 1.35, superviviente: 1, enamorado: 1, psicopata: 0.45 }[p.meta];
     if (G.base <= 5) gener += 0.5;
     let cuota = hace / vivos(G).length * gener * 1.25, da = [];
@@ -233,7 +238,8 @@ async function jugar(G, ui) {
   }
   async function herir(p, causa) {
     if (quita(p, 'chaleco')) { await ev('chaleco', { p }); return; }
-    p.vida--; const nueva = !p.inf; p.inf = true; await ev('herida', { p, causa, nueva });
+    p.vida--; const traje = p.of === 1 && !p.trajeRoto && !p.inf; if (p.of === 1) p.trajeRoto = true;
+    const nueva = !p.inf && !traje; if (!traje) p.inf = true; await ev('herida', { p, causa, nueva, traje });
     if (p.vida <= 0) await muere(p, causa);
   }
   function acaba(tipo, dentro) {
@@ -318,10 +324,12 @@ async function jugar(G, ui) {
     /* 3. Aportar boca abajo */
     let saco = [];
     for (const p of v) for (const c of await pide(p, 'aportar')) if (def(c) && quita(p, c)) { saco.push(c); p.dio = (p.dio || 0) + def(c); }
-    saco = G.baraja(saco); const enBase = v.filter(p => !G.fuera.includes(p.i)), suma = saco.reduce((s, c) => s + def(c), 0), hay = suma + presencia(G, enBase);
+    /* lo aportado entra en la barricada en orden al azar (así nadie sabe de quién es) y se queda hasta romperse */
+    saco = G.baraja(saco); for (const c of saco) G.barricada.push({ c, resto: def(c) });
+    const enBase = v.filter(p => !G.fuera.includes(p.i)), suma = muro(G), hay = suma + presencia(G, enBase);
     const corto = ola(G) + 3 - hay;
     if (corto > 0) for (const p of v) for (const q of v) if (p !== q) p.sosp[q.i] = clamp(p.sosp[q.i] + Math.min(0.12, corto * 0.015) * (q.dijo === 'armas' ? 1.8 : 1) * G.r());
-    await ev('saco', { saco, suma, hay, corto });
+    await ev('saco', { saco, suma, hay, corto, barricada: G.barricada.map(x => ({ ...x })) });
 
     /* 4. Con parte del grupo fuera, alguien puede intentar llevarse el vehículo */
     for (const p of enBase) if (p.vivo && puedeRobar(G, p) && await pide(p, 'robar')) {
@@ -359,7 +367,10 @@ async function jugar(G, ui) {
 
     /* 6. Noche */
     const dz = d6(G), fuerza = Math.max(0, ola(G) + dz), queda = enBase.filter(p => p.vivo), total = suma + presencia(G, queda), dif = fuerza - total;
-    await ev('noche', { dz, fuerza, total, dif });
+    /* la gente aguanta su parte sin gastarse; el resto del golpe rompe la barricada empezando por lo más antiguo */
+    let golpe = Math.max(0, fuerza - presencia(G, queda)); const rotas = [];
+    while (golpe > 0 && G.barricada.length) { const x = G.barricada[0], q = Math.min(golpe, x.resto); x.resto -= q; golpe -= q; if (!x.resto) rotas.push(G.barricada.shift().c); }
+    await ev('noche', { dz, fuerza, total, dif, rotas, barricada: G.barricada.map(x => ({ ...x })) });
     if (dif > 0) {
       G.base -= dif; await ev('base', { dif });
       if (queda.length) await herir(queda[G.r() * queda.length | 0], 'base');
@@ -379,9 +390,9 @@ async function jugar(G, ui) {
 const ser = (G, x) => Array.isArray(x) ? x.map(y => ser(G, y)) : x && typeof x === 'object' ? (G.jug.includes(x) ? { $j: x.i } : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ser(G, v)]))) : x;
 function vista(G, h, todo = false) {
   const suyo = q => todo || q.i === h, tapa = a => a.map(() => '?');
-  return { n: G.n, plazas: G.plazas, noche: G.noche, base: G.base, furgo: G.furgo.slice(), fin: G.fin, garantia: G.garantia, turno: G.turno, suceso: G.suceso, fuera: G.fuera.slice(), lugar: G.lugar, hoy: { ...G.hoy }, k: G.k,
+  return { n: G.n, plazas: G.plazas, noche: G.noche, base: G.base, barricada: G.barricada.map(x => ({ ...x })), furgo: G.furgo.slice(), fin: G.fin, garantia: G.garantia, turno: G.turno, suceso: G.suceso, fuera: G.fuera.slice(), lugar: G.lugar, hoy: { ...G.hoy }, k: G.k,
     mazos: G.mazos.map(m => todo ? m.slice() : tapa(m)),
-    jug: G.jug.map(q => ({ i: q.i, of: q.of, vida: q.vida, inf: q.inf, vivo: q.vivo, murio: q.murio, puestas: q.puestas, dio: q.dio, acusoHoy: q.acusoHoy, pidioHoy: q.pidioHoy, pidioMed: q.pidioMed, humano: !q.bot,
+    jug: G.jug.map(q => ({ i: q.i, of: q.of, vida: q.vida, inf: q.inf, trajeRoto: q.trajeRoto, vivo: q.vivo, murio: q.murio, puestas: q.puestas, dio: q.dio, acusoHoy: q.acusoHoy, pidioHoy: q.pidioHoy, pidioMed: q.pidioMed, humano: !q.bot,
       mano: suyo(q) ? q.mano.slice() : tapa(q.mano), meta: suyo(q) ? q.meta : null, amor: suyo(q) ? q.amor : null, gana: G.fin ? q.gana : undefined })) };
 }
 const PRIVADO = { paquete: { c: ['p'] }, rata: { c: ['p'] }, sonsaca: { c: ['p', 'q'] }, whisky: { cs: ['p'] }, plano: { cs: ['p'] }, dar: { c: ['p', 'q'] }, botin: { cs: ['p'] } };
@@ -392,6 +403,6 @@ function redacta(G, t, d, h) {
   return x;
 }
 
-root.ADM = { ser, vista, redacta,  AJUSTES, SOBRAS, calle, sobra, CARTAS, PIEZAS, LUGARES, OFICIOS, METAS, SUCESOS, IA, nueva, jugar, vivos, faltan, ataque, carga, presencia, def, ola, puedeRobar };
+root.ADM = { muro, ruido, ser, vista, redacta,  AJUSTES, SOBRAS, calle, sobra, CARTAS, PIEZAS, LUGARES, OFICIOS, METAS, SUCESOS, IA, nueva, jugar, vivos, faltan, ataque, carga, presencia, def, ola, puedeRobar };
 if (typeof module !== 'undefined') module.exports = root.ADM;
 })(typeof window !== 'undefined' ? window : globalThis);

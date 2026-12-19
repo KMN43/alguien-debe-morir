@@ -82,7 +82,7 @@ const ciudad=lienzo=>{const W=480,H=320,g=lienzo.getContext('2d'),t=new Uint8Arr
 /* retratos */
 const ROLES=[
  {n:'Policía',c:'#4f7f8c',d:'#2f5864',cap:2,w:1,t:'Maneja bien las armas.',skin:'#d9a27c',hair:'#33201a',x:r=>{r('#2f5864',9,5,14,4);r(INK,8,9,16,1);r('#e0ae3c',15,6,2,2);r('#e0ae3c',19,26,2,2)}},
- {n:'Bombero',c:'#cf6a35',d:'#96431c',cap:3,w:0,t:'Carga con más que nadie.',skin:'#c98d66',hair:'#7a4a2c',x:r=>{r('#b3261e',10,4,12,5);r('#b3261e',7,9,18,2);r('#e0ae3c',14,5,4,3);r('#e0ae3c',5,28,22,1);r('#7a4a2c',12,18,8,1)}},
+ {n:'Bombero',c:'#cf6a35',d:'#96431c',cap:2,w:0,t:'Su traje: la primera herida no le infecta.',skin:'#c98d66',hair:'#7a4a2c',x:r=>{r('#b3261e',10,4,12,5);r('#b3261e',7,9,18,2);r('#e0ae3c',14,5,4,3);r('#e0ae3c',5,28,22,1);r('#7a4a2c',12,18,8,1)}},
  {n:'Prostituta',c:'#b0476b',d:'#7c2a48',cap:2,w:0,t:'Sabe cuándo le mienten.',skin:'#e3b290',hair:'#8e2b22',x:r=>{r('#8e2b22',8,6,16,6);r('#8e2b22',7,9,3,13);r('#8e2b22',22,9,3,13);r('#b3261e',14,18,4,1);r('#e0ae3c',10,18);r('#e0ae3c',21,18)}},
  {n:'Profesor',c:'#7d9a5b',d:'#55703e',cap:1,w:0,t:'Encuentra lo que otros no ven.',skin:'#e0b08d',hair:'#a9a493',x:r=>{r(INK,11,12,4,1);r(INK,17,12,4,1);r(INK,11,15,4,1);r(INK,17,15,4,1);r(INK,15,13,2,1);r('#a9a493',12,19,8,2);r('#b3261e',15,24,2,6)}},
  {n:'Mecánica',c:'#e0ae3c',d:'#a3761c',cap:2,w:0,t:'Repara el vehículo.',skin:'#a86f4c',hair:'#231a16',x:r=>{r('#b3261e',10,7,12,3);r('#f8f0dc',12,8);r('#f8f0dc',17,8);r('#6f6a5e',19,16,2,1);r('#4f7f8c',11,25,10,7)}},
