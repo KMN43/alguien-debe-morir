@@ -4,6 +4,8 @@
 window.Mapa = (() => {
   // los valores que eligió Jorge en el visualizador
   const P = { humo: 3, vida: 10, crece: 1.3, opacidad: .8, viento: 40, vfuerza: 9.5, subida: 18, brasas: 1.5, titila: 1, titilaV: 4, brillo: 1.75, oscuro: .82 };
+  const NOCHE_LUZ = { gamma: .55, gana: 1.2 };   // brillo de la noche (gamma < 1 aclara las sombras)
+  const CURVA = new Uint8ClampedArray(256).map((_, v) => Math.round(255 * (v / 255) ** NOCHE_LUZ.gamma * NOCHE_LUZ.gana));
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
   const FPS = 20;
   let M = null, E = null, cv = null, cx = null, W = 0, H = 0, DIA = null, NOCHE = null, frame = null, NIEBLA = null;
@@ -29,6 +31,8 @@ window.Mapa = (() => {
     const [d, n] = await Promise.all([datos(E.sol ? m.diaSol : m.dia), datos(E.noche)]); if (mio !== id) return;
     // el día se guarda sin etalonar: aquí se le pone el color de la paleta (lo último que hace el visualizador de día)
     for (let p = 0, q = 0; p < W * H; p++, q += 4) { const c = tono(d[q], d[q + 1], d[q + 2], p % W, p / W | 0); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; }
+    // la noche sale muy oscura del visualizador: se aclara con una curva que sube mucho las sombras y poco las luces
+    for (let q = 0; q < n.length; q += 4) for (let c = 0; c < 3; c++) n[q + c] = CURVA[n[q + c]];
     DIA = d; NOCHE = n; frame = cx.createImageData(W, H);
     fuentes = m.humo.map(([x, y, f, fuego]) => ({ x, y, f, fuego: !!fuego, t: 0 })); parts = [];
     // que la partida no empiece con el cielo limpio: unos segundos de humo ya hechos
@@ -88,7 +92,7 @@ window.Mapa = (() => {
       const x0 = Math.max(0, p.x - r | 0), x1 = Math.min(W - 1, p.x + r + 1 | 0), y0 = Math.max(0, p.y - r | 0), y1 = Math.min(H - 1, p.y + r + 1 | 0);
       let c = tono(58 + 83 * t, 50 + 79 * t, 46 + 66 * t, p.x, p.y);
       if (k > 0) {   // de noche el humo se ve oscuro y frío; el que sale del fuego, teñido de naranja
-        const n = [(c[0] * .35 + 14) * oscuro, (c[1] * .37 + 16) * oscuro, (c[2] * .45 + 28) * oscuro];
+        const n = [CURVA[(c[0] * .35 + 14) * oscuro | 0], CURVA[(c[1] * .37 + 16) * oscuro | 0], CURVA[(c[2] * .45 + 28) * oscuro | 0]];
         if (p.fuego && t < .25) { const g = (1 - t / .25) * P.brillo * .8; n[0] += 150 * g; n[1] += 60 * g; n[2] += 10 * g; }
         c = c.map((v, i) => v + (n[i] - v) * k);
       }
