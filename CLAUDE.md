@@ -12,7 +12,7 @@ Juego de zombis con N-1 plazas: versión física y versión digital de prueba (s
 
 ## Lo que no se ve a simple vista
 - Pantalla del móvil: `medir()` en `pantalla.js` calcula el alto libre (ventana menos barras del sistema) y pone `compacto`/`mini` en la raíz; `cabePanel()` añade `lleno` y `votando` si el panel no cabe. Los estilos de esas clases están en `index.html`. Las medidas se ven al final de «Cómo se juega».
-- Un archivo nuevo en `juego/` hay que añadirlo a la lista de `servidor.js`, a `empaquetar.py` y a `app/build-www.mjs`.
+- Un archivo nuevo en `juego/` hay que añadirlo a la lista de `servidor.js`, a `empaquetar.py`, a `app/build-www.mjs` y a `pc/build-www.mjs`.
 - La sala de red está en `juego/sala.js` y la usan los dos servidores: `servidor.js` (PC) y la app (`anfitrion.html` + `puente.js` + `ServidorSala.java`). Un cambio en la sala va ahí, no en los servidores.
 - Repositorio propio y local (`git init` aquí); el de BiblioScan, que es público, ignora esta carpeta. Ni claves en git.
 - Mapas del juego (`juego/mapas.js`, lo anima `juego/mapa.js`): Las Fuentes ('barrio'), El Gancho y Actur, cada uno en los cuatro estilos de paleta del visualizador (los elige quien crea la partida). Para rehacerlos: `python mapa-barrio/regenerar.py <id>` (capas y `sitios.json`, los ocho lugares), en el visualizador servido por `visor.py` (8850) `paraJuego()` y `fetch('/api/juego', {method:'POST', body: JSON.stringify(paraJuego())})` por cada mapa con los ajustes por defecto, y `python mapa-barrio/para-juego.py`. Con el panel del navegador oculto el mapa no se anima.
