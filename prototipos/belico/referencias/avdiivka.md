@@ -25,3 +25,24 @@ Fotogramas en `referencias/avdiivka/` (fuera de git: son del vídeo, solo para m
 4. Cortinas de humo a ras de suelo, estiradas por el viento.
 5. Un estilo de escarcha: campos gris pálido para el amanecer de invierno.
 6. De cerca: paredes de tierra negra con raíces, sin tablas en el fondo.
+
+## Explosiones (8:04–8:10)
+Hojas en `avdiivka/explosion-*.jpg` (a 25 y 12 fotogramas por segundo).
+
+**Impacto de artillería en el campo (8:04,5–8:07):** el vídeo entra con la nube ya formada.
+- Nube «coliflor» baja y ancha, el doble de ancha que de alta, con el núcleo gris pizarra abajo y los bordes blancos al sol.
+- Apenas cambia en 2,5 s: crece poco, se aclara por arriba y el viento la arrastra de lado.
+- Debajo y alrededor queda el suelo oscurecido.
+
+**Blindado que estalla (8:07,3–8:10), la onda:**
+1. **0–0,1 s.** Arde en pequeño: llama naranja y columna de humo gris azulado.
+2. **Destello.** De un fotograma a otro sale una bola blanca y amarilla, baja y aplastada, con un chorro de llama a ras de suelo hacia un lado.
+3. **0,1–0,3 s, la onda.** El suelo alrededor se ilumina de naranja en un anillo de unas dos veces el tamaño de la bola, y levanta polvo claro a ras de suelo. Es lo que se lee como onda expansiva.
+4. **0,3–2,5 s, la bola.** Crece y sube, con manchas oscuras dentro (humo que se quema) y bordes de coliflor. Salen chispas y regueros blancos en abanico: la munición que estalla.
+5. **Sombra.** La columna de humo proyecta una banda oscura larga sobre el suelo, hacia el lado contrario al sol. Ayuda mucho a leer la escena desde arriba.
+6. **Final.** Queda un manchón negro quemado con el casco del vehículo dentro.
+
+**Para el juego (vista cenital, sin llamas en el mapa por norma):**
+- Una explosión puede ser: destello de 1 fotograma → anillo claro de polvo que se abre y se apaga en 0,3 s → nube que crece despacio y deriva con el viento.
+- La sombra de la columna da sensación de altura sin dibujarla en perspectiva.
+- Al final se queda como cráter, la estrella oscura.
