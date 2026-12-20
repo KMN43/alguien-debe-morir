@@ -120,7 +120,24 @@ export function pinta(cv, geo, version, P, semilla, op = {}) {
   }
   // árboles: sombra abajo a la derecha, copa con luz arriba a la izquierda
   const SOMBRA = [40, 34, 28];
-  if (op.objetos !== false) {
+  // sprites de PixelLab: alfa 255 = objeto, alfa intermedio = sombra (oscurece lo que hay debajo)
+  const sello = (S, cx, cy, soloSombra) => { if (!S) return; const x0 = Math.round(cx - S.w / 2), y0 = Math.round(cy - S.h / 2);
+    for (let j = 0; j < S.h; j++) for (let i = 0; i < S.w; i++) { const k = (j * S.w + i) * 4, al = S.d[k + 3]; if (!al) continue; const X = x0 + i, Y = y0 + j; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const p = Y * W + X;
+      if (al < 255) { if (soloSombra) { col[p * 3] *= .6; col[p * 3 + 1] *= .6; col[p * 3 + 2] *= .6; } } else if (!soloSombra) { col[p * 3] = S.d[k]; col[p * 3 + 1] = S.d[k + 1]; col[p * 3 + 2] = S.d[k + 2]; } } };
+  const SP = op.spr;
+  if (op.objetos !== false && SP) {
+    const elige = (...n) => SP[n[Math.floor(r() * n.length)]];
+    const arboles = deArbol.map(([x, y, tipo, grande]) => [x, y, tipo === 1 ? elige('almendro') : tipo === 2 ? elige('mata1', 'mata2', 'mata3') : grande ? elige('arbol-m1', 'arbol-m2', 'arbol-g1') : (version === 'huerta' && y % 2 ? elige('frutal', 'frutal2') : elige('arbol-p1', 'arbol-p2', 'frutal'))]);
+    for (const [x, y, S] of arboles) sello(S, x + .5, y + .5, true);
+    for (const [x, y, S] of arboles) sello(S, x + .5, y + .5, false);
+    const nCasas = version === 'huerta' ? Math.round(geo.parcelas.length / 70) : 3;
+    for (let k = 0; k < nCasas; k++) {
+      const q = geo.parcelas[Math.floor(r() * geo.parcelas.length)]; if (!q || q.ribazo) continue;
+      const c = G.centroide(q.p), T = version === 'huerta' ? elige('tejado-teja', 'tejado-chapa', 'tejado-roto', 'tejado-teja') : elige('tejado-teja2', 'tejado-teja', 'tejado-roto');
+      sello(T, c[0], c[1], true); sello(T, c[0], c[1], false);
+      if (version === 'secano') { const B = elige('almiar', 'balas'); sello(B, c[0] + 12, c[1] + 2, true); sello(B, c[0] + 12, c[1] + 2, false); }
+    }
+  } else if (op.objetos !== false) {
     for (const [x, y, tipo, grande] of deArbol) { const s = grande ? 2 : 1; ponCol(x + s, y + s, SOMBRA); ponCol(x + s + 1, y + s, SOMBRA); ponCol(x + s, y + s + 1, SOMBRA); }
     for (const [x, y, tipo, grande] of deArbol) {
       const os = tipo === 1 ? [[150, 156, 110], [180, 176, 128]] : tipo === 2 ? [[90, 100, 58], [120, 128, 80]] : [[58, 70, 38], [86, 100, 58]];

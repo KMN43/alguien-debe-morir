@@ -24,6 +24,7 @@ canvas { image-rendering: pixelated; display: block; }
 <label>Zoom <input type="range" id="zoom" min="1" max="4" value="2"></label>
 <label><input type="checkbox" id="vergeo"> Ver los cortes</label>
 <label><input type="checkbox" id="objetos" checked> Árboles y casas</label>
+<label><input type="checkbox" id="sprites" checked> Objetos de PixelLab</label>
 <label>Texturas de PixelLab <select id="texturas"><option value="luz">solo relieve</option><option value="directa">tal cual</option><option value="no">no</option></select></label>
 <button id="reset">Ajustes por defecto</button></div>
 <div class="ctl" id="ctl"></div>
@@ -33,7 +34,7 @@ canvas { image-rendering: pixelated; display: block; }
 </main>
 <script type="module">
 import { genera, VERSIONES, AJUSTES, W, H } from './genera.js?v=2';
-import { pinta } from './pinta.js?v=3';
+import { pinta } from './pinta.js?v=4';
 const $ = id => document.getElementById(id);
 const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const est = LS.get('parcelas') || { version: 'huerta', semilla: 3, P: {} };
@@ -44,7 +45,9 @@ const CRITICA = {
     'Mal: la red es un peine que sale de una sola carretera y forma abanicos; en la huerta real las acequias bajan con la pendiente y los caminos se quiebran.',
     'Mal: demasiado contraste entre parcelas oscuras (arado, maíz) y verdes claras; de lejos parece una alfombra. Un satélite es más apagado.',
     'Mal: quedan cuñas y astillas de tierra en los cruces de caminos (65 ribazos de 866).',
-    'PixelLab: tal cual, sus texturas oscurecen y ensucian la huerta; solo funcionan como relieve de luz encima del color del cultivo.'],
+    'Mal: de cerca (×4) se ve sucia: el tramado y las manchas de maleza hacen ruido; hay que bajar el tramado y agrupar la maleza.',
+    'PixelLab: tal cual, sus texturas oscurecen y ensucian la huerta; solo funcionan como relieve de luz encima del color del cultivo.',
+    'PixelLab, objetos: los frutales y las casetas leen bien desde arriba; el tejado de teja pierde la cumbrera al pasar a la paleta.'],
   secano: ['Bien: es la que más se parece a un satélite. Parcelas grandes y desiguales, cortes que se doblan siguiendo el camino, cabeceras y rodadas del tractor.',
     'Mal: las lindes solo siguen los caminos; en el secano real siguen también el relieve (curvas de nivel, vaguadas).',
     'Mal: las masías son dos cajas sin corral ni era, y los almendros son puntos sueltos.',
@@ -61,12 +64,12 @@ function controles() {
 $('ctl').oninput = e => { const k = e.target.dataset.k; if (!k) return; est.P[est.version][k] = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; guarda(); dibuja(); };
 $('otro').onclick = () => { est.semilla = Math.floor(Math.random() * 1e6) + 1; guarda(); dibuja(); };
 $('reset').onclick = () => { est.P[est.version] = { ...VERSIONES[est.version].P }; guarda(); controles(); dibuja(); };
-for (const id of ['zoom', 'vergeo', 'objetos', 'texturas']) $(id).oninput = dibuja;
+for (const id of ['zoom', 'vergeo', 'objetos', 'texturas', 'sprites']) $(id).oninput = dibuja;
 let ultimo = null;
 function dibuja() {
   const P = est.P[est.version], t0 = performance.now();
   const g = genera(est.version, P, est.semilla), t1 = performance.now();
-  pinta($('mapa'), g, est.version, P, est.semilla, { objetos: $('objetos').checked, tex: $('texturas').value !== 'no' ? TEX : null, texModo: $('texturas').value });
+  pinta($('mapa'), g, est.version, P, est.semilla, { objetos: $('objetos').checked, tex: $('texturas').value !== 'no' ? TEX : null, spr: $('sprites').checked ? SPR : null, texModo: $('texturas').value });
   const t2 = performance.now(), z = +$('zoom').value;
   $('mapa').style.width = W * z + 'px';
   const cg = $('geo'); cg.width = W * z; cg.height = H * z; const x = cg.getContext('2d'); x.clearRect(0, 0, cg.width, cg.height);
@@ -86,5 +89,7 @@ function dibuja() {
 // texturas de PixelLab (32×32)
 const TEX = {};
 await Promise.all(Array.from({ length: 16 }, (_, i) => new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, 32, 32).data; let m = 0; for (let j = 0; j < d.length; j += 4) m += d[j] * .3 + d[j + 1] * .55 + d[j + 2] * .15; d.media = m / 1024; TEX[i + 1] = d; ok(); }; im.onerror = ok; im.src = `../../arte-pixellab/parcelas/texturas/t${String(i + 1).padStart(2, '0')}.png`; })));
+const SPR = {};
+await Promise.all(['arbol-g1', 'arbol-g2', 'arbol-m1', 'arbol-m2', 'arbol-p1', 'arbol-p2', 'frutal', 'frutal2', 'almendro', 'mata1', 'mata2', 'mata3', 'tejado-teja', 'tejado-teja2', 'tejado-chapa', 'tejado-roto', 'balas', 'almiar'].map(n => new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); SPR[n] = { w: im.width, h: im.height, d: x.getImageData(0, 0, im.width, im.height).data }; ok(); }; im.onerror = ok; im.src = `../../arte-pixellab/parcelas/objetos/${n}.png`; })));
 versiones(); controles(); dibuja();
 </script></body></html>
