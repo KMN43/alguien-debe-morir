@@ -38,6 +38,7 @@ const mini = n => obj('m_' + n);
 const aviso = t => !t ? '' : t.startsWith('Le viste') ? 'ojo' : t === 'Tiene la correa' ? 'correa' : t.startsWith('Intentó') ? 'peligro' : 'diana';
 /* Fase 6: en qué fase de la ronda estáis (barra, ambiente del mapa, marcas y cartel al cambiar) */
 const FASE6 = [['amanecer', 'Amanecer'], ['manana', 'Preparación'], ['voto', 'Votación'], ['defensa', 'Defensa'], ['saqueo', 'Saqueo'], ['noche', 'Noche']];
+const FASES_NOCHE = ['defensa', 'saqueo', 'noche'];
 const faseDe = f => ({ amanecer: 'amanecer', manana: 'manana', voto: 'voto', aportar: 'defensa', robo: 'defensa', saqueo: 'saqueo', noche: 'noche' })[f] || null;
 const QUE = { amanecer: () => 'Lee lo que pasa hoy.', manana: () => 'Usa, da o pon cartas. Pulsa «Listo» cuando acabes.', voto: () => 'Vota un lugar y quién sale. Pulsa «Listo».',
   defensa: () => 'Pon cartas boca abajo en la barricada.', saqueo: () => G.fuera.includes(YO) ? 'Sales: pelea y saquea.' : 'Los que salen pelean. Tú esperas en el refugio.', noche: () => 'Llega la horda. No se juegan cartas.' };
@@ -51,16 +52,17 @@ function pintaFase() {
   if (k && k !== faseVista && faseVista !== undefined && !repaso && !rapido && !G.fin) {
     let c = $('cartel'); if (!c) { c = document.createElement('div'); c.id = 'cartel'; c.setAttribute('aria-hidden', 'true'); $('map').append(c); }
     c.innerHTML = `<img src="${E.FASES[k]}" alt=""><b>${FASE6[i][1].toUpperCase()}</b><small>${QUE[k]()}</small>`;
-    requestAnimationFrame(() => c.classList.add('ve')); so(k === 'amanecer' ? 'amanecer' : k === 'noche' ? 'sirena' : 'fase'); clearTimeout(cartelT); cartelT = setTimeout(() => c.classList.remove('ve'), 1500);
+    requestAnimationFrame(() => c.classList.add('ve')); so(k === 'amanecer' ? 'amanecer' : FASES_NOCHE.includes(k) && musicaQuiere !== 'noche' ? 'sirena' : 'fase')   // sirena en la primera fase de combate (la Defensa, o el Saqueo si no la hay); clearTimeout(cartelT); cartelT = setTimeout(() => c.classList.remove('ve'), 1500);
   }
   musicaFase(k);
   faseVista = k;
 }
-/* música: al caer la noche, primero la sirena (en el cartel) y, cuando acaba, la música de asedio */
+/* música: al empezar la Defensa, primero la sirena (en el cartel) y, cuando acaba, la música de asedio,
+   que sigue sin cortes por Saqueo y Noche; Amanecer, Preparación y Votación llevan la de día */
 let musicaQuiere = null, nocheT;
 function musicaFase(k) {
   if (!k || G.fin || rapido) return;
-  const quiere = k === 'noche' ? 'noche' : 'dia';
+  const quiere = FASES_NOCHE.includes(k) ? 'noche' : 'dia';
   if (quiere === musicaQuiere) return;
   musicaQuiere = quiere; clearTimeout(nocheT);
   if (quiere === 'noche' && !repaso) { window.SONIDO?.musica(null); nocheT = setTimeout(() => { if (musicaQuiere === 'noche' && !G.fin) window.SONIDO?.musica('noche'); }, 2800); }
