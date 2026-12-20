@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Parcelas · dos versiones</title>
+<style>
+:root { --fondo: #1d1916; --tinta: #e8dcc0; --arena: #d8bd87; --rojo: #b3261e; --amarillo: #e3b341; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 1500px; margin: 0 auto; padding: 18px; }
+h1 { font-size: 20px; margin: 0 0 4px; color: var(--arena); } p { margin: 4px 0 10px; max-width: 80ch; }
+.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+button { font: inherit; padding: 6px 12px; border: 2px solid var(--arena); background: transparent; color: var(--tinta); cursor: pointer; }
+button.on { background: var(--amarillo); color: #1d1916; border-color: var(--amarillo); } button.accion { background: var(--rojo); border-color: var(--rojo); }
+.ctl { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 2px 18px; margin: 8px 0; }
+.ctl label { display: grid; grid-template-columns: 1fr 130px 44px; gap: 8px; align-items: center; font-size: 13px; }
+.lienzo { position: relative; overflow: auto; max-width: 100%; border: 1px solid #3b2d25; }
+canvas { image-rendering: pixelated; display: block; }
+#geo { position: absolute; left: 0; top: 0; pointer-events: none; }
+#info { color: var(--arena); font-size: 13px; }
+.critica { border-left: 3px solid var(--rojo); padding: 4px 12px; margin: 12px 0; max-width: 90ch; }
+.critica h3 { margin: 4px 0; font-size: 15px; color: var(--arena); } .critica li { margin: 2px 0; }
+</style></head><body><main>
+<h1>Parcelas realistas · base nueva (watabou)</h1>
+<p>Red de caminos → bloques → fincas por Voronoi con semillas sobre los caminos → cada finca partida con el bisector de watabou. Pintado por píxel con la paleta del mapa. Las reglas están en <code>REGLAS.md</code>.</p>
+<div class="bar" id="versiones"></div>
+<div class="bar"><button class="accion" id="otro">Otro mapa</button><span>Semilla <b id="sem"></b></span>
+<label>Zoom <input type="range" id="zoom" min="1" max="4" value="2"></label>
+<label><input type="checkbox" id="vergeo"> Ver los cortes</label>
+<label><input type="checkbox" id="objetos" checked> Árboles y casas</label>
+<label>Texturas de PixelLab <select id="texturas"><option value="luz">solo relieve</option><option value="directa">tal cual</option><option value="no">no</option></select></label>
+<button id="reset">Ajustes por defecto</button></div>
+<div class="ctl" id="ctl"></div>
+<div class="lienzo" id="caja"><canvas id="mapa"></canvas><canvas id="geo"></canvas></div>
+<p id="info"></p>
+<div id="critica"></div>
+</main>
+<script type="module">
+import { genera, VERSIONES, AJUSTES, W, H } from './genera.js?v=2';
+import { pinta } from './pinta.js?v=3';
+const $ = id => document.getElementById(id);
+const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const est = LS.get('parcelas') || { version: 'huerta', semilla: 3, P: {} };
+for (const v in VERSIONES) est.P[v] = { ...VERSIONES[v].P, ...(est.P[v] || {}) };
+const guarda = () => LS.set('parcelas', est);
+const CRITICA = {
+  huerta: ['Bien: las tiras salen perpendiculares al camino y dan a él, como en la huerta del Ebro; los caminos secundarios ya van rectos.',
+    'Mal: la red es un peine que sale de una sola carretera y forma abanicos; en la huerta real las acequias bajan con la pendiente y los caminos se quiebran.',
+    'Mal: demasiado contraste entre parcelas oscuras (arado, maíz) y verdes claras; de lejos parece una alfombra. Un satélite es más apagado.',
+    'Mal: quedan cuñas y astillas de tierra en los cruces de caminos (65 ribazos de 866).',
+    'PixelLab: tal cual, sus texturas oscurecen y ensucian la huerta; solo funcionan como relieve de luz encima del color del cultivo.'],
+  secano: ['Bien: es la que más se parece a un satélite. Parcelas grandes y desiguales, cortes que se doblan siguiendo el camino, cabeceras y rodadas del tractor.',
+    'Mal: las lindes solo siguen los caminos; en el secano real siguen también el relieve (curvas de nivel, vaguadas).',
+    'Mal: las masías son dos cajas sin corral ni era, y los almendros son puntos sueltos.',
+    'PixelLab: el rastrojo, el arado seco y el cereal funcionan bien como relieve; el campo quemado y el abandonado no pasaron la revisión y van sin textura.'],
+};
+function versiones() {
+  $('versiones').innerHTML = Object.entries(VERSIONES).map(([k, v]) => `<button data-v="${k}" class="${k === est.version ? 'on' : ''}">${v.nombre}</button>`).join('');
+}
+$('versiones').onclick = e => { const v = e.target.dataset.v; if (!v) return; est.version = v; guarda(); versiones(); controles(); dibuja(); };
+function controles() {
+  const P = est.P[est.version];
+  $('ctl').innerHTML = AJUSTES.filter(([k]) => k in P).map(([k, t, a, b, s]) => `<label>${t}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"><b>${P[k]}</b></label>`).join('');
+}
+$('ctl').oninput = e => { const k = e.target.dataset.k; if (!k) return; est.P[est.version][k] = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; guarda(); dibuja(); };
+$('otro').onclick = () => { est.semilla = Math.floor(Math.random() * 1e6) + 1; guarda(); dibuja(); };
+$('reset').onclick = () => { est.P[est.version] = { ...VERSIONES[est.version].P }; guarda(); controles(); dibuja(); };
+for (const id of ['zoom', 'vergeo', 'objetos', 'texturas']) $(id).oninput = dibuja;
+let ultimo = null;
+function dibuja() {
+  const P = est.P[est.version], t0 = performance.now();
+  const g = genera(est.version, P, est.semilla), t1 = performance.now();
+  pinta($('mapa'), g, est.version, P, est.semilla, { objetos: $('objetos').checked, tex: $('texturas').value !== 'no' ? TEX : null, texModo: $('texturas').value });
+  const t2 = performance.now(), z = +$('zoom').value;
+  $('mapa').style.width = W * z + 'px';
+  const cg = $('geo'); cg.width = W * z; cg.height = H * z; const x = cg.getContext('2d'); x.clearRect(0, 0, cg.width, cg.height);
+  if ($('vergeo').checked) {
+    x.lineWidth = 1; x.strokeStyle = '#ff3b30';
+    for (const q of g.parcelas) { x.beginPath(); q.p.forEach(([a, b], i) => i ? x.lineTo(a * z, b * z) : x.moveTo(a * z, b * z)); x.closePath(); x.stroke(); }
+    x.strokeStyle = '#ffe14d'; x.lineWidth = 2;
+    for (const f of g.fincas) { x.beginPath(); f.forEach(([a, b], i) => i ? x.lineTo(a * z, b * z) : x.moveTo(a * z, b * z)); x.closePath(); x.stroke(); }
+  }
+  $('sem').textContent = est.semilla;
+  const c = g.parcelas.filter(q => !q.ribazo), A = c.map(q => q.a).sort((a, b) => a - b), pr = c.map(q => q.prop).sort((a, b) => a - b);
+  const q = (arr, f) => arr.length ? arr[Math.floor((arr.length - 1) * f)] : 0;
+  $('info').textContent = `${c.length} parcelas en ${g.fincas.length} fincas · área (px²) p10 ${q(A, .1) | 0}, mediana ${q(A, .5) | 0}, p90 ${q(A, .9) | 0} · proporción ancho/largo mediana ${q(pr, .5).toFixed(2)} · ${c.filter(q => q.lleno < .6).length} llenan menos del 60 % de su caja · ${g.parcelas.length - c.length} ribazos · ${(t1 - t0) | 0} + ${(t2 - t1) | 0} ms`;
+  $('critica').innerHTML = `<div class="critica"><h3>Crítica de ${VERSIONES[est.version].nombre}</h3><ul>${CRITICA[est.version].map(l => `<li>${l}</li>`).join('')}</ul></div>`;
+  ultimo = g; window._g = g;
+}
+// texturas de PixelLab (32×32)
+const TEX = {};
+await Promise.all(Array.from({ length: 16 }, (_, i) => new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, 32, 32).data; let m = 0; for (let j = 0; j < d.length; j += 4) m += d[j] * .3 + d[j + 1] * .55 + d[j + 2] * .15; d.media = m / 1024; TEX[i + 1] = d; ok(); }; im.onerror = ok; im.src = `../../arte-pixellab/parcelas/texturas/t${String(i + 1).padStart(2, '0')}.png`; })));
+versiones(); controles(); dibuja();
+</script></body></html>
