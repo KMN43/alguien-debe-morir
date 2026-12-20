@@ -33,7 +33,7 @@ select{background:var(--t2);border:0;padding:3px}
 <div id="app">
   <section id="vista">
     <div id="barra">
-      <button data-v="op" aria-pressed="true">Mapa entero</button><button data-v="tac" aria-pressed="false">Vista táctica</button>
+      <button data-v="op" aria-pressed="true">Mapa entero</button><button data-v="tac" aria-pressed="false">Vista táctica</button><button data-v="anim" aria-pressed="false">Animación</button>
       <select id="pf" aria-label="Punto fuerte"></select>
       <span class="sep"></span>
       <button data-z="1" aria-pressed="false">×1</button><button data-z="2" aria-pressed="true">×2</button><button data-z="3" aria-pressed="false">×3</button>
@@ -48,6 +48,8 @@ select{background:var(--t2);border:0;padding:3px}
     <h2>Capas</h2><div class="capas" id="capas"></div>
     <div id="deslizadores"></div>
     <div id="info"></div>
+    <div class="nota" id="ayuda-anim">En «Animación»: toca el mapa para lanzar un impacto.</div>
+    <div class="capas" style="margin-top:6px"><button id="b-estalla" class="rojo" style="border:0;padding:3px 8px">Estalla un blindado</button><button id="b-cortina" class="rojo" style="border:0;padding:3px 8px">Cortina de humo</button><button id="b-columna" class="rojo" style="border:0;padding:3px 8px">Columna blindada</button></div>
   </aside>
 </div>
 <script>
@@ -64,6 +66,7 @@ const DEF = [
   ['Forma', [['estilo', 'Estilo: 0 zigzag, 1 greca, 2 onda', 0, 2, 1, 0], ['tramo', 'Tramo (m)', 3, 24, 0.5, 12], ['amp', 'Amplitud (m)', 0.5, 8, 0.25, 4], ['ruido', 'Irregularidad', 0, 1, 0.05, 0.35]]],
   ['Detrás', [['refugio', 'Un refugio cada (m)', 10, 80, 2, 26], ['comu', 'Trincheras de comunicación', 0, 1, 1, 1], ['mortero', 'Morteros por punto fuerte', 0, 3, 1, 1], ['red', 'Posiciones con red (%)', 0, 100, 5, 45]]],
   ['Obstáculos', [['obst', 'Distancia por delante (m)', 0, 1200, 20, 420], ['dientes', 'Filas de dientes de dragón', 0, 6, 1, 4], ['alambre', 'Alambrada', 0, 1, 1, 1], ['minas', 'Campo de minas (m de fondo)', 0, 200, 10, 60]]],
+  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1]]],
   ['Guerra', [['arti', 'Artillería', 0, 1, 0.05, 0.45], ['sigma', 'Dispersión (m)', 10, 200, 5, 55], ['vehic', 'Vehículos quemados', 0, 12, 1, 5], ['edad', 'Edad de la tierra (0 recién cavada)', 0, 1, 0.05, 0.35]]],
 ];
 const CAPAS = [['trinch', 'Trincheras'], ['comu', 'Comunicación'], ['refug', 'Refugios'], ['nidos', 'Nidos'], ['morteros', 'Morteros'], ['obst', 'Obstáculos'], ['minas', 'Minas'], ['crater', 'Cráteres'], ['vehic', 'Vehículos'], ['red', 'Redes']];
@@ -394,8 +397,132 @@ function dibujaTac() {
   return c;
 }
 
+
+/* ---------- animación ----------
+   Se dibuja a doble resolución que el mapa (1,7 m por píxel). El suelo (mapa con defensas) se guarda ampliado
+   y en él se van marcando, para siempre, las rodadas y los cráteres nuevos. Encima, cada fotograma: sombras de
+   humo, polvo, nubes, chispas y vehículos. Nada de llamas: el fuego se cuenta con destellos, humo y sombra. */
+const AN = { on: false, X: 2, base: null, w: 0, h: 0, fx: [], veh: [], t: 0, prox: 1, ult: 0 };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+const dither = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+function animBase() {
+  const src = dibujaOp(), X = AN.X, w = W * X, h = H * X, sd = src.getContext('2d').getImageData(0, 0, W, H).data, b = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = ((y / X | 0) * W + (x / X | 0)) * 4, i = (y * w + x) * 4; b[i] = sd[j]; b[i + 1] = sd[j + 1]; b[i + 2] = sd[j + 2]; b[i + 3] = 255; }
+  AN.base = b; AN.w = w; AN.h = h; AN.img = new ImageData(w, h);
+}
+// marcas permanentes en el suelo: oscurecer (rodada, hoyo) o aclarar (tierra lanzada)
+function marca(x, y, o, c = 0) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= AN.w || y >= AN.h) return; const i = (y * AN.w + x) * 4, b = AN.base;
+  const l = (b[i] + b[i + 1] + b[i + 2]) / 3;
+  if (o) { b[i] -= b[i] * 0.64 * o; b[i + 1] -= b[i + 1] * 0.68 * o; b[i + 2] -= b[i + 2] * 0.72 * o; }
+  if (c) { b[i] += (b[i] + (247 - b[i]) * 0.5 + (l - b[i]) * 0.25 - b[i]) * c; b[i + 1] += (b[i + 1] + (240 - b[i + 1]) * 0.5 + (l - b[i + 1]) * 0.25 - b[i + 1]) * c; b[i + 2] += (b[i + 2] + (222 - b[i + 2]) * 0.5 + (l - b[i + 2]) * 0.25 - b[i + 2]) * c; } }
+function crater(x, y, R) {   // en píxeles de la animación
+  for (let dy = -R * 2.4; dy <= R * 2.4; dy++) for (let dx = -R * 2.4; dx <= R * 2.4; dx++) { const d = Math.hypot(dx, dy) / R; if (d > 2.4) continue;
+    const a = Math.atan2(dy, dx), rayo = Math.max(0, Math.sin(a * 5 + x) * Math.sin(a * 3 + y)), n = hash(x + dx, y + dy);
+    if (d < 0.6) marca(x + dx, y + dy, 0.75 * (1 - d * 0.6));
+    else if (d < 1.1) marca(x + dx, y + dy, 0, 0.55 * (0.6 + 0.4 * n));
+    else if (n < rayo * (2.4 - d) * 0.5) marca(x + dx, y + dy, 0, 0.4); } }
+// humo: bolas con sombra hacia el sureste (el sol viene del noroeste), luz arriba a la izquierda, borde tramado
+function bola(o) { AN.fx.push(Object.assign({ tipo: 'bola', edad: 0, vida: 8, r0: 2, r1: 8, crece: 2.5, h: 4, sube: 0, osc: 0.6, op: 0.95, vx: 0, vy: 0 }, o)); }
+function viento() { const a = P.viento * Math.PI / 180; return [Math.sin(a) * P.vfuerza * 0.9, -Math.cos(a) * P.vfuerza * 0.9]; }
+function impacto(x, y, fuerte = 1) {
+  const r = Math.random;
+  AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.08, R: 5 * fuerte });
+  AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.4, R: 16 * fuerte });
+  const n = 14 + (r() * 8 | 0);
+  for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 7 * fuerte, alto = r();
+    bola({ x: x + Math.cos(a) * d * 1.4, y: y + Math.sin(a) * d, r0: 1, r1: (2.5 + r() * 3.5) * fuerte * (1.2 - alto * 0.4), crece: 0.5 + r() * 1.5, h: 1 + alto * 8, sube: 0.3 + alto * 0.9, osc: 0.85 - alto * 0.7, vida: 7 + r() * 6, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3 }); }
+  crater(x, y, (1.5 + r() * 2) * fuerte);
+}
+function estalla(v) {
+  const x = v.x * AN.X, y = v.y * AN.X, r = Math.random;
+  AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.1, R: 10 });
+  AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.5, R: 30 });
+  for (let k = 0; k < 40; k++) { const a = -Math.PI / 2 + (r() - .5) * 2.6, sp = 25 + r() * 45; AN.fx.push({ tipo: 'chispa', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, edad: 0, vida: 0.4 + r() * 0.7 }); }
+  for (let k = 0; k < 14; k++) { const a = r() * 6.28, d = r() * 5; bola({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r1: 7 + r() * 7, crece: 1.2 + r(), h: 6 + r() * 12, sube: 2 + r() * 3, osc: 0.9, vida: 9 + r() * 6 }); }
+  AN.fx.push({ tipo: 'columna', x, y, edad: 0, vida: 40, cada: 0, k: 1 });
+  crater(x, y, 4);
+}
+function cortina() {   // un vehículo cruza soltando humo blanco a ras de suelo
+  const r = Math.random, u = G.u, v = G.v, c = G.pfs[pfSel] || G.pfs[0], d = (P.obst + 120) / MPP;
+  const a = [(c.x + u[0] * d - v[0] * 60) * AN.X, (c.y + u[1] * d - v[1] * 60) * AN.X], b = [(c.x + u[0] * d + v[0] * 60) * AN.X, (c.y + u[1] * d + v[1] * 60) * AN.X];
+  AN.veh.push({ ruta: [a, [(a[0] + b[0]) / 2 + (r() - .5) * 40, (a[1] + b[1]) / 2 + (r() - .5) * 40], b], t: 0, vel: 14, humo: true, cada: 0 });
+}
+function columna() {   // tres blindados avanzan hacia la línea, por el campo, dejando rodadas
+  const r = Math.random, u = G.u, v = G.v, c = G.pfs[pfSel] || G.pfs[0], d0 = (P.obst + 500) / MPP, d1 = (P.obst + 40) / MPP, off = (r() - .5) * 120 / MPP;
+  for (let k = 0; k < 3; k++) { const o = off + (k - 1) * 4, s = k * 6;
+    const a = [(c.x + u[0] * (d0 + s) + v[0] * o) * AN.X, (c.y + u[1] * (d0 + s) + v[1] * o) * AN.X], b = [(c.x + u[0] * d1 + v[0] * (o + (r() - .5) * 20)) * AN.X, (c.y + u[1] * d1 + v[1] * (o + (r() - .5) * 20)) * AN.X];
+    const m = [(a[0] + b[0]) / 2 + (r() - .5) * 60, (a[1] + b[1]) / 2 + (r() - .5) * 60];
+    AN.veh.push({ ruta: [a, m, b], t: -k * 0.12, vel: 9, giro: r() < 0.5 }); }
+}
+const bez = (q, t) => { const [a, b, c] = q, s = 1 - t; return [s * s * a[0] + 2 * s * t * b[0] + t * t * c[0], s * s * a[1] + 2 * s * t * b[1] + t * t * c[1]]; };
+function paso(dt) {
+  const [wx, wy] = viento(), r = Math.random;
+  // impactos al azar, más cerca de las posiciones
+  AN.prox -= dt; if (P.ritmo > 0 && AN.prox <= 0 && G) { AN.prox = (60 / P.ritmo) * (0.4 + r() * 1.2);
+    const pos = [...G.trinch.flatMap(t => t.eje), ...G.nidos.map(n => [n.x, n.y])], [px, py] = pos[Math.floor(r() * pos.length)];
+    impacto((px + gauss(r) * P.sigma / MPP) * AN.X, (py + gauss(r) * P.sigma / MPP) * AN.X, 0.8 + r() * 0.5); }
+  for (const f of AN.fx) { f.edad += dt;
+    if (f.tipo === 'bola') { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
+    if (f.tipo === 'chispa') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 30 * dt; }
+    if (f.tipo === 'columna') { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
+  AN.fx = AN.fx.filter(f => f.edad < f.vida);
+  for (const v of AN.veh) { v.t += dt * v.vel / Math.max(1, Math.hypot(v.ruta[2][0] - v.ruta[0][0], v.ruta[2][1] - v.ruta[0][1]));
+    if (v.t < 0) continue; const t = Math.min(1, v.t), p = bez(v.ruta, t), q = bez(v.ruta, Math.min(1, t + 0.01)); let ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    if (v.ang !== undefined && t >= 1) ang = v.ang; v.ang = ang; v.x = p[0]; v.y = p[1];
+    // rodadas dobles: dos líneas a 1,5 píxeles del eje
+    const nx = -Math.sin(ang), ny = Math.cos(ang); for (const s of [-1.5, 1.5]) marca(p[0] + nx * s, p[1] + ny * s, 0.09);
+    if (r() < dt * 6) bola({ x: p[0] - Math.cos(ang) * 3, y: p[1] - Math.sin(ang) * 3, r0: 1, r1: 3 + r() * 2, crece: 0.8, h: 1, sube: 0.2, osc: 0, op: 0.45, vida: 2.5 });   // polvo
+    if (v.humo && t < 1) { v.cada -= dt; if (v.cada <= 0) { v.cada = 0.12 + r() * 0.25; const g = r(); bola({ x: p[0] - Math.cos(ang) * 4 + (r() - .5) * 3, y: p[1] - Math.sin(ang) * 4 + (r() - .5) * 3, r0: 1.5, r1: 3 + g * g * 9, crece: 2 + r() * 6, h: 0.5 + r() * 2.5, sube: 0.1 + r() * 0.3, osc: 0, op: 0.45 + r() * 0.4, vida: 16 + r() * 12, vx: (r() - .5) * 6, vy: (r() - .5) * 6 }); } } }
+}
+function pintaAnim() {
+  const w = AN.w, h = AN.h, d = AN.img.data, b = AN.base; d.set(b);
+  const sx = 0.9, sy = 0.55;   // hacia dónde caen las sombras, por unidad de altura
+  const mezcla2 = (x, y, r, g, bl, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] += (r - d[i]) * a; d[i + 1] += (g - d[i + 1]) * a; d[i + 2] += (bl - d[i + 2]) * a; };
+  const oscurece = (x, y, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] *= 1 - a * 0.62; d[i + 1] *= 1 - a * 0.66; d[i + 2] *= 1 - a * 0.7; };
+  const bolas = AN.fx.filter(f => f.tipo === 'bola').sort((a, b) => a.h - b.h);
+  // 1. sombras del humo: un solo tono, sin acumular (máscara)
+  const som = new Uint8Array(w * h);
+  for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.15) continue;
+    const cx = f.x + f.h * sx, cy = f.y + f.h * sy, R = f.r * 0.95;
+    for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue; const q = ((x - cx) ** 2 + (y - cy) ** 2) / (R * R); if (q > 1) continue; const v = Math.round(vis * (1 - q * q) * 255); const i = y * w + x; if (som[i] < v) som[i] = v; } }
+  for (let i = 0; i < w * h; i++) if (som[i]) { const a = som[i] / 255 * 0.42; const j = i * 4; d[j] *= 1 - a * 0.85; d[j + 1] *= 1 - a * 0.85; d[j + 2] *= 1 - a * 0.8; }
+  // 2. ondas: anillo de polvo claro y suelo iluminado dentro, se abre y se apaga
+  for (const f of AN.fx) if (f.tipo === 'onda') { const k = f.edad / f.vida, R = f.R * (1 - (1 - k) ** 2), a = (1 - k) ** 1.5;
+    for (let y = Math.floor(f.y - R - 2); y <= f.y + R + 2; y++) for (let x = Math.floor(f.x - R - 2); x <= f.x + R + 2; x++) { const dd = Math.hypot(x - f.x, y - f.y);
+      if (Math.abs(dd - R) < 1.6) { if (dither(x, y) < a * 0.9) mezcla2(x, y, 236, 226, 205, 0.75); } else if (dd < R) mezcla2(x, y, 255, 246, 220, 0.22 * a * (1 - dd / R)); } }
+  // 3. vehículos: casco oscuro con techo claro y sombra
+  for (const v of AN.veh) { if (v.x === undefined) continue; const c = Math.cos(v.ang), s = Math.sin(v.ang);
+    for (let a = -3; a <= 3; a++) for (let e = -1.5; e <= 1.5; e++) { const x = Math.round(v.x + c * a - s * e), y = Math.round(v.y + s * a + c * e); oscurece(x + 1, y + 1, 0.4); }
+    for (let a = -3; a <= 3; a++) for (let e = -1.5; e <= 1.5; e++) { const x = Math.round(v.x + c * a - s * e), y = Math.round(v.y + s * a + c * e); const borde = Math.abs(a) === 3 || Math.abs(e) > 1; mezcla2(x, y, borde ? 52 : 92, borde ? 56 : 98, borde ? 44 : 78, 1); } }
+  // 4. humo: bola sombreada (luz del noroeste), borde tramado en píxeles; el hollín oscuro se aclara con el tiempo
+  for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.05) continue; const R = f.r;
+    for (let y = Math.floor(f.y - R); y <= f.y + R; y++) for (let x = Math.floor(f.x - R); x <= f.x + R; x++) { const dx = (x - f.x) / R, dy = (y - f.y) / R, q = dx * dx + dy * dy; if (q > 1) continue;
+      if (dither(x, y) > vis * (1 - q ** 3) * 1.15) continue;
+      const nz = Math.sqrt(1 - q), luz = Math.max(0, (-dx * 0.55 - dy * 0.55 + nz * 0.63));   // 0..1
+      const t = 0.35 + 0.65 * luz, cl = [228, 224, 214], os = [92, 96, 104], so = [46, 44, 42];
+      let rr = os[0] + (cl[0] - os[0]) * t, gg = os[1] + (cl[1] - os[1]) * t, bb = os[2] + (cl[2] - os[2]) * t;
+      const oo = Math.min(1, f.osc); rr += (so[0] - rr) * oo; gg += (so[1] - gg) * oo; bb += (so[2] - bb) * oo;
+      // escalonado en 4 tonos, para que se lea pixel art
+      const st = v => Math.round(v / 18) * 18; mezcla2(x, y, st(rr), st(gg), st(bb), 0.92); } }
+  // 5. chispas y destellos
+  for (const f of AN.fx) if (f.tipo === 'chispa') { const a = 1 - f.edad / f.vida; for (let k = 0; k < 3; k++) mezcla2(Math.round(f.x - f.vx * 0.012 * k), Math.round(f.y - f.vy * 0.012 * k), 255, 250, 225, a * (1 - k * 0.3)); }
+  for (const f of AN.fx) if (f.tipo === 'destello') { const R = f.R * 2.5; for (let y = Math.floor(f.y - R); y <= f.y + R; y++) for (let x = Math.floor(f.x - R); x <= f.x + R; x++) { const dd = Math.hypot(x - f.x, y - f.y); if (dd < f.R) mezcla2(x, y, 255, 255, 240, 1); else if (dd < R) mezcla2(x, y, 255, 244, 215, 0.55 * (1 - dd / R)); } }
+  const cv = $('lienzo'); cv.getContext('2d').putImageData(AN.img, 0, 0);
+}
+function bucle(t) {
+  if (vista !== 'anim') { AN.on = false; return; }
+  const dt = Math.min(0.05, (t - (AN.ult || t)) / 1000) * P.velo; AN.ult = t; paso(dt); pintaAnim(); requestAnimationFrame(bucle);
+}
+function empiezaAnim() {
+  animBase(); AN.fx = []; AN.veh = []; const cv = $('lienzo'); cv.width = AN.w; cv.height = AN.h; const z = Math.max(1, zoom - 1);
+  cv.style.width = AN.w * z + 'px'; cv.style.height = AN.h * z + 'px';
+  const p = G?.pfs[pfSel]; if (p) { const v = $('vista'); v.scrollLeft = p.x * AN.X * z - v.clientWidth / 2; v.scrollTop = p.y * AN.X * z - v.clientHeight / 2; }
+  if (!AN.on) { AN.on = true; AN.ult = 0; requestAnimationFrame(bucle); }
+}
+
 function dibuja() {
   if (!SUELO) return;
+  if (vista === 'anim') { if (G) empiezaAnim(); return; }
   const src = vista === 'op' ? dibujaOp() : dibujaTac(), cv = $('lienzo'), z = vista === 'op' ? zoom : Math.max(1, zoom - 1);
   cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
   cv.style.width = src.width * z + 'px'; cv.style.height = src.height * z + 'px';
@@ -404,17 +531,22 @@ function dibuja() {
 
 /* ---------- controles ---------- */
 let tGen = 0;
-for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); clearTimeout(tGen); tGen = setTimeout(genera, 120); };
+for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo'].includes(k)) return; clearTimeout(tGen); tGen = setTimeout(genera, 120); };
 for (const [k] of CAPAS) $('c-' + k).onchange = e => { capa[k] = e.target.checked; guarda(); dibuja(); };
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
 document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { zoom = +b.dataset.z; document.querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
 $('pf').onchange = e => { pfSel = +e.target.value; dibuja(); };
 $('otra').onclick = () => { semilla = (semilla * 7 + 13) % 9973; guarda(); genera(); };
 $('copiar').onclick = () => navigator.clipboard?.writeText(JSON.stringify({ semilla, P, capa }, null, 1)).then(() => { $('copiar').textContent = 'Copiado'; setTimeout(() => $('copiar').textContent = 'Copiar ajustes', 1200); }).catch(() => {});
-$('lienzo').onclick = e => { if (vista !== 'op' || !G) return; const b = $('lienzo').getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H;
+$('lienzo').onclick = e => { if (vista === 'anim' && G) { const b = $('lienzo').getBoundingClientRect(); impacto((e.clientX - b.left) / b.width * AN.w, (e.clientY - b.top) / b.height * AN.h, 1.2); return; }
+  if (vista !== 'op' || !G) return; const b = $('lienzo').getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H;
   let best = 0, bd = 1e9; G.pfs.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }); pfSel = best; $('pf').value = best; vista = 'tac'; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === 'tac')); dibuja(); };
+const anima = f => () => { if (!G) return; if (vista !== 'anim') document.querySelector('[data-v=anim]').click(); f(); };
+$('b-estalla').onclick = anima(() => { const vs = G.vehic.length ? G.vehic : [{ x: G.pfs[pfSel].x + G.u[0] * 40, y: G.pfs[pfSel].y + G.u[1] * 40 }]; let b = vs[0], bd = 1e9; const p = G.pfs[pfSel]; for (const v of vs) { const d = Math.hypot(v.x - p.x, v.y - p.y); if (d < bd) { bd = d; b = v; } } estalla(b); });
+$('b-cortina').onclick = anima(cortina);
+$('b-columna').onclick = anima(columna);
 etiquetas();
-window.TR = { genera, inicio, busca, M, get G() { return G; }, P };
+window.TR = { AN, impacto, estalla, cortina, columna, genera, inicio, busca, M, get G() { return G; }, P };
 if (!location.hash.includes('manual')) inicio();
 }
 </script>
