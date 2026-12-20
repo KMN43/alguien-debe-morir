@@ -66,7 +66,7 @@ const DEF = [
   ['Forma', [['estilo', 'Estilo: 0 zigzag, 1 greca, 2 onda', 0, 2, 1, 0], ['tramo', 'Tramo (m)', 3, 24, 0.5, 12], ['amp', 'Amplitud (m)', 0.5, 8, 0.25, 4], ['ruido', 'Irregularidad', 0, 1, 0.05, 0.35]]],
   ['Detrás', [['refugio', 'Un refugio cada (m)', 10, 80, 2, 26], ['comu', 'Trincheras de comunicación', 0, 1, 1, 1], ['mortero', 'Morteros por punto fuerte', 0, 3, 1, 1], ['red', 'Posiciones con red (%)', 0, 100, 5, 45]]],
   ['Obstáculos', [['obst', 'Distancia por delante (m)', 0, 1200, 20, 420], ['dientes', 'Filas de dientes de dragón', 0, 6, 1, 4], ['alambre', 'Alambrada', 0, 1, 1, 1], ['minas', 'Campo de minas (m de fondo)', 0, 200, 10, 60]]],
-  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1]]],
+  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1], ['fxpl', 'Explosiones: 0 propias, 1 PixelLab', 0, 1, 1, 1], ['fxesc', 'Tamaño de las explosiones', 0.25, 1.2, 0.05, 0.7]]],
   ['Guerra', [['arti', 'Artillería', 0, 1, 0.05, 0.45], ['sigma', 'Dispersión (m)', 10, 200, 5, 55], ['vehic', 'Vehículos quemados', 0, 12, 1, 5], ['edad', 'Edad de la tierra (0 recién cavada)', 0, 1, 0.05, 0.35]]],
 ];
 const CAPAS = [['trinch', 'Trincheras'], ['comu', 'Comunicación'], ['refug', 'Refugios'], ['nidos', 'Nidos'], ['morteros', 'Morteros'], ['obst', 'Obstáculos'], ['minas', 'Minas'], ['crater', 'Cráteres'], ['vehic', 'Vehículos'], ['red', 'Redes']];
@@ -423,9 +423,29 @@ function crater(x, y, R) {   // en píxeles de la animación
     else if (n < rayo * (2.4 - d) * 0.5) marca(x + dx, y + dy, 0, 0.4); } }
 // humo: bolas con sombra hacia el sureste (el sol viene del noroeste), luz arriba a la izquierda, borde tramado
 function bola(o) { AN.fx.push(Object.assign({ tipo: 'bola', edad: 0, vida: 8, r0: 2, r1: 8, crece: 2.5, h: 4, sube: 0, osc: 0.6, op: 0.95, vx: 0, vy: 0 }, o)); }
+// tiras de PixelLab (taller de efectos): cada fotograma como ImageData para mezclarlo píxel a píxel
+const FXPL = { impacto: { src: '../../../arte-pixellab/belico/efectos/impacto-artilleria-cenital.png', lado: 96, n: 36, cols: 6, sombraDesde: 5 },
+               blindado: { src: '../../../arte-pixellab/belico/efectos/blindado-estalla-cenital.png', lado: 128, n: 48, cols: 7, sombraDesde: 6 } };
+for (const t of Object.values(FXPL)) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); t.px = g.getImageData(0, 0, im.width, im.height); }; im.src = t.src; }
+function sprite(nombre, x, y, esc) { AN.fx.push({ tipo: 'sprite', t: FXPL[nombre], x, y, esc, edad: 0, vida: FXPL[nombre].n / 12, vx: 0, vy: 0 }); }
+// dibuja un fotograma escalado (vecino más próximo); con sombra = solo oscurece, desplazado hacia el sureste
+function pintaSprite(f, d, w, h, som) {
+  const t = f.t; if (!t.px) return; const fr = Math.min(t.n - 1, Math.floor(f.edad * 12)), L = t.lado, ox = (fr % t.cols) * L, oy = Math.floor(fr / t.cols) * L, s = f.esc, S = Math.ceil(L * s), sp = t.px.data, SW = t.px.width;
+  const x0 = Math.round(f.x - S / 2), y0 = Math.round(f.y - S / 2), dx = Math.round(16 * s), dy = Math.round(10 * s);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const u = ox + Math.min(L - 1, Math.floor(i / s)), v = oy + Math.min(L - 1, Math.floor(j / s)), k = (v * SW + u) * 4, a = sp[k + 3]; if (a < 40) continue;
+    if (som) { if (fr < t.sombraDesde) continue; const l = (sp[k] + sp[k + 1] + sp[k + 2]) / 3; if (l < 90) continue;   // el cráter y los cascotes no hacen sombra
+      const x = x0 + i + dx, y = y0 + j + dy; if (x < 0 || y < 0 || x >= w || y >= h) continue; const q = y * w + x, val = Math.round(a * 0.9); if (som[q] < val) som[q] = val; continue; }
+    const x = x0 + i, y = y0 + j; if (x < 0 || y < 0 || x >= w || y >= h) continue; const q = (y * w + x) * 4, al = a / 255;
+    d[q] += (sp[k] - d[q]) * al; d[q + 1] += (sp[k + 1] - d[q + 1]) * al; d[q + 2] += (sp[k + 2] - d[q + 2]) * al; }
+}
+// al acabar, el cráter del último fotograma se queda en el suelo
+function fijaSprite(f) { const t = f.t; if (!t.px) return; const fr = t.n - 1, L = t.lado, ox = (fr % t.cols) * L, oy = Math.floor(fr / t.cols) * L, s = f.esc, S = Math.ceil(L * s), sp = t.px.data, SW = t.px.width;
+  const x0 = Math.round(f.x - S / 2), y0 = Math.round(f.y - S / 2);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = ((oy + Math.min(L - 1, Math.floor(j / s))) * SW + ox + Math.min(L - 1, Math.floor(i / s))) * 4; if (sp[k + 3] < 60) continue; const l = (sp[k] + sp[k + 1] + sp[k + 2]) / 765; marca(x0 + i, y0 + j, Math.max(0, 0.85 - l * 1.2)); } }
 function viento() { const a = P.viento * Math.PI / 180; return [Math.sin(a) * P.vfuerza * 0.9, -Math.cos(a) * P.vfuerza * 0.9]; }
 function impacto(x, y, fuerte = 1) {
   const r = Math.random;
+  if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, P.fxesc * fuerte); for (let k = 0; k < 5; k++) { const a = r() * 6.28; bola({ x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 4, r0: 3, r1: 7 * P.fxesc * 2 * fuerte, crece: 3, h: 2 + r() * 3, sube: 0.4, osc: 0.2, op: 0.5, vida: 9 + r() * 5, edad: -2.6 }); } return; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.08, R: 5 * fuerte });
   AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.4, R: 16 * fuerte });
   const n = 14 + (r() * 8 | 0);
@@ -435,6 +455,7 @@ function impacto(x, y, fuerte = 1) {
 }
 function estalla(v) {
   const x = v.x * AN.X, y = v.y * AN.X, r = Math.random;
+  if (P.fxpl && FXPL.blindado.px) { sprite('blindado', x, y, P.fxesc * 1.4); AN.fx.push({ tipo: 'columna', x, y, edad: -3, vida: 43, cada: 0, k: 1 }); return; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.1, R: 10 });
   AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.5, R: 30 });
   for (let k = 0; k < 40; k++) { const a = -Math.PI / 2 + (r() - .5) * 2.6, sp = 25 + r() * 45; AN.fx.push({ tipo: 'chispa', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, edad: 0, vida: 0.4 + r() * 0.7 }); }
@@ -462,9 +483,10 @@ function paso(dt) {
     const pos = [...G.trinch.flatMap(t => t.eje), ...G.nidos.map(n => [n.x, n.y])], [px, py] = pos[Math.floor(r() * pos.length)];
     impacto((px + gauss(r) * P.sigma / MPP) * AN.X, (py + gauss(r) * P.sigma / MPP) * AN.X, 0.8 + r() * 0.5); }
   for (const f of AN.fx) { f.edad += dt;
-    if (f.tipo === 'bola') { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
+    if (f.tipo === 'bola' && f.edad > 0) { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
     if (f.tipo === 'chispa') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 30 * dt; }
-    if (f.tipo === 'columna') { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
+    if (f.tipo === 'columna' && f.edad > 0) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
+  for (const f of AN.fx) if (f.tipo === 'sprite' && f.edad >= f.vida) fijaSprite(f);
   AN.fx = AN.fx.filter(f => f.edad < f.vida);
   for (const v of AN.veh) { v.t += dt * v.vel / Math.max(1, Math.hypot(v.ruta[2][0] - v.ruta[0][0], v.ruta[2][1] - v.ruta[0][1]));
     if (v.t < 0) continue; const t = Math.min(1, v.t), p = bez(v.ruta, t), q = bez(v.ruta, Math.min(1, t + 0.01)); let ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
@@ -479,12 +501,13 @@ function pintaAnim() {
   const sx = 0.9, sy = 0.55;   // hacia dónde caen las sombras, por unidad de altura
   const mezcla2 = (x, y, r, g, bl, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] += (r - d[i]) * a; d[i + 1] += (g - d[i + 1]) * a; d[i + 2] += (bl - d[i + 2]) * a; };
   const oscurece = (x, y, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] *= 1 - a * 0.62; d[i + 1] *= 1 - a * 0.66; d[i + 2] *= 1 - a * 0.7; };
-  const bolas = AN.fx.filter(f => f.tipo === 'bola').sort((a, b) => a.h - b.h);
+  const bolas = AN.fx.filter(f => f.tipo === 'bola' && f.edad > 0).sort((a, b) => a.h - b.h);
   // 1. sombras del humo: un solo tono, sin acumular (máscara)
   const som = new Uint8Array(w * h);
   for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.15) continue;
     const cx = f.x + f.h * sx, cy = f.y + f.h * sy, R = f.r * 0.95;
     for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue; const q = ((x - cx) ** 2 + (y - cy) ** 2) / (R * R); if (q > 1) continue; const v = Math.round(vis * (1 - q * q) * 255); const i = y * w + x; if (som[i] < v) som[i] = v; } }
+  for (const f of AN.fx) if (f.tipo === 'sprite') pintaSprite(f, d, w, h, som);
   for (let i = 0; i < w * h; i++) if (som[i]) { const a = som[i] / 255 * 0.42; const j = i * 4; d[j] *= 1 - a * 0.85; d[j + 1] *= 1 - a * 0.85; d[j + 2] *= 1 - a * 0.8; }
   // 2. ondas: anillo de polvo claro y suelo iluminado dentro, se abre y se apaga
   for (const f of AN.fx) if (f.tipo === 'onda') { const k = f.edad / f.vida, R = f.R * (1 - (1 - k) ** 2), a = (1 - k) ** 1.5;
@@ -494,6 +517,7 @@ function pintaAnim() {
   for (const v of AN.veh) { if (v.x === undefined) continue; const c = Math.cos(v.ang), s = Math.sin(v.ang);
     for (let a = -3; a <= 3; a++) for (let e = -1.5; e <= 1.5; e++) { const x = Math.round(v.x + c * a - s * e), y = Math.round(v.y + s * a + c * e); oscurece(x + 1, y + 1, 0.4); }
     for (let a = -3; a <= 3; a++) for (let e = -1.5; e <= 1.5; e++) { const x = Math.round(v.x + c * a - s * e), y = Math.round(v.y + s * a + c * e); const borde = Math.abs(a) === 3 || Math.abs(e) > 1; mezcla2(x, y, borde ? 52 : 92, borde ? 56 : 98, borde ? 44 : 78, 1); } }
+  for (const f of AN.fx) if (f.tipo === 'sprite') pintaSprite(f, d, w, h, null);
   // 4. humo: bola sombreada (luz del noroeste), borde tramado en píxeles; el hollín oscuro se aclara con el tiempo
   for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.05) continue; const R = f.r;
     for (let y = Math.floor(f.y - R); y <= f.y + R; y++) for (let x = Math.floor(f.x - R); x <= f.x + R; x++) { const dx = (x - f.x) / R, dy = (y - f.y) / R, q = dx * dx + dy * dy; if (q > 1) continue;
@@ -531,7 +555,7 @@ function dibuja() {
 
 /* ---------- controles ---------- */
 let tGen = 0;
-for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo'].includes(k)) return; clearTimeout(tGen); tGen = setTimeout(genera, 120); };
+for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo', 'fxpl', 'fxesc'].includes(k)) return; clearTimeout(tGen); tGen = setTimeout(genera, 120); };
 for (const [k] of CAPAS) $('c-' + k).onchange = e => { capa[k] = e.target.checked; guarda(); dibuja(); };
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
 document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { zoom = +b.dataset.z; document.querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
