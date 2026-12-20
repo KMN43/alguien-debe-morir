@@ -445,7 +445,7 @@ function fijaSprite(f) { const t = f.t; if (!t.px) return; const fr = t.n - 1, L
 function viento() { const a = P.viento * Math.PI / 180; return [Math.sin(a) * P.vfuerza * 0.9, -Math.cos(a) * P.vfuerza * 0.9]; }
 function impacto(x, y, fuerte = 1) {
   const r = Math.random;
-  if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, P.fxesc * fuerte); for (let k = 0; k < 5; k++) { const a = r() * 6.28; bola({ x: x + Math.cos(a) * 4, y: y + Math.sin(a) * 4, r0: 3, r1: 7 * P.fxesc * 2 * fuerte, crece: 3, h: 2 + r() * 3, sube: 0.4, osc: 0.2, op: 0.5, vida: 9 + r() * 5, edad: -2.6 }); } return; }
+  if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, P.fxesc * fuerte); AN.fx.push({ tipo: 'penacho', x, y, edad: -1.2, vida: 18 + r() * 10, cada: 0, k: 1, esc: P.fxesc * fuerte }); return; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.08, R: 5 * fuerte });
   AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.4, R: 16 * fuerte });
   const n = 14 + (r() * 8 | 0);
@@ -483,8 +483,10 @@ function paso(dt) {
     const pos = [...G.trinch.flatMap(t => t.eje), ...G.nidos.map(n => [n.x, n.y])], [px, py] = pos[Math.floor(r() * pos.length)];
     impacto((px + gauss(r) * P.sigma / MPP) * AN.X, (py + gauss(r) * P.sigma / MPP) * AN.X, 0.8 + r() * 0.5); }
   for (const f of AN.fx) { f.edad += dt;
-    if (f.tipo === 'bola' && f.edad > 0) { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
+    if (f.tipo === 'bola' && f.edad > 0) { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
     if (f.tipo === 'chispa') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 30 * dt; }
+    if (f.tipo === 'penacho' && f.edad > 0) { f.cada -= dt; const k = (1 - f.edad / f.vida) ** 1.5; if (f.cada <= 0) { f.cada = 0.16 + r() * 0.1;
+      const [vx, vy] = viento(); bola({ x: f.x + (r() - .5) * 1.5, y: f.y + (r() - .5) * 1.5, r0: 0.8 * f.esc * 2, r1: (4 + r() * 3) * f.esc * 2, crece: 12 + r() * 4, h: 0.5 + r(), sube: 0.3, osc: 0.3 * k, op: 0.5 * k + 0.08, vida: 12 + r() * 5, vx: vx * 1.5, vy: vy * 1.5, vw: 2.2, suave: 1 }); } }
     if (f.tipo === 'columna' && f.edad > 0) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
   for (const f of AN.fx) if (f.tipo === 'sprite' && f.edad >= f.vida) fijaSprite(f);
   AN.fx = AN.fx.filter(f => f.edad < f.vida);
@@ -521,7 +523,7 @@ function pintaAnim() {
   // 4. humo: bola sombreada (luz del noroeste), borde tramado en píxeles; el hollín oscuro se aclara con el tiempo
   for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.05) continue; const R = f.r;
     for (let y = Math.floor(f.y - R); y <= f.y + R; y++) for (let x = Math.floor(f.x - R); x <= f.x + R; x++) { const dx = (x - f.x) / R, dy = (y - f.y) / R, q = dx * dx + dy * dy; if (q > 1) continue;
-      if (dither(x, y) > vis * (1 - q ** 3) * 1.15) continue;
+      if (dither(x, y) > vis * (f.suave ? (1 - q) * 0.9 : (1 - q ** 3) * 1.15)) continue;
       const nz = Math.sqrt(1 - q), luz = Math.max(0, (-dx * 0.55 - dy * 0.55 + nz * 0.63));   // 0..1
       const t = 0.35 + 0.65 * luz, cl = [228, 224, 214], os = [92, 96, 104], so = [46, 44, 42];
       let rr = os[0] + (cl[0] - os[0]) * t, gg = os[1] + (cl[1] - os[1]) * t, bb = os[2] + (cl[2] - os[2]) * t;
@@ -570,7 +572,7 @@ $('b-estalla').onclick = anima(() => { const vs = G.vehic.length ? G.vehic : [{ 
 $('b-cortina').onclick = anima(cortina);
 $('b-columna').onclick = anima(columna);
 etiquetas();
-window.TR = { AN, impacto, estalla, cortina, columna, genera, inicio, busca, M, get G() { return G; }, P };
+window.TR = { AN, paso, pintaAnim, impacto, estalla, cortina, columna, genera, inicio, busca, M, get G() { return G; }, P };
 if (!location.hash.includes('manual')) inicio();
 }
 </script>
