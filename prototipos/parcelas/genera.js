@@ -67,8 +67,9 @@ export function genera(version, P, semilla) {
 }
 
 // de la red de caminos a parcelas (sirve también con caminos reales de OpenStreetMap)
-export function reparte(caminos, P, r, W, H, esCampo = () => true) {
-  let bloques = [[[0, 0], [W, 0], [W, H], [0, H]]];
+/* inicio: polígonos de partida (las zonas de cultivo de OpenStreetMap); si no, todo el rectángulo */
+export function reparte(caminos, P, r, W, H, esCampo = () => true, inicio = null) {
+  let bloques = inicio?.length ? inicio.map(b => G.area(b) < 0 ? b.slice().reverse() : b) : [[[0, 0], [W, 0], [W, H], [0, H]]];
   for (const c of caminos) bloques = bloques.flatMap(b => G.partePorLinea(b, c.pts));
   bloques = bloques.filter(b => Math.abs(G.area(b)) > 30 && esCampo(b));
 
