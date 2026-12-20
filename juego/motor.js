@@ -149,7 +149,7 @@ const IA = {
     /* ayudar */
     if (p.mano.includes('medicinas')) {
       const q = otros.filter(q => q.inf && (q.i === p.amor || p.meta === 'heroe' || p.mano.filter(c => c === 'medicinas').length > 1 && !psico))[0];
-      if (q) return { a: 'dar', c: 'medicinas', j: q.i };
+      if (q) return { a: 'usar', c: 'medicinas', j: q.i };
     }
     /* trucos, al más sospechoso que no conozca */
     const duda = otros.filter(q => !p.sabe[q.i]).sort((a, b) => p.sosp[b.i] - p.sosp[a.i])[0];
@@ -247,12 +247,14 @@ async function jugar(G, ui) {
   };
   /* aviso al momento para todas las pantallas, sin esperar a nadie (recuentos en directo) */
   const vivo = (t, d) => { try { ui.vivo?.(t, d); } catch {} };
+  const necesita = (q, c) => c === 'vendas' ? q.vida < AJUSTES.vida : c === 'medicinas' && q.inf;
   /* Cartas fuera de turno: curarse y poner piezas en el vehículo, salvo en combate o con la defensa activa */
   const LIBRE_NO = ['aportar', 'robo', 'saqueo', 'noche', 'huida', 'fin'];
   ui.libre = async (i, x) => {
     const p = G.jug[i]; if (!p?.vivo || G.fin || LIBRE_NO.includes(G.fase) || !x) return false;
-    const ok = x.a === 'poner' ? faltan(G).includes(x.c) && p.mano.includes(x.c) : x.a === 'usar' && (x.c === 'vendas' ? p.vida < AJUSTES.vida : x.c === 'medicinas' && p.inf) && p.mano.includes(x.c);
-    if (!ok) return false; await accion(p, { a: x.a, c: x.c }); return true;
+    const q = x.j != null ? G.jug[x.j] : p;
+    const ok = x.a === 'poner' ? faltan(G).includes(x.c) && p.mano.includes(x.c) : x.a === 'usar' && q?.vivo && necesita(q, x.c) && p.mano.includes(x.c);
+    if (!ok) return false; await accion(p, { a: x.a, c: x.c, j: x.a === 'usar' && q !== p ? q.i : null }); return true;
   };
 
   async function muere(p, causa) {
@@ -301,12 +303,18 @@ async function jugar(G, ui) {
     } else if (x.a === 'grupo' && sobra(G, x.c) && !(SOBRAS[x.c].base && G.base >= AJUSTES.base) && quita(p, x.c)) {
       G.hoy.ola += SOBRAS[x.c].ola || 0; G.hoy.calle += SOBRAS[x.c].calle || 0; G.base = Math.min(AJUSTES.base, G.base + (SOBRAS[x.c].base || 0)); sospecha(G, p.i, -0.12);
       await ev('grupo', { p, c: x.c });
+    } else if (x.a === 'dar' && CARTAS[x.c]?.t === 'cura') {
+      if (q?.vivo) await accion(p, { a: 'usar', c: x.c, j: q.i });
     } else if (x.a === 'dar' && q?.vivo && q !== p && quita(p, x.c)) {
       q.mano.push(x.c); q.sosp[p.i] = clamp(q.sosp[p.i] - 0.3); sospecha(G, p.i, -0.06, [q.i]); await ev('dar', { p, q, c: x.c });
-      if (x.c === 'medicinas' && q.bot && q.inf) await accion(q, { a: 'usar', c: 'medicinas' });
     } else if (x.a === 'usar') {
-      if (x.c === 'medicinas' && p.inf && quita(p, x.c)) { p.inf = false; await ev('cura', { p }); }
-      else if (x.c === 'vendas' && p.vida < AJUSTES.vida && quita(p, x.c)) { p.vida++; await ev('venda', { p }); }
+      /* las curas: a uno mismo o directamente a otro (nunca se pasa la carta) */
+      const o = CARTAS[x.c]?.t === 'cura' ? (q ?? p) : null;
+      if (o && o.vivo && necesita(o, x.c) && quita(p, x.c)) {
+        if (x.c === 'medicinas') { o.inf = false; o.dias = 0; } else o.vida++;
+        if (o !== p) { o.sosp[p.i] = clamp(o.sosp[p.i] - 0.3); sospecha(G, p.i, -0.08, [o.i]); }
+        await ev(x.c === 'medicinas' ? 'cura' : 'venda', { p, q: o });
+      }
       else if (x.c === 'plano' && x.l != null && quita(p, x.c)) { (p.visto ||= {})[x.l] = G.mazos[x.l].slice(); await ev('plano', { p, l: x.l, cs: G.mazos[x.l].slice() }); }
       else if (x.c === 'whisky' && q?.vivo && quita(p, x.c)) { await ev('whisky', { p, q, cs: q.mano.slice() }); if (p.bot) p.sosp[q.i] = clamp(p.sosp[q.i] + (q.mano.some(c => faltan(G).includes(c)) ? 0.4 : -0.12)); p.sabe[q.i] = 1; }
       else if (x.c === 'diario' && q?.vivo && quita(p, x.c)) { await ev('diario', { p, q }); if (p.bot) p.sosp[q.i] = q.meta === 'psicopata' ? 1 : q.meta === 'heroe' ? 0.05 : clamp(p.sosp[q.i] - 0.1); p.sabe[q.i] = 1; }
@@ -315,7 +323,7 @@ async function jugar(G, ui) {
       q.sosp[p.i] = clamp(q.sosp[p.i] + 0.18); sospecha(G, p.i, 0.02, [q.i]); await ev('acusar', { p, q });
     } else if (x.a === 'pedir' && p.inf && !p.pidioMed) {
       p.pidioMed = true; await ev('pedir', { p });
-      for (const o of vivos(G)) if (o !== p && o.mano.includes('medicinas') && await pide(o, 'pedir', p)) { await accion(o, { a: 'dar', c: 'medicinas', j: p.i }); return; }
+      for (const o of vivos(G)) if (o !== p && o.mano.includes('medicinas') && await pide(o, 'pedir', p)) { await accion(o, { a: 'usar', c: 'medicinas', j: p.i }); return; }
       await ev('nadie', { p });
     } else if (x.a === 'trato' && p.mano.includes('correa') && !p.pidioHoy) {
       p.pidioHoy = p.exigio = true; G.correaSabida = p.i; await ev('trato', { p });
@@ -421,6 +429,9 @@ async function jugar(G, ui) {
       }
     }
 
+    /* si no queda nadie con vida, no hay base que defender */
+    if (!vivos(G).length) { acaba('muertos', []); break; }
+
     /* 6. Noche */
     G.fase = 'noche';
     const dz = d6(G), fuerza = Math.max(0, ola(G) + dz), queda = enBase.filter(p => p.vivo), total = suma + presencia(G, queda), dif = fuerza - total;
@@ -430,8 +441,9 @@ async function jugar(G, ui) {
     await ev('noche', { dz, fuerza, total, dif, rotas, barricada: G.barricada.map(x => ({ ...x })) });
     if (dif > 0) {
       G.base -= dif; await ev('base', { dif });
-      if (queda.length) await herir(queda[G.r() * queda.length | 0], 'base');
+      /* si cae, se acaba en el acto: no hace falta herir a nadie ni seguir */
       if (G.base <= 0) { G.base = 0; await ev('cae'); acaba('cae', []); break; }
+      if (queda.length) await herir(queda[G.r() * queda.length | 0], 'base');
     }
     /* 7. Amanecer: la infección avanza cada dos noches */
     G.fase = 'amanecer';

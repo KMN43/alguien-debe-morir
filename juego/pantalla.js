@@ -157,14 +157,29 @@ document.querySelectorAll('[data-cierra]').forEach(b => b.onclick = () => b.clos
 /* Qué se puede hacer ahora con cada carta: la etiqueta amarilla la marca como jugable. */
 /* Fuera de turno (fase 3): curarse y poner piezas valen siempre, salvo en combate o con la defensa activa */
 const NO_LIBRE = ['aportar', 'robo', 'saqueo', 'noche', 'huida', 'fin'];
-const libre = c => !!G && !G.fin && yo?.vivo && !cur?.mano && !NO_LIBRE.includes(G.fase) && (A.faltan(G).includes(c) || c === 'vendas' && yo.vida < A.AJUSTES.vida || c === 'medicinas' && yo.inf);
-function hazLibre(c) { const x = A.faltan(G).includes(c) ? { a: 'poner', c } : { a: 'usar', c }; if (RED) api('libre', { x }); else motorUI?.libre?.(YO, x); }
+const necesita = (q, c) => q?.vivo && (c === 'vendas' ? q.vida < A.AJUSTES.vida : c === 'medicinas' && q.inf);
+/* a quién puede curar esta carta: a ti primero y luego a los demás que lo necesiten */
+const curables = c => CARTAS[c]?.t === 'cura' ? A.vivos(G).filter(q => necesita(q, c)).sort((x, y) => (y.i === YO) - (x.i === YO)) : [];
+const libre = c => !!G && !G.fin && yo?.vivo && !cur?.mano && !NO_LIBRE.includes(G.fase) && (A.faltan(G).includes(c) || curables(c).length > 0);
+/* fuera de turno nada se juega de un toque: siempre sale la confirmación, y al aceptar, el aviso de que está hecho */
+function hazLibre(c) {
+  const pieza = A.faltan(G).includes(c), qs = pieza ? [] : curables(c), h = $('hcarta');
+  const ops = pieza ? [{ t: 'Ponerla en el vehículo', k: 'r', x: { a: 'poner', c } }]
+    : qs.map(q => ({ q, x: { a: 'usar', c, j: q.i === YO ? null : q.i } }));
+  $('hcarta-t').firstChild.textContent = (pieza ? 'PONER EN EL VEHÍCULO' : c === 'vendas' ? 'USAR LAS VENDAS' : 'USAR LAS MEDICINAS') + ' ';
+  $('hcarta-c').innerHTML = `<img src="${cartaURL(c)}" alt="${nom(c)}"><div class="que"><p>${pieza ? `¿Pones ${min(c)} en el vehículo? Ya no podrás usarla para otra cosa.` : `¿A quién ${c === 'vendas' ? 'vendas (recupera 1 vida)' : 'curas la infección'}?`}</p><div class="bots">${ops.map((o, i) => o.q ? `<button class="cara" data-i="${i}">${img(cara(o.q.of))}${o.q.i === YO ? 'Curarte' : 'Curar ' + a(o.q)}</button>` : `<button class="ticket r" data-i="${i}">${o.t}</button>`).join('')}<button class="ticket p" data-i="-1">Cancelar</button></div></div>`;
+  h.hidden = false;
+  $('hcarta-c').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; h.hidden = true; const o = ops[+b.dataset.i]; if (!o) return;
+    if (!libre(c) || !yo.mano.includes(c)) { eco('Ya no se puede usar ahora.'); return; }
+    if (RED) api('libre', { x: o.x }); else motorUI?.libre?.(YO, o.x);
+    eco(pieza ? `✓ Puesto en el vehículo: ${min(c)}.` : o.q.i === YO ? `✓ Usas ${min(c)}.` : `✓ Usas ${min(c)} con ${el(o.q)}.`); };
+}
 function verbo(c, i) {
   if (!cur?.mano) return libre(c) ? (A.faltan(G).includes(c) ? 'PONER' : 'CURAR') : null;
   if (cur.mano(i) === false) return null;
   if (cur.fase === 'dia') { const t = CARTAS[c].t;
     if (A.faltan(G).includes(c)) return 'PONER'; if (A.sobra(G, c)) return 'AL GRUPO';
-    if (c === 'medicinas' && yo.inf) return 'CURAR'; if (c === 'vendas' && yo.vida < A.AJUSTES.vida) return 'CURAR';
+    if (CARTAS[c].t === 'cura' && curables(c).length) return 'CURAR';
     return t === 'truco' ? 'USAR' : null; }
   if (cur.fase === 'aportar') return 'DEFENSA +' + A.def(c);
   if (cur.fase === 'pelea') return 'GASTAR +' + (CARTAS[c].d || 0);
@@ -335,13 +350,14 @@ const PIDE = {
       const c = v.c, t = CARTAS[c].t, o = [];
       if (f.includes(c)) o.push({ t: 'Ponerla en el vehículo', v: 'poner' });
       if (A.sobra(G, c)) o.push({ t: `${A.SOBRAS[c].n}, para todos`, v: 'grupo', no: !!A.SOBRAS[c].base && G.base >= A.AJUSTES.base });
-      if (c === 'medicinas') o.push({ t: 'Curarte', v: 'usar', no: !yo.inf });
-      if (c === 'vendas') o.push({ t: 'Recuperar una vida', v: 'usar', no: yo.vida >= A.AJUSTES.vida });
+      /* las curas se usan directamente: en ti o en quien lo necesite; no se dan */
+      if (t === 'cura') { o.push({ t: c === 'vendas' ? 'Curarte (+1 vida)' : 'Curarte la infección', v: 'usar', no: !necesita(yo, c) }); for (const q of otros(q => necesita(q, c))) o.push({ j: q.i, t: 'Curar ' + a(q), v: 'cura' + q.i }); }
       if (t === 'truco') o.push({ t: 'Usarla', v: 'usar' });
-      if (otros().length) o.push({ t: 'Dársela a alguien', k: 'p', v: 'dar' });
+      if (otros().length && t !== 'cura') o.push({ t: 'Dársela a alguien', k: 'p', v: 'dar' });
       o.push({ t: 'Volver', k: 'p', v: 0 });
       const x = await elige(`${nom(c)}. ${texto(c)}.${c === 'correa' && f.includes(c) ? '\nSi la pones ya, pierdes la baza para negociar tu plaza.' : ''}`, o, { foto: obj(c) });
       if (!x) continue;
+      if (typeof x === 'string' && x.startsWith('cura')) return { a: 'usar', c, j: +x.slice(4) };
       if (x === 'dar') { const j = await quien(`¿A quién le das: ${min(c)}?`, otros()); if (j == null) continue; return { a: 'dar', c, j }; }
       if (x === 'usar' && c === 'plano') { const l = await elige('¿Qué mazo quieres mirar? Toca un lugar del plano.', [{ t: 'Volver', k: 'p', v: null }], { mapa: i => cur.fin(i) }); if (l == null) continue; return { a: 'usar', c, l }; }
       if (x === 'usar' && t === 'truco') { const j = await quien(c === 'whisky' ? '¿A quién invitas a beber?' : '¿De quién es el diario que lees?', otros()); if (j == null) continue; return { a: 'usar', c, j }; }
@@ -350,7 +366,7 @@ const PIDE = {
   },
   sonsacar: () => quien('¿A quién le sonsacas una carta?\nVerás una de su mano al azar.', otros(p => p.mano.length), 'A nadie'),
   curar: () => elige('¿A quién intentas curar? Necesitas un 4 o más.', [...A.vivos(G).filter(p => p.inf).map(p => ({ j: p.i, v: p.i })), { t: 'A nadie', k: 'p', v: null }], { p: yo }),
-  pedir: (p, q) => elige(`${El(q)} te pide medicinas.\nNadie sabe que las tienes.`, [{ t: 'Dárselas', v: true }, { t: 'Callarte', k: 'p', v: false }], { p: q }),
+  pedir: (p, q) => elige(`${El(q)} te pide medicinas.\nNadie sabe que las tienes.`, [{ t: 'Curarle', v: true }, { t: 'Callarte', k: 'p', v: false }], { p: q }),
   async voto(p, k) {
     const s = new Set(), vv = A.vivos(G), quedan = G.mazos.some(m => m.length); lugarSel = null;
     /* cada cambio cuenta en el recuento en directo de todos, sin decir de quién es */
@@ -397,8 +413,8 @@ const EV = {
   async grupo({ p, c }) { di(`${mio(p) ? 'Usas' : El(p) + ' usa'} para todos: ${min(c)}. ${A.SOBRAS[c].n}.\n${A.SOBRAS[c].x}.`, { p }); await pausa(1800); },
   async hallada({ p, c }) { di(`Al registrar el cuerpo ${de(p)} aparece: ${min(c)}. Va directa al vehículo.`, { foto: obj(c) }); await sigue(null); },
   async dar({ p, q, c }) { di(mio(p) ? `Le das ${a(q)}: ${min(c)}.` : mio(q) ? `${El(p)} te da: ${min(c)}.` : `${El(p)} le da una carta ${a(q)}.`, { p }); await pausa(1400); },
-  async cura({ p }) { di(mio(p) ? 'Te has curado la infección.' : `${El(p)} usa medicinas y se cura.`, { p }); await pausa(1200); },
-  async venda({ p }) { di(mio(p) ? 'Recuperas una vida.' : `${El(p)} se venda y recupera una vida.`, { p }); await pausa(1200); },
+  async cura({ p, q = p }) { di(q.i === p.i ? (mio(p) ? 'Te has curado la infección.' : `${El(p)} usa medicinas y se cura.`) : mio(p) ? `Curas la infección ${a(q)}.` : mio(q) ? `${El(p)} te cura la infección.` : `${El(p)} cura la infección ${a(q)}.`, { p }); await pausa(1200); },
+  async venda({ p, q = p }) { di(q.i === p.i ? (mio(p) ? 'Te vendas: recuperas una vida.' : `${El(p)} se venda y recupera una vida.`) : mio(p) ? `Vendas ${a(q)}: recupera una vida.` : mio(q) ? `${El(p)} te venda: recuperas una vida.` : `${El(p)} venda ${a(q)}: recupera una vida.`, { p }); await pausa(1200); },
   async plano({ p, l, cs }) { if (mio(p)) { di(`En el mazo de ${LUGARES[l].n} hay: ${lista(cs.map(min)) || 'nada'}.`, { foto: obj('plano') }); await sigue(null); } else { di(`${El(p)} estudia un plano: ${LUGARES[l].n}.`, { p }); await pausa(1300); } },
   async whisky({ p, q, cs }) { if (mio(p)) { notas[q.i] = 'Le viste: ' + (lista(cs.map(min)) || 'nada'); di(`Con dos copas, ${el(q)} te enseña todo: ${lista(cs.map(min)) || 'nada'}.`, { p: q }); await sigue(null); } else { di(mio(q) ? `${El(p)} te invita a whisky. Te ha visto toda la mano.` : `${El(p)} emborracha ${a(q)} y le mira la mano.`, { p }); await pausa(1600); } },
   async diario({ p, q }) { if (mio(p)) { notas[q.i] = METAS[q.meta].n; di(`Lees el diario ${de(q)}. Es ${METAS[q.meta].n.toLowerCase()}.${q.amor != null ? ` Su amor: ${mio(G.jug[q.amor]) ? 'tú' : el(G.jug[q.amor])}.` : ''}`, { p: q }); await sigue(null); } else { di(mio(q) ? `${El(p)} ha leído tu diario. Conoce tu objetivo.` : `${El(p)} lee el diario ${de(q)}.`, { p }); await pausa(1600); } },

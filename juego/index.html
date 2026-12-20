@@ -174,6 +174,12 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 #voz>img{width:40px;flex:none;box-shadow:0 0 0 2px var(--arena2)}#voz .d{width:40px;box-shadow:none}
 #voz p+p{margin-top:2px}#voz p+p{color:var(--arena2)}
 #ops{display:flex;flex-wrap:wrap;gap:8px}
+.hoja.confirma{top:auto;max-height:calc(100% - 80px - var(--sat))}
+#hcarta-c{display:flex;gap:12px;padding:12px 14px 14px;align-items:flex-start}
+#hcarta-c>img{width:96px;flex:none;image-rendering:pixelated}
+#hcarta-c .que{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+#hcarta-c .que p{margin:0}
+#hcarta-c .bots{display:flex;flex-wrap:wrap;gap:8px}
 #ops .ticket{min-height:38px;padding:0 10px}
 /* el botón que hace avanzar: siempre el mismo aspecto, a lo ancho y al final */
 #ops .seguir{order:9;flex:1 0 100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--rojo);color:var(--crema);border:2px solid var(--crema);box-shadow:0 0 0 2px var(--tinta),4px 4px 0 2px #000a;animation:llama 1.4s steps(2) infinite}
@@ -273,6 +279,7 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
 <section class="hoja sheet" id="hdiario" hidden><div class="tit">LO QUE HA PASADO <button data-cierra>✕</button></div><div id="diario"></div></section>
 <section class="hoja sheet" id="hayuda" hidden><div class="tit">CÓMO SE JUEGA <button data-cierra>✕</button></div><div class="ayuda" id="ayuda"></div><p id="medidas" style="margin:0;padding:0 14px 8px;font-size:13px;color:var(--metal)"></p><div style="padding:0 14px 12px"><button class="ticket p" id="salir">Dejar la partida</button></div></section>
 <section class="hoja sheet" id="hfurgo" hidden><div class="tit">EL VEHÍCULO <button data-cierra>✕</button></div><div id="furgo"></div></section>
+<section class="hoja sheet confirma" id="hcarta" hidden><div class="tit" id="hcarta-t">USAR CARTA <button data-cierra>✕</button></div><div id="hcarta-c"></div></section>
 <section class="hoja sheet" id="hrefugio" hidden><div class="tit">EL REFUGIO <button data-cierra>✕</button></div><div id="refugio"></div></section>
 <div id="lupa" hidden><img alt=""><span class="verbo" hidden></span></div>
 <div id="fin" hidden role="dialog" aria-label="Final de la partida"></div>

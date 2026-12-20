@@ -8,7 +8,14 @@ let fallos = 0, votos = 0, vacios = 0; const falla = (s, t) => { if (fallos++ < 
     for (let s = 0; s < N; s++) {
       const G = A.nueva({ n, semilla: s * 7919 + n });
       if (new Set(G.mazos.map(m => m.length)).size > 1) falla(s, 'el tamaño del mazo delata la correa');
-      const ev = t => {
+      let cayo = false;
+      const ev = (t, d) => {
+        /* sin nadie vivo no se defiende la base; caída la base, no pasa nada más */
+        if (t === 'noche' && !A.vivos(G).length) falla(s, 'se defiende la base sin nadie vivo');
+        if (cayo && t !== 'fin') falla(s, 'sigue la partida tras caer la base: ' + t);
+        if (t === 'cae') cayo = true;
+        /* las curas no se dan: se usan sobre quien las necesita */
+        if (t === 'dar' && A.CARTAS[d.c]?.t === 'cura') falla(s, 'se da una carta de cura');
         /* la IA no va en grupo a un lugar casi vacío si hay otros con cartas (la votación es antes de salir) */
         if (t === 'votado') { votos++; if (G.mazos[G.lugar].length <= 1 && Math.max(...G.mazos.map(m => m.length)) >= 3) vacios++; }
         if (G.base > A.AJUSTES.base) falla(s, 'base por encima del máximo');

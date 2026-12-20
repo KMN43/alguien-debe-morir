@@ -83,7 +83,7 @@ function crearSala(A, ficha) {
     /* el voto mientras se elige, para el recuento en directo */
     provisional(b, h) { if (h && h.abiertas?.get(b.seq) === 'voto') sala.ui?.alVotar?.(h.asiento, b.v); return {}; },
     /* curarse o poner una pieza fuera de turno */
-    libre(b, h) { if (!h || sala.estado !== 'juego' || !sala.ui?.libre) return { ok: false }; const x = b.x && typeof b.x === 'object' ? { a: String(b.x.a), c: String(b.x.c) } : null; sala.ui.libre(h.asiento, x).catch(() => {}); return { ok: true }; },
+    libre(b, h) { if (!h || sala.estado !== 'juego' || !sala.ui?.libre) return { ok: false }; const x = b.x && typeof b.x === 'object' ? { a: String(b.x.a), c: String(b.x.c), j: entero(b.x.j, G?.n ?? 0) ? b.x.j : null } : null; sala.ui.libre(h.asiento, x).catch(() => {}); return { ok: true }; },
     otra(b, h) { if (h && sala.estado === 'fin') vuelveASala(); return {}; },
     terminar() { if (sala.estado !== 'espera') vuelveASala(); return {}; },
     irse(b, h) { if (h && sala.estado === 'espera') { sala.gente.splice(sala.gente.indexOf(h), 1); avisaSala(); } return {}; },
