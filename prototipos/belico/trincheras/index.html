@@ -194,7 +194,14 @@ function genera() {
       refug.push({ x: q.x + nx * 4.5 / MPP * 1.6, y: q.y + ny * 4.5 / MPP * 1.6, bx: q.x, by: q.y, red: r() * 100 < P.red }); }
     for (const e of [0, l]) { const q = en(tr.eje, s, e), sg = e ? 1 : -1; nidos.push({ x: q.x + u[0] * 9 / MPP + q.tx * sg * 6 / MPP, y: q.y + u[1] * 9 / MPP + q.ty * sg * 6 / MPP, red: r() * 100 < P.red }); } }
   for (const p of pfs) for (let m = 0; m < P.mortero; m++) { const dd = (100 + r() * 100) / MPP, ll = (r() - .5) * 120 / MPP; const x = p.x - u[0] * dd + v[0] * ll, y = p.y - u[1] * dd + v[1] * ll, i = Math.round(y) * W + Math.round(x);
-    if (dentro([x, y]) && !M.agua[i] && !M.edificios[i]) morteros.push({ x, y, red: r() * 100 < P.red }); }
+    if (dentro([x, y]) && !M.agua[i] && !M.edificios[i]) morteros.push({ x, y, red: r() * 100 < P.red, pf: p }); }
+  // uniones: ramal corto de la trinchera a cada refugio y nido; senda pisada hasta cada mortero
+  const ramales = [], sendas = [];
+  const cerca = (x, y) => { let b = null, bd = 1e9; for (const tr of trinch) for (const q of tr.linea) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < bd) { bd = d; b = q; } } return b; };
+  for (const f of refug) { const q = cerca(f.x, f.y); if (q) ramales.push([q, [f.x, f.y]]); }
+  for (const n of nidos) { const q = cerca(n.x, n.y); if (q) ramales.push([q, [(q[0] + n.x) / 2 + (r() - .5), (q[1] + n.y) / 2 + (r() - .5)], [n.x, n.y]]); }
+  for (const mo of morteros) { const q = cerca(mo.x, mo.y); if (!q) continue; const a = [mo.x, mo.y], pts = [a];
+    for (let k = 1; k < 6; k++) { const f = k / 6; pts.push([a[0] + (q[0] - a[0]) * f + gauss(r) * 0.8, a[1] + (q[1] - a[1]) * f + gauss(r) * 0.8]); } pts.push(q); sendas.push(chaikin(pts)); }
   marca('refugios, nidos, morteros');
   // comunicación hacia atrás
   const comu = [];
@@ -222,7 +229,7 @@ function genera() {
   const calles = []; for (let y = 3; y < H - 3; y += 1) for (let x = 3; x < W - 3; x += 1) { const i = y * W + x; if (!M.calle[i]) continue; const o = fuera(x, y); if (o > (P.obst + 20) / MPP && o < (P.obst + 260) / MPP && Math.abs(lado(x, y)) < w) calles.push([x, y]); }
   for (let i = 0; i < P.vehic && calles.length; i++) { const [x, y] = calles[Math.floor(r() * calles.length)]; vehic.push({ x, y, tipo: tipos[Math.floor(r() * tipos.length)], ang: th + (r() - .5) * .6 }); }
   marca('fin');
-  G = { u, v, th, L, pfs, trinch, refug, nidos, morteros, comu, obst, pasos, crat, vehic };
+  G = { u, v, th, L, pfs, trinch, refug, nidos, morteros, ramales, sendas, comu, obst, pasos, crat, vehic };
   $('pf').innerHTML = pfs.map((p, i) => `<option value="${i}">Punto fuerte ${i + 1}</option>`).join('');
   pfSel = Math.min(pfSel, pfs.length - 1); $('pf').value = pfSel;
   const mt = trinch.reduce((a, t) => a + medida(t.linea).pop() * MPP, 0) + comu.reduce((a, c) => a + medida(c).pop() * MPP, 0);
@@ -245,31 +252,72 @@ function trazo(img, pts, col, a, ox = 0, oy = 0, esc = 1, grosor = 1, desp = 0, 
 }
 const C = { hueco: hx('#231b15'), tierra: hx('#f1ead9'), tierraV: hx('#a39477'), sombra: hx('#6b5a45'), pared: hx('#5a4634'), tabla: hx('#7a6248'), zanja: hx('#2e251d'), diente: hx('#c9c4b8'), alambre: hx('#6f685d'), mina: hx('#b3261e'), quemado: hx('#1b1714'), hollin: hx('#2a2622'), red: hx('#55603c'), saco: hx('#a8946a') };
 
+/* ---------- mezcla con el suelo ----------
+   Nada se pinta con color propio: cada elemento solo oscurece (hueco, sombra, hollín) o aclara
+   (tierra removida, polvo) el suelo que tiene debajo. Las capas se combinan con el máximo, no se suman,
+   así las uniones (trinchera con ramal, cráter sobre parapeto) no hacen costura. Las capas «suaves» se
+   difuminan antes de mezclar. */
+function capas(w, h) { const n = w * h; return { w, h, osc: new Float32Array(n), cla: new Float32Array(n), oscS: new Float32Array(n), claS: new Float32Array(n) }; }
+function pon(b, k, X, Y, v) { X = Math.round(X); Y = Math.round(Y); if (X < 0 || Y < 0 || X >= b.w || Y >= b.h) return; const i = Y * b.w + X; if (b[k][i] < v) b[k][i] = v; }
+function disco(b, k, X, Y, R, v, borde = 0.5) { for (let y = Math.floor(-R - 1); y <= R + 1; y++) for (let x = Math.floor(-R - 1); x <= R + 1; x++) { const d = Math.hypot(x, y); if (d <= R) pon(b, k, X + x, Y + y, v * Math.min(1, (R - d) / Math.max(0.01, R * borde) + 0.12)); } }
+function raya(b, k, pts, v, ox, oy, esc, grosor = 1, desp = 0, u = null, salta = null, hueco = 0) {
+  for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1;
+    let nx = -(y1 - y0) / l, ny = (x1 - x0) / l; if (u && nx * u[0] + ny * u[1] < 0) { nx = -nx; ny = -ny; }
+    const n = Math.ceil(l * esc * 1.5) + 1;
+    for (let q = 0; q <= n; q++) { const f = q / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f; if (salta && salta(x, y)) continue;
+      const X = (x - ox) * esc + nx * desp, Y = (y - oy) * esc + ny * desp;
+      if (hueco && hash(Math.round(X), Math.round(Y)) < hueco) continue;
+      if (grosor <= 1) pon(b, k, X, Y, v); else { const g2 = grosor / 2; for (let yy = Math.floor(-g2); yy <= g2; yy++) for (let xx = Math.floor(-g2); xx <= g2; xx++) if (xx * xx + yy * yy <= g2 * g2) pon(b, k, X + xx, Y + yy, v); } } }
+}
+function difumina(a, w, h, r) { if (r < 1) return; const t = new Float32Array(a.length);
+  for (let pas = 0; pas < 2; pas++) {
+    for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += a[o + Math.max(0, Math.min(w - 1, x))];
+      for (let x = 0; x < w; x++) { t[o + x] = s / (2 * r + 1); s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.max(0, Math.min(h - 1, y)) * w + x];
+      for (let y = 0; y < h; y++) { a[y * w + x] = s / (2 * r + 1); s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; } } } }
+// mezcla: el hueco tira a sombra cálida del propio suelo; la tierra removida, al subsuelo calizo
+function mezcla(b, d, rad, grano, gana = 1) {
+  difumina(b.oscS, b.w, b.h, rad); difumina(b.claS, b.w, b.h, rad);
+  const fT = 1 - P.edad * 0.65;
+  for (let i = 0, n = b.w * b.h; i < n; i++) { const o = Math.min(1, Math.max(b.osc[i], b.oscS[i]));
+    let c = Math.min(1, Math.max(b.cla[i], b.claS[i]) * gana) * fT * (1 - o * 0.8); if (!o && !c) continue;
+    if (c) c *= 1 - grano + grano * 2 * hash((i % b.w) >> 1, (i / b.w | 0) >> 1);
+    const j = i * 4, r = d[j], g = d[j + 1], bl = d[j + 2], l = (r + g + bl) / 3;
+    // sombra: el mismo suelo, más oscuro y algo más cálido
+    let R = r + (r * 0.36 - r) * o, G = g + (g * 0.32 - g) * o, B = bl + (bl * 0.28 - bl) * o;
+    // tierra removida: hacia un ocre pálido que sale del propio suelo
+    // siempre más clara que el suelo: sube hacia el blanco y pierde algo de color (caliza, yeso)
+    const tR = r + (247 - r) * 0.5 + (l - r) * 0.25, tG = g + (240 - g) * 0.5 + (l - g) * 0.25, tB = bl + (222 - bl) * 0.5 + (l - bl) * 0.25;
+    R += (tR - R) * c; G += (tG - G) * c; B += (tB - B) * c;
+    d[j] = R; d[j + 1] = G; d[j + 2] = B; } }
+
 /* ---------- vista del mapa entero ---------- */
 function dibujaOp() {
   const [c, g, img] = lienzo(W, H); img.data.set(SUELO);
   if (!G) { g.putImageData(img, 0, 0); return c; }
-  const { u, crat } = G, tierra = C.tierra.map((v, i) => v + (C.tierraV[i] - v) * P.edad), aT = 0.85 - P.edad * 0.45;
-  const hundido = (x, y) => capa.crater && crat.some(k => (x - k.x) ** 2 + (y - k.y) ** 2 < (k.r * 0.9) ** 2);
-  if (G.obst) { const o = G.obst.linea, so = G.obst.s, lo = G.obst.L;
+  const b = capas(W, H), { u, crat } = G, E = (k, pts, v, gr = 1, ds = 0, sl = null, hu = 0) => raya(b, k, pts, v, 0, 0, 1, gr, ds, ds ? u : null, sl, hu);
+  const hundido = (x, y) => capa.crater && crat.some(k => (x - k.x) ** 2 + (y - k.y) ** 2 < (k.r * 0.8) ** 2);
+  const zanja = (pts, hondo, tierra) => { E('claS', pts, 0.16, 5, 0, hundido); E('oscS', pts, hondo * 0.35, 1, 0, hundido); E('cla', pts, tierra, 1, 1, hundido); E('claS', pts, tierra * 0.7, 1, 2, hundido); E('cla', pts, tierra * 0.55, 1, -1, hundido); E('osc', pts, hondo, 1, 0, hundido); };
+  if (G.obst && capa.obst) { const o = G.obst.linea, so = G.obst.s, lo = G.obst.L;
     const libre = (x, y) => { const i = Math.round(y) * W + Math.round(x); return M.agua[i] || M.edificios[i] || G.pasos.some(p => Math.hypot(p.x - x, p.y - y) < 2.5); };
-    if (capa.minas && P.minas) { for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 1.3) { const q = en(tr.eje, s, t); for (let a = 8 / MPP; a < (8 + P.minas) / MPP; a += 1.3) { const h = hash(Math.round(t * 7), Math.round(a * 7)); if (h < 0.05) pinta(img, q.x + u[0] * a + (h - .025) * 30, q.y + u[1] * a, C.mina, 0.35); } } } }
-    if (capa.obst) {
-      trazo(img, o, C.zanja, 0.95, 0, 0, 1, 1, 0, null, libre); trazo(img, o, C.zanja, 0.6, 0, 0, 1, 1, 1, u, libre);
-      trazo(img, o, tierra, aT, 0, 0, 1, 1, -1, u, libre);
-      for (let f = 0; f < P.dientes; f++) { const d0 = -2.2 - f * 0.75; for (let t = (f % 2) * 0.7; t < lo; t += 1.4) { const q = en(o, so, t); const x = q.x - u[0] * (2.2 + f * 0.75), y = q.y - u[1] * (2.2 + f * 0.75); if (!libre(x, y)) pinta(img, x, y, C.diente, 0.9); } }
-      if (+P.alambre) { const off = P.obst / MPP * 0.45; for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 1) if ((t | 0) % 2 === 0) { const q = en(tr.eje, s, t); pinta(img, q.x + u[0] * (off + 3), q.y + u[1] * (off + 3), C.alambre, 0.8); } } }
-      for (const p of G.pasos) for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) pinta(img, p.x + a, p.y + b, C.diente, 1);
-    }
+    E('osc', o, 0.62, 1, 0, libre); E('cla', o, 0.5, 1, -1, libre); E('claS', o, 0.12, 4, 0, libre);
+    for (let f = 0; f < P.dientes; f++) for (let t = (f % 2) * 0.7; t < lo; t += 1.4) { const q = en(o, so, t), x = q.x - u[0] * (2.2 + f * 0.75), y = q.y - u[1] * (2.2 + f * 0.75); if (!libre(x, y)) pon(b, 'cla', x, y, 0.42); }
+    if (+P.alambre) { const off = P.obst / MPP * 0.45 + 3; for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 1) if ((t | 0) % 2 === 0) { const q = en(tr.eje, s, t); pon(b, 'osc', q.x + u[0] * off, q.y + u[1] * off, 0.22); } } }
+    for (const p of G.pasos) for (const [a, d] of [[-1, 0], [1, 0], [0, 0]]) pon(b, 'osc', p.x + a, p.y + d, 0.5);
+    if (capa.minas && P.minas) for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 1.3) { const q = en(tr.eje, s, t); for (let a = 8 / MPP; a < (8 + P.minas) / MPP; a += 1.3) if (hash(Math.round(t * 7), Math.round(a * 7)) < 0.05) pon(b, 'osc', q.x + u[0] * a, q.y + u[1] * a, 0.15); } }
   }
-  if (capa.comu) for (const cm of G.comu) { trazo(img, cm, tierra, aT * 0.8, 0, 0, 1, 1, 1, u, hundido); trazo(img, cm, tierra, aT * 0.6, 0, 0, 1, 1, -1, u, hundido); trazo(img, cm, C.hueco, 0.9, 0, 0, 1, 1, 0, null, hundido); }
-  // trinchera: parapeto ancho hacia el enemigo, parados detrás, la sombra de la pared y el hueco
-  if (capa.trinch) for (const tr of G.trinch) { trazo(img, tr.linea, tierra, aT * 0.8, 0, 0, 1, 1, 2, u, hundido); trazo(img, tr.linea, tierra, aT, 0, 0, 1, 1, 1, u, hundido); trazo(img, tr.linea, tierra, aT * 0.65, 0, 0, 1, 1, -1, u, hundido); trazo(img, tr.linea, C.hueco, 0.95, 0, 0, 1, 1, 0, null, hundido); }
-  if (capa.refug) for (const f of G.refug) { pinta(img, f.x, f.y, C.pared, 0.95); pinta(img, f.x + 1, f.y, C.pared, 0.95); pinta(img, f.x, f.y + 1, C.pared, 0.8); if (capa.red && f.red) pinta(img, f.x + 1, f.y + 1, C.red, 0.7); }
-  if (capa.nidos) for (const n of G.nidos) { for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pinta(img, n.x + a, n.y + b, tierra, aT); pinta(img, n.x, n.y, C.hueco, 1); }
-  if (capa.morteros) for (const m of G.morteros) { for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pinta(img, m.x + a, m.y + b, tierra, aT * 0.8); pinta(img, m.x, m.y, C.pared, 1); }
-  if (capa.crater) for (const k of crat) { const R = Math.max(0.6, k.r); for (let y = -R - 1; y <= R + 1; y++) for (let x = -R - 1; x <= R + 1; x++) { const dd = Math.hypot(x, y); if (dd <= R * 0.55) pinta(img, k.x + x, k.y + y, C.zanja, 0.9); else if (dd <= R + 0.6) pinta(img, k.x + x, k.y + y, tierra, aT * 0.9); } }
-  if (capa.vehic) for (const ve of G.vehic) { const ax = Math.cos(ve.ang), ay = Math.sin(ve.ang); for (let t = -1; t <= 1; t++) pinta(img, ve.x + ay * t, ve.y - ax * t, C.quemado, 1); pinta(img, ve.x + 1, ve.y + 1, C.hollin, 0.5); }
+  if (capa.morteros) for (const sd of G.sendas) E('cla', sd, 0.22, 1, 0, null, 0.35);
+  if (capa.comu) for (const cm of G.comu) zanja(cm, 0.62, 0.45);
+  if (capa.trinch) { for (const rm of G.ramales) zanja(rm, 0.6, 0.4); for (const tr of G.trinch) zanja(tr.linea, 0.8, 0.75); }
+  if (capa.refug) for (const f of G.refug) { const k = capa.red && f.red ? 0.45 : 1; disco(b, 'cla', f.x, f.y, 1.2, 0.5 * k); pon(b, 'osc', f.x, f.y, 0.55 * k); }
+  if (capa.nidos) for (const n of G.nidos) { const k = capa.red && n.red ? 0.45 : 1; disco(b, 'cla', n.x, n.y, 1.6, 0.6 * k); pon(b, 'osc', n.x, n.y, 0.8 * k); }
+  if (capa.morteros) for (const m of G.morteros) { const k = capa.red && m.red ? 0.45 : 1; disco(b, 'cla', m.x, m.y, 1.5, 0.5 * k); pon(b, 'osc', m.x, m.y, 0.65 * k); }
+  if (capa.crater) for (const k of crat) { const R = k.r;
+    disco(b, 'claS', k.x, k.y, Math.max(1.5, R * 2.2), 0.3, 1);   // polvo y tierra proyectada
+    if (R < 1.3) { pon(b, 'osc', k.x, k.y, 0.35 + R * 0.3); continue; }   // los pequeños, un solo punto: a esta escala no hay borde
+    disco(b, 'cla', k.x, k.y, R + 0.4, 0.45, 0.3); disco(b, 'osc', k.x, k.y, R * 0.6, 0.75, 1); }
+  if (capa.vehic) for (const ve of G.vehic) { const ax = Math.cos(ve.ang), ay = Math.sin(ve.ang); disco(b, 'oscS', ve.x, ve.y, 3.5, 0.55, 1); for (let t = -1; t <= 1; t++) pon(b, 'osc', ve.x + ay * t, ve.y - ax * t, 0.9); }
+  mezcla(b, img.data, 1, 0.2);
   g.putImageData(img, 0, 0); return c;
 }
 
@@ -278,39 +326,69 @@ function dibujaTac() {
   const Z = MPP / TAC, TW = 888, TH = 497, [c, g, img] = lienzo(TW, TH);
   const p = G?.pfs[pfSel]; if (!p) return c;
   const ox = p.x - TW / Z / 2, oy = p.y - TH / Z / 2, d = img.data;
-  // suelo: el color del mapa con grano fino y surcos
   // el color del mapa, suavizado (bilineal) y con grano, para que no se vean los píxeles grandes
   const px = (x, y, k) => SUELO[(Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))) * 4 + k];
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const fx = ox + x / Z - .5, fy = oy + y / Z - .5, mx = Math.floor(fx), my = Math.floor(fy), ax = fx - mx, ay = fy - my, i = (y * TW + x) * 4;
     const n = 1 + (hash(x >> 1, y >> 1) - .5) * 0.12 + (hash(x >> 3, y >> 3) - .5) * 0.07;
     for (let k = 0; k < 3; k++) d[i + k] = ((px(mx, my, k) * (1 - ax) + px(mx + 1, my, k) * ax) * (1 - ay) + (px(mx, my + 1, k) * (1 - ax) + px(mx + 1, my + 1, k) * ax) * ay) * n;
     d[i + 3] = 255; }
-  const { u, crat } = G, tierra = C.tierra.map((v, i) => v + (C.tierraV[i] - v) * P.edad), aT = 0.9 - P.edad * 0.4, m = x => x / TAC;   // metros → píxeles tácticos
-  const hundido = (x, y) => capa.crater && crat.some(k => (x - k.x) ** 2 + (y - k.y) ** 2 < (k.r * 0.85) ** 2);
-  const T = (pts, col, a, grosor, desp, salta) => trazo(img, pts, col, a, ox, oy, Z, grosor, desp, desp ? u : null, salta);
+  const { u, v, crat } = G, m = x => x / TAC, b = capas(TW, TH);   // m: metros → píxeles tácticos
+  const A = (x, y) => [(x - ox) * Z, (y - oy) * Z], vis = ([X, Y], r = 40) => X > -r && Y > -r && X < TW + r && Y < TH + r;
+  const hundido = (x, y) => capa.crater && crat.some(k => (x - k.x) ** 2 + (y - k.y) ** 2 < (k.r * 0.75) ** 2);
+  const E = (k, pts, val, gr, ds = 0, sl = null, hu = 0) => raya(b, k, pts, val, ox, oy, Z, gr, ds, ds ? u : null, sl, hu);
+  // zanja: pisadas alrededor, parapeto ancho hacia el enemigo, parados detrás, paredes, fondo con tablas
+  function zanja(pts, ancho, parapeto) {
+    E('claS', pts, 0.2, m(ancho + parapeto * 2 + 5), 0, hundido);
+    E('claS', pts, 0.85, m(parapeto), m(ancho / 2 + parapeto / 2 + 0.2), hundido);
+    E('claS', pts, 0.5, m(parapeto * 0.6), -m(ancho / 2 + parapeto * 0.3 + 0.2), hundido);
+    E('oscS', pts, 0.22, m(1.2), m(ancho / 2 + parapeto + 0.7), hundido);
+    E('osc', pts, 0.5, m(ancho + 0.6), 0, hundido);
+    E('osc', pts, 0.82, m(ancho), 0, hundido);
+    E('osc', pts, 0.95, m(0.3), m(ancho / 2 - 0.15), hundido);   // sombra al pie de la pared del parapeto
+    for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) * MPP, nx = -(y1 - y0) * MPP / l, ny = (x1 - x0) * MPP / l;
+      for (let s = 0.35; s < l; s += 0.7) { const f = s / l, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f; if (hundido(x, y)) continue;
+        for (let k = -ancho / 2 + 0.2; k < ancho / 2 - 0.15; k += TAC) pon(b, 'osc', (x - ox) * Z + nx * m(k), (y - oy) * Z + ny * m(k), 0.92); } } }
   if (G.obst && capa.obst) { const libre = (x, y) => { const i = Math.round(y) * W + Math.round(x); return M.agua[i] || M.edificios[i] || G.pasos.some(q => Math.hypot(q.x - x, q.y - y) < 2.5); };
-    T(G.obst.linea, tierra, aT, m(3), -m(4.5), libre); T(G.obst.linea, C.zanja, 1, m(5), 0, libre); }
-  function zanja(pts, ancho, parapeto) { T(pts, tierra, aT, m(parapeto), m(ancho / 2 + parapeto / 2), hundido); T(pts, tierra, aT * 0.7, m(parapeto * 0.6), -m(ancho / 2 + parapeto * 0.3), hundido); T(pts, C.pared, 1, m(ancho + 0.5), 0, hundido); T(pts, C.hueco, 1, m(ancho), 0, hundido);
-    // tablas del suelo
-    for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) * MPP; for (let s = 0.3; s < l; s += 0.7) { const f = s / l, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f; if (hundido(x, y)) continue; const nx = -(y1 - y0) / (l / MPP), ny = (x1 - x0) / (l / MPP);
-      for (let k = -ancho / 2 + 0.15; k < ancho / 2 - 0.1; k += TAC) pinta(img, (x - ox) * Z + nx * m(k), (y - oy) * Z + ny * m(k), C.tabla, 0.6); } } }
+    E('claS', G.obst.linea, 0.7, m(4), -m(5.5), libre); E('oscS', G.obst.linea, 0.8, m(5), 0, libre); E('osc', G.obst.linea, 0.6, m(3), 0, libre);
+    const o = G.obst.linea, so = G.obst.s;
+    for (let f = 0; f < P.dientes; f++) for (let t = (f % 2) * 0.4; t < G.obst.L; t += 0.8) { const q = en(o, so, t), x = q.x - u[0] * (2.2 + f * 0.75), y = q.y - u[1] * (2.2 + f * 0.75); if (libre(x, y)) continue; const [X, Y] = A(x, y); if (!vis([X, Y], 8)) continue;
+      disco(b, 'oscS', X + 2, Y + 2, 4, 0.5, 1); for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) pon(b, 'cla', X + xx, Y + yy, 0.75 - (xx + yy) * 0.06); }
+    if (capa.minas && P.minas) for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 0.3) { const q = en(tr.eje, s, t); for (let a = 8 / MPP; a < (8 + P.minas) / MPP; a += 0.3) if (hash(Math.round(t * 31), Math.round(a * 31)) < 0.015) { const [X, Y] = A(q.x + u[0] * a, q.y + u[1] * a); disco(b, 'cla', X, Y, 2.2, 0.35, 1); pon(b, 'osc', X, Y, 0.5); } } }
+  }
+  if (capa.morteros) for (const sd of G.sendas) E('claS', sd, 0.3, m(0.9), 0, null);
   if (capa.comu) for (const cm of G.comu) zanja(cm, 1, 1.4);
-  if (capa.trinch) for (const tr of G.trinch) zanja(tr.linea, 1.2, 2.5);
+  if (capa.trinch) { for (const rm of G.ramales) zanja(rm, 0.9, 1.1); for (const tr of G.trinch) zanja(tr.linea, 1.2, 2.5); }
+  // cráteres: hoyo, borde levantado y tierra proyectada en rayos
+  if (capa.crater) for (const k of crat) { const [X, Y] = A(k.x, k.y), R = m(k.r * MPP); if (!vis([X, Y], R * 3)) continue;
+    for (let y = -R * 2.6; y <= R * 2.6; y++) for (let x = -R * 2.6; x <= R * 2.6; x++) { const dd = Math.hypot(x, y) / R; if (dd > 2.6) continue;
+      const ang = Math.atan2(y, x), rayo = 0.5 + 0.5 * Math.sin(ang * 7 + k.x * 3) * Math.sin(ang * 3 + k.y);
+      const ru = (hash((X + x) >> 1, (Y + y) >> 1) - .5) * 0.25, e = dd + ru * 0.4;   // borde irregular
+      if (e < 0.8) pon(b, 'oscS', X + x, Y + y, 0.55 * Math.cos(e / 0.8 * Math.PI / 2) ** 0.6 + 0.08);
+      if (e < 0.55) pon(b, 'osc', X + x, Y + y, 0.35 * (1 - e / 0.55) + ru);
+      if (e > 0.6 && e < 1.25) pon(b, 'cla', X + x, Y + y, 0.55 * Math.sin((e - 0.6) / 0.65 * Math.PI) * (0.8 + ru));
+      if (e >= 1.1) pon(b, 'claS', X + x, Y + y, 0.6 * (2.6 - e) / 1.5 * rayo * (0.6 + 0.8 * hash(X + x, Y + y))); } }
+  // sitio de cada dibujo: polvo y sombra de contacto en el suelo, antes de mezclar
+  const dib = [];
+  const quiere = (nombre, x, y, k = 1) => { const P2 = A(x, y); if (vis(P2)) dib.push({ nombre, X: Math.round(P2[0]), Y: Math.round(P2[1]), k }); };
+  if (capa.vehic) for (const ve of G.vehic) quiere(ve.tipo, ve.x, ve.y);
+  if (capa.refug) for (const f of G.refug) { quiere('refugio', f.x, f.y); if (capa.red && f.red) quiere('red-camuflaje', f.x, f.y, 0.85); }
+  if (capa.morteros) for (const mo of G.morteros) { quiere('pozo-mortero', mo.x, mo.y); if (capa.red && mo.red) quiere('red-camuflaje', mo.x, mo.y, 0.85); }
+  if (capa.nidos) for (const n of G.nidos) { quiere('nido-ametralladora', n.x, n.y); if (capa.red && n.red) quiere('red-camuflaje', n.x, n.y, 0.85); }
+  if (G.obst && capa.obst) for (const q of G.pasos) for (let k = -2; k <= 2; k++) quiere('erizo', q.x + v[0] * k * 0.6, q.y + v[1] * k * 0.6);
+  for (const s of dib) { const im = SPR[s.nombre], r = im ? im.width / 2 : 10; if (s.nombre.endsWith('quemado')) disco(b, 'oscS', s.X, s.Y, r * 1.5, 0.6, 1); else if (s.nombre !== 'red-camuflaje') disco(b, 'claS', s.X, s.Y, r * 1.25, 0.45, 1); }
+  mezcla(b, d, 3, 0.3, 1.7);
   g.putImageData(img, 0, 0);
-  // sprites (o su sustituto) con sombra hacia el sureste
-  const S = (nombre, x, y, sust) => { const X = Math.round((x - ox) * Z), Y = Math.round((y - oy) * Z), im = SPR[nombre];
-    if (X < -40 || Y < -40 || X > TW + 40 || Y > TH + 40) return;
-    if (im) { g.globalAlpha = .35; g.filter = 'brightness(0)'; g.drawImage(im, X - im.width / 2 + 2, Y - im.height / 2 + 2); g.filter = 'none'; g.globalAlpha = 1; g.drawImage(im, X - im.width / 2, Y - im.height / 2); }
-    else sust(g, X, Y); };
-  const caja = (col, w, h) => (g, X, Y) => { g.fillStyle = '#0006'; g.fillRect(X - w / 2 + 2, Y - h / 2 + 2, w, h); g.fillStyle = col; g.fillRect(X - w / 2, Y - h / 2, w, h); g.strokeStyle = '#000'; g.strokeRect(X - w / 2 + .5, Y - h / 2 + .5, w - 1, h - 1); };
-  if (capa.crater) for (const k of crat) S(k.r * MPP < 3 ? 'crater-peq' : k.r * MPP < 6 ? 'crater-med' : 'crater-gra', k.x, k.y, (g, X, Y) => { const R = m(k.r * MPP); g.fillStyle = '#d9c89f'; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); g.fillStyle = '#2e251d'; g.beginPath(); g.arc(X, Y, R * .6, 0, 7); g.fill(); });
-  if (G.obst && capa.obst) { const o = G.obst.linea, so = G.obst.s; for (let f = 0; f < P.dientes; f++) for (let t = (f % 2) * 0.4; t < G.obst.L; t += 0.8) { const q = en(o, so, t), x = q.x - u[0] * (2.2 + f * 0.75), y = q.y - u[1] * (2.2 + f * 0.75), i = Math.round(y) * W + Math.round(x); if (M.agua[i] || M.edificios[i] || G.pasos.some(p => Math.hypot(p.x - x, p.y - y) < 2.5)) continue; const X = Math.round((x - ox) * Z), Y = Math.round((y - oy) * Z); if (X < -8 || Y < -8 || X > TW + 8 || Y > TH + 8) continue; g.fillStyle = '#0005'; g.fillRect(X + 1, Y + 1, 5, 5); g.fillStyle = '#c9c4b8'; g.fillRect(X - 2, Y - 2, 5, 5); g.fillStyle = '#9a958a'; g.fillRect(X, Y, 2, 2); }
-    for (const p of G.pasos) for (let k = -2; k <= 2; k++) S('erizo', p.x + G.v[0] * k * 0.6, p.y + G.v[1] * k * 0.6, caja('#3a3530', 8, 8)); }
-  if (capa.obst && +P.alambre) { const off = P.obst / MPP * 0.45 + 3; g.strokeStyle = '#6f685d'; for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 0.09) { const q = en(tr.eje, s, t), X = (q.x + u[0] * off - ox) * Z, Y = (q.y + u[1] * off - oy) * Z; if (X < -6 || Y < -6 || X > TW + 6 || Y > TH + 6) continue; g.beginPath(); g.arc(Math.round(X) + .5, Math.round(Y) + .5, 3, 0, 7); g.stroke(); } } }
-  if (capa.refug) for (const f of G.refug) { S('refugio', f.x, f.y, caja('#5a4634', 18, 14)); if (capa.red && f.red) S('red-camuflaje', f.x, f.y, (g, X, Y) => { g.fillStyle = '#55603c99'; g.fillRect(X - 14, Y - 12, 28, 24); }); }
-  if (capa.morteros) for (const mo of G.morteros) { S('pozo-mortero', mo.x, mo.y, caja('#8f8065', 20, 20)); if (capa.red && mo.red) S('red-camuflaje', mo.x, mo.y, () => {}); }
-  if (capa.nidos) for (const n of G.nidos) { S('nido-ametralladora', n.x, n.y, caja('#a8946a', 18, 18)); if (capa.red && n.red) S('red-camuflaje', n.x, n.y, () => {}); }
-  if (capa.vehic) for (const ve of G.vehic) S(ve.tipo, ve.x, ve.y, caja('#1b1714', 28, 14));
+  // alambrada: espirales finas del color del suelo oscurecido
+  if (capa.obst && +P.alambre) { const off = P.obst / MPP * 0.45 + 3; for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 0.09) { const q = en(tr.eje, s, t), [X, Y] = A(q.x + u[0] * off, q.y + u[1] * off); if (!vis([X, Y], 6)) continue;
+    const j = (Math.max(0, Math.min(TH - 1, Math.round(Y))) * TW + Math.max(0, Math.min(TW - 1, Math.round(X)))) * 4; g.strokeStyle = `rgba(${d[j] * .35 | 0},${d[j + 1] * .33 | 0},${d[j + 2] * .3 | 0},.55)`; g.beginPath(); g.arc(Math.round(X) + .5, Math.round(Y) + .5, 3, 0, 7); g.stroke(); } } }
+  // dibujos: sombra difusa y teñidos con el color del suelo de debajo
+  const tmp = document.createElement('canvas'), tg = tmp.getContext('2d');
+  for (const s of dib) { const im = SPR[s.nombre]; if (!im) continue; tmp.width = im.width; tmp.height = im.height;
+    const j = (Math.max(0, Math.min(TH - 1, s.Y)) * TW + Math.max(0, Math.min(TW - 1, s.X))) * 4;
+    tg.globalCompositeOperation = 'source-over'; tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = `rgba(${d[j]},${d[j + 1]},${d[j + 2]},.28)`; tg.fillRect(0, 0, im.width, im.height);
+    const x0 = s.X - im.width / 2, y0 = s.Y - im.height / 2;
+    g.save(); g.globalAlpha = .3 * s.k; g.filter = 'brightness(0) blur(1.5px)'; g.drawImage(im, x0 + 2, y0 + 2); g.restore();
+    g.globalAlpha = s.k; g.drawImage(tmp, x0, y0); g.globalAlpha = 1; }
   // regla de 10 m
   g.fillStyle = '#000a'; g.fillRect(10, TH - 24, m(10) + 12, 16); g.fillStyle = '#f2e7cc'; g.fillRect(16, TH - 14, m(10), 3); g.font = '12px "ADM Pixel"'; g.fillText('10 m', 22 + m(10), TH - 11);
   return c;
