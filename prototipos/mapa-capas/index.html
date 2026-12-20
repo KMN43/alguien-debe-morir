@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa por capas · Alguien debe morir</title>
+<style>
+:root{--tinta:#231a16;--crema:#f2e7cc;--rojo:#b3261e;--amarillo:#e0ae3c;--gris:#8f8878;--fondo:#171210}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--crema);font:13px/1.35 ui-monospace,Consolas,monospace;display:grid;grid-template-columns:1fr 330px;height:100vh;overflow:hidden}
+#vista{overflow:auto;position:relative;background:#0d0a09}
+#lienzo{image-rendering:pixelated;display:block;transform-origin:0 0}
+aside{overflow:auto;padding:12px 14px 40px;border-left:2px solid #000;background:#201915}
+h1{font-size:15px;margin:0 0 8px;letter-spacing:.04em;text-transform:uppercase}
+h2{font-size:12px;margin:16px 0 6px;color:var(--amarillo);text-transform:uppercase;letter-spacing:.06em}
+label.s{display:grid;grid-template-columns:1fr 46px;gap:2px 8px;margin:5px 0}
+label.s input{grid-column:1/3;width:100%;accent-color:var(--rojo)}
+label.s b{font-weight:normal;text-align:right;color:var(--amarillo)}
+.capas label{display:flex;gap:8px;align-items:center;margin:3px 0}
+.capas input{accent-color:var(--rojo)}
+.botones{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:var(--crema);background:var(--tinta);border:2px solid #000;padding:6px 10px;cursor:pointer}
+button.r{background:var(--rojo)}
+button.on{background:var(--amarillo);color:var(--tinta)}
+ol{margin:4px 0 0;padding-left:20px;color:#cbbfa6}
+ol li{margin:2px 0}
+select{width:100%;font:inherit;color:var(--crema);background:var(--tinta);border:2px solid #000;padding:6px;margin-bottom:4px}
+textarea{width:100%;height:90px;background:#120e0c;color:var(--crema);border:2px solid #000;font:11px ui-monospace,monospace}
+small{color:#a99c86}
+#info{position:fixed;left:10px;bottom:10px;background:#000a;padding:4px 8px;pointer-events:none}
+</style></head><body>
+<div id="vista"><canvas id="lienzo"></canvas></div>
+<aside>
+<h1>Mapa por capas</h1>
+<small>Mapas de OpenStreetMap. Mueve los ajustes: el mapa se recompone según las reglas de <code>mapa-barrio/capas.md</code>.</small>
+
+<h2>Sitio</h2>
+<select id="mapa"></select>
+<a href="visor.html" style="color:var(--amarillo)">+ Generar otro sitio</a><br>
+<small id="donde"></small>
+
+<h2>Paleta</h2>
+<div class="botones" id="paletas"></div>
+<div id="g-color"></div>
+
+<h2>Atardecer y neblina</h2>
+<div id="g-ambiente"></div>
+<h2>Momento</h2>
+<div class="botones"><button id="dia" class="on">Día</button><button id="noche">Noche</button></div>
+
+<h2>Capas, de abajo arriba</h2>
+<div class="capas" id="capas"></div>
+
+<h2>Guerra y edificios</h2>
+<div id="g-guerra"></div>
+<h2>Impactos de artillería</h2>
+<div id="g-impactos"></div>
+<h2>Texturas del suelo</h2>
+<div id="g-texturas"></div>
+<h2>Calle: coches, barricadas, ejército</h2>
+<div id="g-objetos"></div>
+<h2>Fuego</h2>
+<div id="g-fuego"></div>
+<h2>Humo y viento</h2>
+<div id="g-humo"></div>
+<h2>Hordas</h2>
+<div id="g-hordas"></div>
+<h2>Noche</h2>
+<div id="g-noche"></div>
+<h2>Vista</h2>
+<div id="g-vista"></div>
+
+<h2>Reglas</h2>
+<ol>
+<li><b>Suelo</b>: calles, agua, parques.</li>
+<li><b>Impactos</b>: cráter solo al aire libre; sobre un edificio, suma daño.</li>
+<li><b>Edificios</b>: el daño (zona + impactos + azar) decide el estado. Las ruinas pierden la sombra y echan escombros a la calle.</li>
+<li><b>Texturas</b>: grietas, manchas, basura y sangre en la calle; hierba quemada cerca de impactos y fuegos.</li>
+<li><b>Calle</b>: coches abandonados (atascos en las grandes, aparcados en las pequeñas), barricadas improvisadas de lado a lado, controles militares, el muro y otros refugios con foco. Van por debajo de las fachadas.</li>
+<li><b>Hordas</b>: solo por la calle, juntas cerca de las ruinas y lejos del fuego.</li>
+<li><b>Noche</b>: oscurece todo lo de abajo.</li>
+<li><b>Luz</b>: incendios (naranja) y focos (blancos, fijos, con caída gradual) alumbran solo la calle y las fachadas; los tejados no, y los edificios hacen sombra.</li>
+<li><b>Fuego</b>: solo en edificios quemados; da luz, no se oscurece.</li>
+<li><b>Humo</b>: del fuego, de ruinas e impactos recientes; un solo viento para todo.</li>
+</ol>
+
+<h2>Ajustes</h2>
+<div class="botones"><button class="r" id="semilla">Otra semilla</button><button id="copiar">Copiar ajustes</button><button id="reset">Por defecto</button></div>
+<textarea id="json" readonly></textarea>
+</aside>
+<div id="info"></div>
+<script>
+const $ = id => document.getElementById(id);
+const AJ = {
+  guerra:   ['g-guerra', 'Intensidad de la guerra', 0, 2, .05, 0.65],
+  zona:     ['g-guerra', 'Peso de las zonas de combate', 0, 1, .05, 0.7],
+  alcance:  ['g-guerra', 'Alcance de las zonas', .5, 5, .1, 2.2],
+  azar:     ['g-guerra', 'Azar por edificio', 0, 1, .05, 0.6],
+  uRoto:    ['g-guerra', 'Umbral: tocado', 0, 1, .01, 0.8],
+  uQuemado: ['g-guerra', 'Umbral: quemado', 0, 1, .01, 0.43],
+  uRuina:   ['g-guerra', 'Umbral: en ruinas', 0, 1, .01, 0.42],
+  impactos: ['g-impactos', 'Número de impactos', 0, 300, 1, 94],
+  radio:    ['g-impactos', 'Radio del daño (px)', 2, 40, 1, 23],
+  fuerza:   ['g-impactos', 'Daño que suma', 0, 1, .05, 0.3],
+  crater:   ['g-impactos', 'Tamaño del cráter', 1, 6, .5, 2],
+  recientes:['g-impactos', 'Impactos recientes (humean) %', 0, 100, 1, 0],
+  grietas:  ['g-texturas', 'Grietas en el asfalto', 0, 3, .1, 3],
+  manchas:  ['g-texturas', 'Manchas de aceite y quemado', 0, 3, .1, 2.5],
+  basura:   ['g-texturas', 'Basura y papeles', 0, 3, .1, 3],
+  sangre:   ['g-texturas', 'Sangre', 0, 3, .1, 3],
+  hierba:   ['g-texturas', 'Hierba quemada', 0, 1, .05, 1],
+  seco:     ['g-texturas', 'Parques secos %', 0, 100, 1, 72],
+  secoEsc:  ['g-texturas', 'Tamaño de las manchas secas (px)', 8, 120, 1, 98],
+  secoBorde:['g-texturas', 'Borde entre seco y verde (0 = duro)', 0, 1, .05, 1],
+  coches:   ['g-objetos', 'Coches abandonados', 0, 3, .1, 0.8],
+  atascos:  ['g-objetos', 'Atascos', 0, 30, 1, 25],
+  cQuem:    ['g-objetos', 'Coches quemados %', 0, 100, 1, 32],
+  barric:   ['g-objetos', 'Barricadas improvisadas', 0, 80, 1, 68],
+  controles:['g-objetos', 'Controles militares (0 = no, 8 = los del mapa)', 0, 16, 1, 10],
+  muro:     ['g-objetos', 'Muro de cuarentena (0/1)', 0, 1, 1, 0],
+  refugios: ['g-objetos', 'Otros refugios con foco', 0, 30, 1, 21],
+  arde:     ['g-fuego', 'Quemados que siguen ardiendo %', 0, 100, 1, 34],
+  fPeq:     ['g-fuego', 'Fuegos pequeños %', 0, 100, 1, 65],
+  fGrande:  ['g-fuego', 'Fuegos grandes %', 0, 100, 1, 8],
+  fTam:     ['g-fuego', 'Tamaño de los fuegos', .3, 2.5, .05, 1],
+  granFuego:['g-fuego', 'Grandes incendios en edificios señalados', 0, 4, 1, 1],
+  ardeRuina:['g-fuego', 'Ruinas que arden %', 0, 100, 1, 2],
+  brasas:   ['g-fuego', 'Brasas', 0, 3, .1, 1.5],
+  llamas:   ['g-fuego', 'Llamas dibujadas (0 = no, regla del mapa)', 0, 1, 1, 1],
+  humoRuina:['g-humo', 'Ruinas que humean sin fuego %', 0, 100, 1, 5],
+  humo:     ['g-humo', 'Cantidad de humo', 0, 3, .05, 3],
+  vida:     ['g-humo', 'Largo de la columna (s)', 1, 20, .5, 10],
+  crece:    ['g-humo', 'Cuánto se abre', 0, 3, .05, 1.3],
+  opacidad: ['g-humo', 'Opacidad', 0, 1, .05, 0.8],
+  viento:   ['g-humo', 'Dirección del viento (°, 0 = este)', 0, 359, 1, 40],
+  vfuerza:  ['g-humo', 'Fuerza del viento', 0, 30, .5, 9.5],
+  subida:   ['g-humo', 'Subida inicial', 0, 20, .5, 18],
+  hordas:   ['g-hordas', 'Grupos', 0, 80, 1, 80],
+  tam:      ['g-hordas', 'Zombis por grupo', 1, 60, 1, 60],
+  sueltos:  ['g-hordas', 'Zombis sueltos', 0, 600, 5, 600],
+  disp:     ['g-hordas', 'Lo que se dispersa un grupo (px)', 2, 40, 1, 11],
+  atrae:    ['g-hordas', 'Atracción de las ruinas', 0, 1, .05, 0.45],
+  miedo:    ['g-hordas', 'Distancia al fuego (px)', 0, 40, 1, 8],
+  oscuro:   ['g-noche', 'Oscuridad', 0, 1, .02, 0.82],
+  luz:      ['g-noche', 'Alcance de la luz del fuego (px)', 0, 60, 1, 37],
+  brillo:   ['g-noche', 'Fuerza de la luz del fuego', 0, 2, .05, 1.75],
+  velas:    ['g-noche', 'Ventanas con vela %', 0, 100, 1, 100],
+  foco:     ['g-noche', 'Alcance de los focos (px)', 0, 80, 1, 29],
+  focoF:    ['g-noche', 'Fuerza de los focos', 0, 2, .05, 1],
+  fachada:  ['g-noche', 'Luz en las fachadas', 0, 2, .05, 1.85],
+  halo:     ['g-noche', 'Halo de las luces (px)', 0, 24, 1, 0],
+  haloF:    ['g-noche', 'Fuerza del halo', 0, 1.5, .05, 0.2],
+  titila:   ['g-noche', 'Titileo de velas y fuegos', 0, 1, .05, 1],
+  titilaV:  ['g-noche', 'Velocidad del titileo', .5, 10, .25, 4],
+  sol:      ['g-ambiente', 'Atardecer (0 = no)', 0, 1, .05, 0],
+  solDir:   ['g-ambiente', 'Hacia dónde caen las sombras (°, 0 = este)', 0, 359, 1, 314],
+  solLargo: ['g-ambiente', 'Largo de las sombras (× altura)', 0, 8, .25, 5.75],
+  solSombra:['g-ambiente', 'Oscuridad de las sombras', 0, 1, .05, 0.4],
+  solCalor: ['g-ambiente', 'Calor de la luz del sol', 0, 1.5, .05, 0],
+  niebla:   ['g-ambiente', 'Neblina (0 = no)', 0, 1, .05, 0],
+  nieblaEsc:['g-ambiente', 'Tamaño de los bancos de neblina (px)', 20, 200, 5, 55],
+  nieblaVel:['g-ambiente', 'Velocidad de la neblina', 0, 20, .5, 10.5],
+  nieblaTono:['g-ambiente', 'Tono de la neblina (0 = gris, 1 = verde enfermizo)', 0, 1, .05, 0.9],
+  zoom:     ['g-vista', 'Zoom', 1, 4, .25, 1],
+  desat:    ['g-color', 'Desaturar', 0, 1, .05, 0],
+  contraste:['g-color', 'Contraste', .6, 1.6, .02, 1],
+  oscurecer:['g-color', 'Oscurecer', 0, 80, 1, 0],
+  tR:       ['g-color', 'Tinte rojo', .6, 1.3, .01, 1],
+  tG:       ['g-color', 'Tinte verde', .6, 1.3, .01, 1],
+  tB:       ['g-color', 'Tinte azul', .6, 1.3, .01, 1],
+  vineta:   ['g-color', 'Viñeta', 0, 1, .05, 0],
+  rojos:    ['g-color', 'Los rojos conservan su color (sangre, barreras)', 0, 1, .05, 0],
+};
+const CAPAS = [['texturas', 'Texturas del suelo'], ['impactos', 'Impactos de artillería'], ['objetos', 'Coches, barricadas y ejército'], ['danos', 'Edificios dañados'], ['escombros', 'Escombros y sombras'], ['hordas', 'Hordas'], ['fuego', 'Fuego y brasas'], ['humo', 'Humo animado']];
+const P = {}, ON = {}, INP = {}; let noche = false, semilla = 7, mapa = localStorage.getItem('mapa-capas-sitio') || 'las-fuentes';
+const guardado = JSON.parse(localStorage.getItem('mapa-capas') || 'null');
+for (const [k, [g, t, a, b, s, d]] of Object.entries(AJ)) {
+  P[k] = guardado?.ajustes?.[k] ?? d;
+  const l = document.createElement('label'); l.className = 's';
+  l.innerHTML = `<span>${t}</span><b></b><input type="range" min="${a}" max="${b}" step="${s}" value="${P[k]}">`;
+  const i = l.querySelector('input'), v = l.querySelector('b'); v.textContent = P[k];
+  i.oninput = () => { P[k] = +i.value; v.textContent = i.value; cambia(k); };
+  INP[k] = [i, v]; $(g).append(l);
+}
+/* paletas: puntos de partida para los ajustes de color */
+const PALETAS = {
+  'Original':  { desat: 0, contraste: 1, oscurecer: 0, tR: 1, tG: 1, tB: 1, vineta: 0, rojos: 0, sol: 0, niebla: 0 },
+  'Ceniza':    { desat: .72, contraste: 1.02, oscurecer: 58, tR: .9, tG: .96, tB: 1.06, vineta: .45, rojos: .8, sol: 0, niebla: 0 },
+  'Óxido':     { desat: .35, contraste: 1.1, oscurecer: 40, tR: 1.08, tG: .9, tB: .74, vineta: .55, rojos: .6, sol: 1, solDir: 314, solLargo: 5.75, solSombra: .4, solCalor: 0, niebla: 0 },
+  'Enfermizo': { desat: .55, contraste: 1.06, oscurecer: 58, tR: .86, tG: 1, tB: .78, vineta: .5, rojos: .7, sol: 0, niebla: .55 },
+};
+const ponPaleta = n => { for (const [k, v] of Object.entries(PALETAS[n])) { P[k] = v; INP[k][0].value = v; INP[k][1].textContent = v; } [...$('paletas').children].forEach(b => b.className = b.textContent === n ? 'on' : ''); cambia('desat'); };
+for (const n of Object.keys(PALETAS)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => ponPaleta(n); $('paletas').append(b); }
+const paletaActual = () => Object.keys(PALETAS).find(n => Object.entries(PALETAS[n]).every(([k, v]) => P[k] === v));
+/* etalonaje: un color de día → el de la paleta */
+function tono(r, g, b, x, y) {
+  const l = r * .3 + g * .55 + b * .15, rojo = r > g * 1.45 && r > b * 1.45 ? P.rojos : 0, d = P.desat * (1 - rojo);
+  r += (l - r) * d; g += (l - g) * d; b += (l - b) * d;
+  r = (r - 128) * P.contraste + 128 - P.oscurecer; g = (g - 128) * P.contraste + 128 - P.oscurecer; b = (b - 128) * P.contraste + 128 - P.oscurecer;
+  let v = 1; if (P.vineta && x !== undefined) { const dx = x / W - .5, dy = y / H - .5; v = 1 - P.vineta * Math.min(1, (dx * dx + dy * dy) * 2.2); }
+  return [r * P.tR * v, g * P.tG * v, b * P.tB * v];
+}
+const etalona = o => { if (paletaActual() === 'Original') return; for (let p = 0; p < W * H; p++) { const q = p * 4, c = tono(o[q], o[q + 1], o[q + 2], p % W, p / W | 0); o[q] = c[0]; o[q + 1] = c[1]; o[q + 2] = c[2]; } };
+for (const [k, t] of CAPAS) {
+  ON[k] = guardado?.capas?.[k] ?? true;
+  const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" ${ON[k] ? 'checked' : ''}> ${t}`;
+  l.querySelector('input').onchange = e => { ON[k] = e.target.checked; cambia(k); }; $('capas').append(l);
+}
+if (guardado) { noche = !!guardado.noche; semilla = guardado.semilla ?? 7; }
+
+/* ---------- datos ---------- */
+const cargaImg = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+let W, H, D = {};
+async function carga() {
+  const nombres = ['suelo', 'ed-ok', 'ed-roto', 'ed-quemado', 'ed-ruina', 'id-ok', 'id-roto', 'id-quemado', 'id-ruina', 'id-sombra', 'escombro', 'id-escombro', 'calle', 'libre', 'agua', 'parque'];
+  const imgs = await Promise.all(nombres.map(n => cargaImg(`mapas/${mapa}/${n}.png`)));
+  W = imgs[0].width; H = imgs[0].height;
+  const c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true });
+  nombres.forEach((n, i) => { x.clearRect(0, 0, W, H); x.drawImage(imgs[i], 0, 0); D[n] = x.getImageData(0, 0, W, H).data.slice(); });
+  const ids = d => { const o = new Int32Array(W * H); for (let p = 0; p < W * H; p++) o[p] = d[p * 4] + d[p * 4 + 1] * 256 - 1; return o; };
+  const tipos = d => { const o = new Uint8Array(W * H); for (let p = 0; p < W * H; p++) o[p] = Math.round(d[p * 4 + 2] / 60); return o; };
+  for (const n of ['ok', 'roto', 'quemado', 'ruina']) D['t-' + n] = tipos(D['id-' + n]);
+  for (const n of ['id-ok', 'id-roto', 'id-quemado', 'id-ruina', 'id-sombra', 'id-escombro']) D[n] = ids(D[n]);
+  const ed = await (await fetch(`mapas/${mapa}/edificios.json`)).json(); D.ed = ed.edificios; D.vias = ed.vias; D.controles = ed.controles; D.muro = ed.muro; D.porK = new Map(D.ed.map(b => [b.k, b]));
+  D.maxK = Math.max(...D.ed.map(b => b.k)) + 1;
+}
+
+/* ---------- azar con semilla ---------- */
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const hash = (k, s) => mulberry(k * 9301 + s * 49297 + semilla * 233)();
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
+
+/* ---------- reglas: daño, estado, fuego, humo, hordas ---------- */
+let EST, impactos = [], fuegos = [], fuentes = [], zombis = [], base, ventanas = [];
+const ESTADOS = ['ok', 'roto', 'quemado', 'ruina'];
+function reglas() {
+  const r = mulberry(semilla * 7 + 1);
+  // impactos: puntos al azar fuera del agua
+  impactos = [];
+  for (let i = 0; i < P.impactos; i++) {
+    let x, y, t = 0; do { x = r() * W | 0; y = r() * H | 0; } while (D.agua[(y * W + x) * 4] > 0 && ++t < 20);
+    const p = y * W + x, libre = D.libre[p * 4] > 0;
+    impactos.push({ x, y, libre, reciente: r() * 100 < P.recientes, tam: P.crater * (.6 + r() * .8) });
+  }
+  // daño por edificio
+  EST = new Int8Array(D.maxK);
+  const malla = new Map(); const C = 24;
+  for (const b of D.ed) { const key = (b.x / C | 0) + ',' + (b.y / C | 0); (malla.get(key) || malla.set(key, []).get(key)).push(b); b.d = P.guerra * (P.zona * Math.max(0, 1 - (1 - b.z) / P.alcance) + P.azar * b.f); }
+  for (const im of impactos) {
+    const R = P.radio, cx = im.x / C | 0, cy = im.y / C | 0, n = Math.ceil(R / C);
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const b of malla.get((cx + i) + ',' + (cy + j)) || []) {
+      const d = Math.hypot(b.x - im.x, b.y - im.y); if (d < R) b.d += P.fuerza * (1 - d / R);
+    }
+  }
+  for (const b of D.ed) EST[b.k] = !ON.danos ? 0 : b.d > P.uRuina ? 3 : b.d > P.uQuemado ? 2 : b.d > P.uRoto ? 1 : 0;
+  // fuego: solo en quemados (y algunas ruinas)
+  fuegos = []; fuentes = [];
+  // grandes incendios: siempre en edificios señalados (iglesia, edificio público, hospital, palacio, colegio…);
+  // si el mapa no tiene, en los más grandes. Se elige al azar entre los mayores, con la semilla
+  const dentro = b => b.x > 24 && b.x < W - 24 && b.y > 24 && b.y < H - 24;
+  let cand = D.ed.filter(b => b.i && dentro(b)); if (!cand.length) cand = D.ed.filter(dentro);
+  cand = cand.sort((a, b) => b.a - a.a).slice(0, Math.max(6, P.granFuego * 3));
+  const rg = mulberry(semilla * 31 + 7), grandes = new Set();
+  while (grandes.size < Math.min(P.granFuego, cand.length)) grandes.add(cand[rg() * cand.length | 0]);
+  for (const b of grandes) { if (EST[b.k] < 2) EST[b.k] = 2;
+    const rad = Math.min(7, Math.sqrt(b.a) / 9), y0 = b.y - (EST[b.k] === 2 ? b.n : 0);
+    for (const [dx, dy, s] of [[0, 0, 1], [-rad, rad * .4, .7], [rad, -rad * .3, .7]]) fuegos.push({ x: b.x + dx, y: y0 + dy, f: 2.3 * P.fTam * s, k: b.k, gran: true });
+  }
+  // el resto: muchos pequeños, algunos medianos y pocos grandes
+  const tamFuego = k => { const u = hash(k, 11) * 100, v = .8 + hash(k, 13) * .4;
+    return P.fTam * v * (u < P.fPeq ? .4 : u < 100 - P.fGrande ? .8 : 1.5); };
+  for (const b of D.ed) {
+    if (grandes.has(b)) continue;
+    const e = EST[b.k], h = hash(b.k, 3) * 100;
+    if ((e === 2 && h < P.arde) || (e === 3 && h < P.ardeRuina)) fuegos.push({ x: b.x, y: b.y - (e === 2 ? b.n : 0), f: tamFuego(b.k), k: b.k });
+    else if (e === 3 && hash(b.k, 5) * 100 < P.humoRuina) fuentes.push({ x: b.x, y: b.y, f: .45, fuego: false });
+  }
+  for (const f of fuegos) fuentes.push({ ...f, fuego: true });
+  for (const im of impactos) if (im.reciente) fuentes.push({ x: im.x, y: im.y, f: .35, fuego: false });
+  // hordas: por la calle, cerca de ruinas, lejos del fuego
+  zombis = [];
+  const calle = p => D.calle[p * 4] > 0;
+  const lejosFuego = (x, y) => !ON.fuego || fuegos.every(f => Math.hypot(f.x - x, f.y - y) > P.miedo);
+  const ruinas = D.ed.filter(b => EST[b.k] === 3);
+  const rz = mulberry(semilla * 13 + 5);
+  const punto = (x, y, s) => { for (let t = 0; t < 12; t++) { const X = Math.round(x + (rz() + rz() + rz() - 1.5) * s), Y = Math.round(y + (rz() + rz() + rz() - 1.5) * s); if (X > 1 && Y > 1 && X < W - 2 && Y < H - 3 && calle(Y * W + X) && lejosFuego(X, Y)) return [X, Y]; } return null; };
+  for (let g = 0; g < P.hordas; g++) {
+    let cx, cy;
+    if (ruinas.length && rz() < P.atrae) { const b = ruinas[rz() * ruinas.length | 0]; cx = b.x; cy = b.y; } else { cx = rz() * W; cy = rz() * H; }
+    const c = punto(cx, cy, 14); if (!c) continue;
+    for (let i = 0; i < P.tam; i++) { const q = punto(c[0], c[1], P.disp); if (q) zombis.push(q); }
+  }
+  for (let i = 0; i < P.sueltos; i++) { const q = punto(rz() * W, rz() * H, 4); if (q) zombis.push(q); }
+  zombis.sort((a, b) => a[1] - b[1]);
+  calleObjetos();
+}
+
+/* ---------- objetos de la calle: dónde van (reglas en capas.md) ---------- */
+let coches = [], barricadas = [], controles = [], refugios = [], focos = [];
+const camina = (g, paso, f) => { let s = 0; for (let i = 0; i + 1 < g.length; i++) { const [ax, ay] = g[i], [bx, by] = g[i + 1], L = Math.hypot(bx - ax, by - ay), a = Math.atan2(by - ay, bx - ax); let t = s; while (t < L) { f(ax + (bx - ax) * t / L, ay + (by - ay) * t / L, a); t += paso; } s = t - L; } };
+const GRANDES = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk_link']);
+function calleObjetos() {
+  const r = mulberry(semilla * 17 + 3), enCalle = (x, y) => x > 2 && y > 2 && x < W - 3 && y < H - 3 && D.calle[((y | 0) * W + (x | 0)) * 4] > 0;
+  const ruinas = D.ed.filter(b => EST[b.k] === 3);
+  const cercaRuina = (x, y) => ruinas.some(b => Math.abs(b.x - x) < 14 && Math.abs(b.y - y) < 14);
+  // atascos en las calles grandes
+  const grandes = D.vias.filter(v => GRANDES.has(v.c)), pts = [];
+  for (const v of grandes) camina(v.g, 25, (x, y) => pts.push([x, y]));
+  const atascos = []; for (let i = 0; i < P.atascos && pts.length; i++) atascos.push(pts[r() * pts.length | 0]);
+  coches = [];
+  const COL = [[179, 38, 30], [79, 127, 140], [233, 224, 200], [59, 58, 56], [143, 136, 120], [201, 154, 58], [111, 127, 78], [124, 58, 48]];
+  for (const v of D.vias) {
+    const grande = GRANDES.has(v.c), resid = v.c === 'residential' || v.c === 'living_street' || v.c === 'unclassified';
+    if (!grande && !resid) continue;
+    camina(v.g, grande ? 6 : 11, (x, y, a) => {
+      const atasco = grande && atascos.some(([i, j]) => Math.hypot(i - x, j - y) < 30);
+      const pr = (grande ? (atasco ? .6 : .08) : .1) * P.coches; if (r() > pr) return;
+      const d = (grande ? (r() * 2 - 1) * v.w * .3 : (r() < .5 ? -1 : 1) * v.w * .32), X = x - Math.sin(a) * d, Y = y + Math.cos(a) * d;
+      if (!enCalle(X, Y)) return;
+      const quem = r() * 100 < P.cQuem * (cercaRuina(X, Y) ? 2 : 1);
+      coches.push({ x: X, y: Y, a: a + (atasco || grande ? (r() - .5) * .6 : (r() - .5) * .12), c: COL[r() * COL.length | 0], q: quem });
+    });
+  }
+  // barricadas improvisadas de lado a lado, en calles pequeñas
+  barricadas = [];
+  const peq = []; for (const v of D.vias) if (!GRANDES.has(v.c) && v.c !== 'service' && v.c !== 'construction') camina(v.g, 20, (x, y, a) => peq.push([x, y, a, v.w]));
+  for (let i = 0; i < P.barric && peq.length; i++) { const [x, y, a, w] = peq[r() * peq.length | 0]; if (enCalle(x, y)) barricadas.push({ x, y, a: a + Math.PI / 2, l: w + 3, s: r() * 1e6 | 0 }); }
+  // controles militares: los del mapa y, si se piden más, en calles grandes
+  controles = D.controles.slice(0, Math.min(P.controles, D.controles.length)).map(([x, y, a]) => ({ x, y, a }));
+  for (let i = D.controles.length; i < P.controles && pts.length; i++) { const [x, y] = pts[r() * pts.length | 0]; controles.push({ x, y, a: r() * Math.PI }); }
+  // otros refugios: edificios sanos y grandes con un foco en su calle
+  refugios = [];
+  const sanos = D.ed.filter(b => EST[b.k] === 0 && b.a > 700);
+  for (let i = 0; i < P.refugios && sanos.length; i++) {
+    const b = sanos[r() * sanos.length | 0];
+    for (let d = 3; d < 16; d++) if (enCalle(b.x, b.y + d)) { refugios.push({ x: b.x | 0, y: (b.y + d) | 0, b }); break; }
+  }
+  // focos: blancos y fijos
+  focos = [];
+  for (const c of controles) focos.push({ x: c.x - Math.cos(c.a + Math.PI / 2) * 10, y: c.y - Math.sin(c.a + Math.PI / 2) * 10 });
+  for (const f of refugios) focos.push({ x: f.x, y: f.y });
+  if (P.muro) camina(D.muro, 53, (x, y) => focos.push({ x, y, muro: true }));
+}
+
+/* ---------- pintar ---------- */
+const mezcla = (o, p, r, g, b) => { o[p] = r; o[p + 1] = g; o[p + 2] = b; o[p + 3] = 255; };
+const HEX = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function pinta(o, x, y, c) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; mezcla(o, (y * W + x) * 4, ...(typeof c === 'string' ? HEX(c) : c)); }
+function caja(o, x, y, w, h, c, borde = '#231a16') { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) pinta(o, x + i, y + j, (i === 0 || j === 0 || i === w - 1 || j === h - 1) ? borde : c); }
+function rect(o, x, y, a, L, A, f) {   // rectángulo girado: f(u, v) da el color (u a lo largo, v a lo ancho)
+  const ca = Math.cos(a), sa = Math.sin(a), R = Math.ceil(Math.hypot(L, A) / 2) + 1;
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const u = i * ca + j * sa, v = -i * sa + j * ca; if (Math.abs(u) <= L / 2 && Math.abs(v) <= A / 2) { const c = f(u, v); if (c) pinta(o, x + i, y + j, c); } }
+}
+function sprite(o, x, y, filas, pal) { x = Math.round(x - filas[0].length / 2); y = Math.round(y - filas.length / 2); filas.forEach((f, j) => [...f].forEach((ch, i) => { if (pal[ch]) pinta(o, x + i, y + j, pal[ch]); })); }
+const PAL = { k: '#231a16', g: '#6f7f4e', G: '#4f5d38', o: '#8c8f5a', w: '#f2e7cc', r: '#b3261e', y: '#e0ae3c', s: '#8f8878', S: '#5f5a50', b: '#4f7f8c', n: '#7a4a2c' };
+const CAMION = ['.kkkkkkkk.', 'kgGgGgkbbk', 'kgGgGgkbwk', '.kkkkkkkk.'];
+const FOCO = ['.kkk.', 'kywyk', 'kwwwk', 'kywyk', '.kkk.'];
+
+/* ruido de nubes: ruido de valor suavizado, sumado a 4 escalas (cada una la mitad que la anterior); devuelve 0..1 */
+let NUBE = null;
+function ruidoNubes(sem, escala) {
+  const rejilla = new Map(), val = (i, j) => { const c = i + ',' + j; let v = rejilla.get(c); if (v === undefined) { v = mulberry(sem * 7919 + i * 92821 + j * 68917)(); rejilla.set(c, v); } return v; };
+  const suave = t => t * t * (3 - 2 * t);
+  const capa = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = suave(x - i), fy = suave(y - j);
+    const a = val(i, j), b = val(i + 1, j), c = val(i, j + 1), d = val(i + 1, j + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+  return (x, y) => { let s = 0, amp = .5, f = 1 / escala, tot = 0;
+    for (let o = 0; o < 4; o++) { s += capa(x * f + o * 17.3, y * f - o * 9.1) * amp; tot += amp; amp *= .5; f *= 2; }
+    return Math.min(1, Math.max(0, (s / tot - .5) * 1.8 + .5)); };   // más contraste: manchas claras, no un gris uniforme
+}
+function texturas(o) {
+  const r = mulberry(semilla * 29 + 11), calle = p => D.calle[p * 4] > 0, rp = () => { for (let t = 0; t < 30; t++) { const p = r() * W * H | 0; if (calle(p)) return p; } return -1; };
+  const osc = (p, k) => { const q = p * 4; o[q] *= k; o[q + 1] *= k; o[q + 2] *= k; };
+  // grietas: caminitos oscuros en el asfalto
+  for (let i = 0; i < 500 * P.grietas; i++) { let p = rp(); if (p < 0) continue; let x = p % W, y = p / W | 0, a = r() * 6.28; for (let k = 0; k < 3 + r() * 8; k++) { if (calle(y * W + x)) osc(y * W + x, .78); a += (r() - .5) * 1.4; x = Math.round(x + Math.cos(a)); y = Math.round(y + Math.sin(a)); if (x < 0 || y < 0 || x >= W || y >= H) break; } }
+  // manchas de aceite y de quemado
+  for (let i = 0; i < 160 * P.manchas; i++) { const p = rp(); if (p < 0) continue; const x = p % W, y = p / W | 0, R = 1 + r() * 2.2; for (let j = -3; j <= 3; j++) for (let k = -3; k <= 3; k++) { const d = Math.hypot(k, j) / R, X = x + k, Y = y + j; if (d < 1 && X >= 0 && Y >= 0 && X < W && Y < H && calle(Y * W + X) && BAYER[(Y & 3) * 4 + (X & 3)] < 1 - d * .7) osc(Y * W + X, .62); } }
+  // basura y papeles
+  const BAS = [[233, 224, 200], [242, 231, 204], [143, 136, 120], [95, 90, 80], [179, 38, 30], [79, 127, 140]];
+  for (let i = 0; i < 1800 * P.basura; i++) { const p = rp(); if (p >= 0) mezcla(o, p * 4, ...BAS[r() < .85 ? r() * 4 | 0 : 4 + (r() * 2 | 0)]); }
+  // sangre: salpicaduras, más donde hay hordas
+  for (let i = 0; i < 70 * P.sangre; i++) {
+    let x, y; if (zombis.length && r() < .6) { [x, y] = zombis[r() * zombis.length | 0]; x += (r() - .5) * 8; y += (r() - .5) * 8; } else { const p = rp(); if (p < 0) continue; x = p % W; y = p / W | 0; }
+    for (let k = 0; k < 2 + r() * 5; k++) { const X = Math.round(x + (r() - .5) * 4), Y = Math.round(y + (r() - .5) * 3); if (X >= 0 && Y >= 0 && X < W && Y < H && calle(Y * W + X)) mezcla(o, (Y * W + X) * 4, ...(r() < .5 ? [124, 42, 32] : [156, 42, 32])); }
+  }
+  // parques y árboles medio secos: nadie los riega. Una máscara de ruido de nubes (suave, a varias escalas)
+  // decide qué manchas siguen verdes y cuáles se han agostado; en el borde, un paso intermedio con trama
+  if (P.seco > 0) {
+    const clave = [mapa, semilla, P.secoEsc].join();   // la máscara solo cambia con el mapa, la semilla o la escala: se guarda
+    if (!NUBE || NUBE.clave !== clave) NUBE = { clave, f: ruidoNubes(semilla * 3 + 17, P.secoEsc), v: new Float32Array(W * H).fill(-1) };
+    const nube = (x, y) => { const i = y * W + x; let v = NUBE.v[i]; if (v < 0) v = NUBE.v[i] = NUBE.f(x, y); return v; };
+    const umbral = 1 - P.seco / 100, borde = Math.max(.001, P.secoBorde * .25);
+    for (let p = 0; p < W * H; p++) {
+      const q = p * 4, R = o[q], G = o[q + 1], B = o[q + 2];
+      const verde = D.parque[q] ? G >= R * .9 && G > B : G > R * 1.05 && G > B * 1.15;   // césped de parques y copas de árboles
+      if (!verde) continue;
+      const x = p % W, y = p / W | 0, t = (nube(x, y) - umbral) / borde;   // >0: seco
+      const k = t > 1 ? 1 : t < -1 ? 0 : (t + 1) / 2 > BAYER[(y & 3) * 4 + (x & 3)] ? ((t > 0) ? 1 : .55) : 0;
+      if (!k) continue;
+      const l = R * .3 + G * .59 + B * .11;   // misma luz, color de paja o de hierba agostada
+      const s0 = [l * 1.18 + 14, l * 1.02 + 6, l * .62], s1 = [l * 1.02 + 8, l * .98 + 4, l * .6];
+      const c = k === 1 ? s0 : s1;
+      o[q] = Math.min(255, R + (c[0] - R) * (k === 1 ? 1 : .8)); o[q + 1] = Math.min(255, G + (c[1] - G) * (k === 1 ? 1 : .8)); o[q + 2] = Math.min(255, B + (c[2] - B) * (k === 1 ? 1 : .8));
+    }
+  }
+  // hierba quemada en parques: cerca de impactos y fuegos, y a manchas
+  if (P.hierba > 0) {
+    const focosQ = impactos.map(i => [i.x, i.y, 10]).concat(fuegos.map(f => [f.x, f.y, 16]));
+    for (let p = 0; p < W * H; p++) {
+      if (!D.parque[p * 4]) continue; const x = p % W, y = p / W | 0;
+      let q = 0; for (const [i, j, R] of focosQ) { if (Math.abs(i - x) > R || Math.abs(j - y) > R) continue; q = Math.max(q, 1 - Math.hypot(i - x, j - y) / R); }
+      q = q * P.hierba * 1.4 + (Math.sin(x * .11 + y * .07) + Math.sin(y * .13 - x * .05)) * .25 * P.hierba - .15;
+      if (q > BAYER[(y & 3) * 4 + (x & 3)]) mezcla(o, p * 4, ...(q > .7 ? [63, 58, 44] : [93, 90, 60]));
+    }
+  }
+}
+
+function objetos(o) {
+  // muro de cuarentena con torres
+  if (P.muro) {
+    camina(D.muro, 3, (x, y) => { caja(o, Math.round(x) + 1, Math.round(y) + 1, 3, 3, '#4a3f33', '#4a3f33'); caja(o, Math.round(x), Math.round(y), 3, 3, '#b9b2a0'); });
+    camina(D.muro, 53, (x, y) => { caja(o, Math.round(x) - 3, Math.round(y) - 4, 7, 7, '#8f8878'); caja(o, Math.round(x) - 1, Math.round(y) - 2, 3, 3, '#e0ae3c', '#e0ae3c'); });
+  }
+  // coches
+  for (const c of coches) {
+    const cuerpo = c.q ? [59, 48, 42] : c.c, techo = c.q ? [35, 26, 22] : c.c.map(v => v * .72);
+    rect(o, c.x + 1, c.y + 1, c.a, 4.2, 2.2, () => [74, 63, 51]);
+    rect(o, c.x, c.y, c.a, 4.2, 2.2, (u, v) => Math.abs(u) < .9 ? techo : (u > 0 && Math.abs(u) < 1.6 && !c.q) ? [35, 26, 22] : (c.q && (u + v * 3) % 2 > 1.2) ? [124, 58, 48] : cuerpo);
+  }
+  // barricadas improvisadas: palés, neumáticos, muebles y algún coche de lado
+  for (const b of barricadas) {
+    const rr = mulberry(b.s), ca = Math.cos(b.a), sa = Math.sin(b.a);
+    for (let t = -b.l / 2; t <= b.l / 2; t += 1.6) {
+      const x = b.x + ca * t, y = b.y + sa * t, k = rr();
+      if (k < .3) { pinta(o, x + 1, y + 1, '#4a3f33'); pinta(o, x, y, '#231a16'); pinta(o, x + 1, y, '#231a16'); }               // neumáticos
+      else if (k < .65) { pinta(o, x + 1, y + 1, '#4a3f33'); pinta(o, x, y, '#a98a5f'); pinta(o, x, y - 1, '#7a4a2c'); }      // palés
+      else if (k < .9) { pinta(o, x + 1, y + 1, '#4a3f33'); pinta(o, x, y, '#7a4a2c'); pinta(o, x + 1, y, '#5d3a30'); pinta(o, x, y - 1, '#8c6a3c'); }  // muebles
+      else rect(o, x, y, b.a, 4, 2, () => [143, 136, 120]);   // coche de lado
+    }
+  }
+  // controles militares: sacos terreros a los lados, barrera roja y blanca, camión, foco y soldados
+  for (const c of controles) {
+    const nx = -Math.sin(c.a), ny = Math.cos(c.a), ux = Math.cos(c.a), uy = Math.sin(c.a), f = .75;
+    for (const s of [-1, 1]) for (let k = -7; k <= 7; k++) { if (Math.abs(k) < 2) continue; const X = c.x + nx * k * 3 * f + ux * s * 8 * f, Y = c.y + ny * k * 3 * f + uy * s * 8 * f; caja(o, Math.round(X) - 1, Math.round(Y), 3, 2, '#231a16', '#231a16'); caja(o, Math.round(X) - 1, Math.round(Y) - 1, 3, 2, '#9c8550', '#9c8550'); pinta(o, X, Y - 1, '#d9c48e'); }
+    for (let k = -5; k <= 5; k++) { const col = (k + 6) % 4 < 2 ? '#b3261e' : '#f2e7cc'; pinta(o, c.x + nx * k, c.y + ny * k, col); pinta(o, c.x + nx * k + 1, c.y + ny * k, col); }
+    sprite(o, c.x + nx * 15 * f + 4, c.y + ny * 15 * f, CAMION, PAL); sprite(o, c.x - nx * 13 * f, c.y - ny * 13 * f, FOCO, PAL);
+    const rr = mulberry(Math.round(c.x * 7 + c.y));
+    for (let i = 0; i < 8; i++) { const X = c.x + (rr() - .5) * 26 * f, Y = c.y + (rr() - .5) * 26 * f; if (D.calle[((Y | 0) * W + (X | 0)) * 4]) { pinta(o, X, Y, '#e2b48e'); pinta(o, X, Y + 1, '#4f5d38'); pinta(o, X, Y + 2, '#4f5d38'); } }
+  }
+  // otros refugios: anillo de sacos y foco en la calle
+  for (const f of refugios) {
+    for (let a = 0; a < 6.28; a += .5) { const X = f.x + Math.cos(a) * 4, Y = f.y + Math.sin(a) * 3; pinta(o, X, Y, '#c8b27c'); pinta(o, X + 1, Y + 1, '#4a3f33'); }
+    sprite(o, f.x, f.y, ['kkk', 'kwk', 'kkk'], PAL);
+  }
+}
+
+/* ---------- composición estática (todo menos lo animado) ---------- */
+let TS, KS;   // por píxel: qué hay arriba (0 suelo, 1 tejado, 2 fachada, 3 ruina) y de qué edificio
+function compone() {
+  const o = new Uint8ClampedArray(W * H * 4); o.set(D.suelo);
+  if (ON.texturas) texturas(o);
+  // 2. cráteres, solo al aire libre
+  if (ON.impactos) for (const im of impactos) {
+    if (!im.libre) continue; const r = im.tam, rr = mulberry(im.x * 31 + im.y);
+    for (let j = -Math.ceil(r * 2); j <= Math.ceil(r * 2); j++) for (let i = -Math.ceil(r * 2.4); i <= Math.ceil(r * 2.4); i++) {
+      const X = im.x + i, Y = im.y + j; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const p = Y * W + X; if (!D.libre[p * 4]) continue;
+      const d = Math.hypot(i / 1.25, j) / r;
+      if (d < .55) mezcla(o, p * 4, 59, 45, 37); else if (d < 1) mezcla(o, p * 4, 107, 85, 64); else if (d < 1.5) mezcla(o, p * 4, 138, 117, 88); else if (d < 2.2 && rr() < .18) mezcla(o, p * 4, 59, 45, 37);
+    }
+  }
+  // 3a. sombras y escombros
+  if (ON.escombros) for (let p = 0; p < W * H; p++) {
+    const q = p * 4, s = D['id-sombra'][p]; if (s >= 0 && EST[s] !== 3 && !D.agua[q]) { o[q] *= .7; o[q + 1] *= .7; o[q + 2] *= .7; }
+    const e = D['id-escombro'][p]; if (e >= 0 && EST[e] === 3) { const c = D.escombro; o[q] = c[q]; o[q + 1] = c[q + 1]; o[q + 2] = c[q + 2]; }
+  }
+  // 3b. calle: coches, barricadas, ejército (por debajo de las fachadas)
+  if (ON.objetos) objetos(o);
+  // 3c. edificios
+  const L = ESTADOS.map(s => [D['ed-' + s], D['id-' + s], D['t-' + s]]);
+  TS = new Uint8Array(W * H); KS = new Int32Array(W * H).fill(-1);
+  for (let p = 0; p < W * H; p++) {
+    const q = p * 4; let mejor = -1, capa = -1;
+    for (let s = 0; s < 4; s++) { const k = L[s][1][p]; if (k >= 0 && EST[k] === s && k > mejor) { mejor = k; capa = s; } }
+    if (capa >= 0) { const c = L[capa][0]; o[q] = c[q]; o[q + 1] = c[q + 1]; o[q + 2] = c[q + 2]; TS[p] = L[capa][2][p]; KS[p] = mejor; }
+  }
+  // 3d. atardecer: el sol bajo alarga las sombras según la altura de cada edificio; lo que da el sol se calienta
+  if (!noche && P.sol > 0) atardecer(o);
+  // 4. hordas
+  if (ON.hordas) for (const [x, y] of zombis) {
+    const c = (x * 7 + y * 3) % 3, ropa = [[59, 74, 76], [93, 58, 48], [63, 58, 54]][c];
+    mezcla(o, ((y + 2) * W + x + 1) * 4, 74, 63, 51); mezcla(o, (y * W + x) * 4, 134, 163, 90); mezcla(o, ((y + 1) * W + x) * 4, ...ropa); mezcla(o, ((y + 2) * W + x) * 4, 35, 26, 22);
+  }
+  etalona(o);
+  // ventanas de los edificios sanos (de noche, unas pocas con vela)
+  ventanas = [];
+  if (noche) { const ok = D['ed-ok'], rv = mulberry(semilla + 99); for (let p = 0; p < W * H; p++) { const q = p * 4; const k = D['id-ok'][p]; if (k >= 0 && EST[k] === 0 && KS[p] === k && ok[q] === 224 && ok[q + 1] === 174 && ok[q + 2] === 60 && rv() * 100 < P.velas) ventanas.push(p); } }
+  // 5. noche: oscurece y enfría todo lo de abajo
+  if (noche) {
+    const a = 1 - P.oscuro;
+    for (let p = 0; p < W * H; p++) { const q = p * 4, l = (o[q] * .3 + o[q + 1] * .55 + o[q + 2] * .15); o[q] = (o[q] * .35 + l * .2) * a + 6; o[q + 1] = (o[q + 1] * .4 + l * .25) * a + 8; o[q + 2] = (o[q + 2] * .55 + l * .35) * a + 18; }
+    for (const p of ventanas) mezcla(o, p * 4, 240, 190, 90);
+    // 6. luz: solo calle y fachadas; los tejados no y los edificios hacen sombra
+    const LR = new Float32Array(W * H), LG = new Float32Array(W * H), LB = new Float32Array(W * H), visto = new Int32Array(W * H).fill(-1);
+    let id = 0;
+    const alumbra = (x0, y0, R, col, propio) => {
+      if (R <= 0) return; id++; const paso = .6 / R;
+      for (let a = 0; a < 6.2832; a += paso) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        for (let r = 0; r < R; r += .7) {
+          const X = Math.round(x0 + ca * r), Y = Math.round(y0 + sa * r); if (X < 0 || Y < 0 || X >= W || Y >= H) break;
+          const p = Y * W + X, t = TS[p], suyo = KS[p] === propio && propio >= 0;
+          if (t === 1 && !suyo) break;                 // un tejado ajeno corta la luz
+          if (t === 1) continue;                       // su propio tejado no se ilumina
+          if (visto[p] === id) continue; visto[p] = id;
+          const k = (1 - r / R) ** 1.6 * (t === 2 ? P.fachada : 1);
+          LR[p] += col[0] * k; LG[p] += col[1] * k; LB[p] += col[2] * k;
+        }
+      }
+    };
+    if (ON.fuego) for (const f of fuegos) alumbra(f.x, f.y, P.luz * Math.min(1.6, f.f), [1 * P.brillo, .55 * P.brillo, .2 * P.brillo], f.k);
+    if (ON.objetos) for (const f of focos) alumbra(f.x, f.y, P.foco * (f.muro ? .8 : 1), [.95 * P.focoF, .95 * P.focoF, .88 * P.focoF], -1);
+    for (let p = 0; p < W * H; p++) {
+      if (!LR[p] && !LB[p]) continue; const q = p * 4;
+      o[q] = Math.min(255, o[q] + (dia[q] * .9 + 50) * Math.min(1.4, LR[p])); o[q + 1] = Math.min(255, o[q + 1] + (dia[q + 1] * .9 + 40) * Math.min(1.4, LG[p])); o[q + 2] = Math.min(255, o[q + 2] + (dia[q + 2] * .9 + 30) * Math.min(1.4, LB[p]));
+    }
+    // 7. halo: la luz se esparce en el aire sucio alrededor de cada foco, fuego y vela (no la cortan los edificios)
+    if (P.halo > 0 && P.haloF > 0) {
+      const ER = new Float32Array(W * H), EG = new Float32Array(W * H), EB = new Float32Array(W * H);
+      const emite = (x, y, k, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const p = y * W + x; ER[p] += c[0] * k; EG[p] += c[1] * k; EB[p] += c[2] * k; };
+      if (ON.fuego) for (const f of fuegos) emite(f.x, f.y, 60 * Math.min(2.4, f.f) * P.brillo, [1, .5, .16]);
+      if (ON.objetos) for (const f of focos) emite(f.x, f.y, 45 * P.focoF, [.85, .9, 1]);
+      for (const p of ventanas) emite(p % W, p / W | 0, 2.2, [1, .7, .3]);
+      const r = Math.max(1, Math.round(P.halo / 2));
+      for (const E of [ER, EG, EB]) { borrosa(E, r); borrosa(E, r); borrosa(E, r); }
+      for (let p = 0; p < W * H; p++) { if (ER[p] < .002 && EB[p] < .002) continue; const q = p * 4, k = P.haloF * 255;
+        o[q] = Math.min(255, o[q] + ER[p] * k); o[q + 1] = Math.min(255, o[q + 1] + EG[p] * k); o[q + 2] = Math.min(255, o[q + 2] + EB[p] * k); }
+    }
+  }
+  base = o;
+}
+/* desenfoque de caja (tres pasadas seguidas se parecen a una gaussiana) */
+function borrosa(E, r) {
+  const t = new Float32Array(Math.max(W, H)), n = 2 * r + 1;
+  for (let y = 0; y < H; y++) { let s = 0; const f = y * W;
+    for (let x = -r; x <= r; x++) s += E[f + Math.min(W - 1, Math.max(0, x))];
+    for (let x = 0; x < W; x++) { t[x] = s / n; s += E[f + Math.min(W - 1, x + r + 1)] - E[f + Math.max(0, x - r)]; }
+    for (let x = 0; x < W; x++) E[f + x] = t[x]; }
+  for (let x = 0; x < W; x++) { let s = 0;
+    for (let y = -r; y <= r; y++) s += E[Math.min(H - 1, Math.max(0, y)) * W + x];
+    for (let y = 0; y < H; y++) { t[y] = s / n; s += E[Math.min(H - 1, y + r + 1) * W + x] - E[Math.max(0, y - r) * W + x]; }
+    for (let y = 0; y < H; y++) E[y * W + x] = t[y]; }
+}
+/* atardecer: cada tejado echa una sombra que empieza al pie del edificio (su altura más abajo en la vista)
+   y se alarga en la dirección del sol. Tapa lo que está más bajo que el rayo: el suelo y los edificios bajos */
+function atardecer(o) {
+  const N = new Float32Array(D.maxK); for (const b of D.ed) N[b.k] = b.n;
+  const ang = P.solDir * Math.PI / 180, dx = Math.cos(ang), dy = Math.sin(ang), sombra = new Uint8Array(W * H);
+  for (let p = 0; p < W * H; p++) {
+    if (TS[p] !== 1) continue; const k = KS[p], n = N[k]; if (!n) continue;
+    const L = n * P.solLargo; let x = p % W, y = (p / W | 0) + n;   // el pie del tejado
+    for (let s = 1; s <= L; s++) {
+      const X = Math.round(x + dx * s), Y = Math.round(y + dy * s); if (X < 0 || Y < 0 || X >= W || Y >= H) break;
+      const q = Y * W + X, kq = KS[q]; if (kq === k) continue;
+      const alto = n * (1 - s / L), suyo = kq >= 0 ? N[kq] : 0;
+      if (suyo >= alto) break;   // un edificio más alto para la sombra
+      sombra[q] = 1;
+    }
+  }
+  const S = P.solSombra * P.sol, C = P.solCalor * P.sol;
+  for (let p = 0; p < W * H; p++) {
+    const q = p * 4;
+    if (sombra[p] || (TS[p] === 2 && dy > .3)) {   // en sombra (o fachada de espaldas al sol): más oscuro y frío
+      o[q] *= 1 - S * .9; o[q + 1] *= 1 - S * .85; o[q + 2] *= 1 - S * .6;
+    } else {   // al sol: luz anaranjada, más fuerte en fachadas y tejados
+      const f = C * (TS[p] === 2 ? 1 : TS[p] === 1 ? .7 : .45);
+      o[q] = Math.min(255, o[q] * (1 + .22 * f) + 10 * f); o[q + 1] = Math.min(255, o[q + 1] * (1 + .06 * f)); o[q + 2] *= 1 - .22 * f;
+    }
+  }
+}
+/* neblina: ruido de nubes que se repite en mosaico (para moverlo sin cortes) */
+let NIEBLA = null;
+function texNiebla(esc) {
+  const T = 256, cel = Math.max(2, Math.round(T / esc)), sem = 4242;
+  const sv = t => t * t * (3 - 2 * t), out = new Float32Array(T * T);
+  for (let o = 0, amp = .6, c = cel; o < 3; o++, amp *= .5, c *= 2) {
+    const v = (i, j) => mulberry(sem * 31 + o * 977 + ((i % c + c) % c) * 92821 + ((j % c + c) % c) * 68917)();
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const fx = x / T * c, fy = y / T * c, i = Math.floor(fx), j = Math.floor(fy), u = sv(fx - i), w = sv(fy - j);
+      const a = v(i, j), b = v(i + 1, j), cc = v(i, j + 1), d = v(i + 1, j + 1);
+      out[y * T + x] += (a + (b - a) * u + (cc - a) * w + (a - b - cc + d) * u * w) * amp;
+    }
+  }
+  return { esc, T, v: out };
+}
+/* para el juego: el mapa ya compuesto de día y de noche (sin lo animado) y dónde va lo animado.
+   Lo guarda visor.py en mapas/<id>/juego.json; mapa-barrio/para-juego.py lo mete en juego/mapas.js */
+function paraJuego() {
+  const png = a => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); im.data.set(a); for (let i = 3; i < a.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); return c.toDataURL('image/png'); };
+  const n0 = noche; noche = false; compone(); dia = base; const d = png(base);
+  noche = true; compone(); const n = png(base), velas = ventanas.map(p => [p % W, p / W | 0]);
+  noche = n0; recompone();
+  const r1 = v => Math.round(v * 10) / 10;
+  return { mapa, w: W, h: H, dia: d, noche: n, humo: fuentes.map(f => [r1(f.x), r1(f.y), r1(f.f), f.fuego ? 1 : 0]), fuegos: fuegos.map(f => [r1(f.x), r1(f.y), r1(f.f)]), velas, focos: focos.map(f => [r1(f.x), r1(f.y)]) };
+}
+let dia = null;
+function recompone() { const n = noche; noche = false; compone(); dia = base; noche = n; if (noche) compone(); }
+
+/* ---------- lo animado: brasas, llamas y humo ---------- */
+let parts = [], ultimo = performance.now(), acum = 0;
+const cv = $('lienzo'), cx = () => cv.getContext('2d');
+let frame, fdata;
+function paso(ahora) {
+  const dt = Math.max(0, Math.min(.05, (ahora - ultimo) / 1000)); ultimo = Math.max(ultimo, ahora);
+  fdata.set(base);
+  const o = fdata, pon = (x, y, r, g, b) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return; const q = (y * W + x) * 4; o[q] = r; o[q + 1] = g; o[q + 2] = b; };
+  // humo
+  if (ON.humo && P.humo > 0) {
+    const ang = P.viento * Math.PI / 180, vx = Math.cos(ang) * P.vfuerza, vy = Math.sin(ang) * P.vfuerza;
+    for (const f of fuentes) {
+      if (!f.fuego || ON.fuego) { f.t = (f.t || 0) + dt * P.humo * f.f * 1.6; while (f.t > 1 && parts.length < 5000) { f.t--; parts.push({ x: f.x + (Math.random() - .5) * 2, y: f.y + (Math.random() - .5) * 2, e: 0, v: (Math.random() - .5) * 2, f: f.f, fuego: f.fuego }); } }
+    }
+    const vida = P.vida;
+    parts = parts.filter(p => (p.e += dt) < vida);
+    for (const p of parts) { const t = p.e / vida; p.x += (vx * (.4 + t) + p.v) * dt; p.y += (vy * (.4 + t) - P.subida * Math.exp(-p.e * 1.5)) * dt; }
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i], t = p.e / vida, r = (1.2 + P.crece * 7 * t ** .8) * (.6 + p.f * .6), a = Math.min(1, P.opacidad * (1 - t) ** .6 * (.8 + p.f * .5) * 1.3);
+      const x0 = Math.max(0, p.x - r | 0), x1 = Math.min(W - 1, p.x + r + 1 | 0), y0 = Math.max(0, p.y - r | 0), y1 = Math.min(H - 1, p.y + r + 1 | 0);
+      let c0 = tono(58 + (141 - 58) * t, 50 + (129 - 50) * t, 46 + (112 - 46) * t, p.x, p.y);
+      if (noche) { { const k = 1 - P.oscuro * .6; c0 = [(c0[0] * .35 + 14) * k, (c0[1] * .37 + 16) * k, (c0[2] * .45 + 28) * k]; } if (p.fuego && t < .25) { const g = (1 - t / .25) * P.brillo * .8; c0 = [c0[0] + 150 * g, c0[1] + 60 * g, c0[2] + 10 * g]; } }
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x - p.x, y - p.y) / r, dens = Math.min(1, Math.max(0, (1.08 - d) * 2.2)) * a;
+        if (dens <= BAYER[(y & 3) * 4 + (x & 3)]) continue;
+        const luz = ((x - p.x) + (y - p.y)) / r, q = (y * W + x) * 4;
+        let k = luz < -.35 ? 1.25 : luz > .6 ? .78 : 1;
+        o[q] = Math.min(255, c0[0] * k); o[q + 1] = Math.min(255, c0[1] * k); o[q + 2] = Math.min(255, c0[2] * k);
+      }
+    }
+  } else parts = [];
+  // neblina: dos capas de bancos que se desplazan despacio en direcciones distintas
+  if (P.niebla > 0) {
+    if (!NIEBLA || NIEBLA.esc !== P.nieblaEsc) NIEBLA = texNiebla(P.nieblaEsc);
+    const { T, v } = NIEBLA, m = T - 1, t = ahora / 1000 * P.nieblaVel, ax = t * .9 | 0, ay = t * .35 | 0, bx = -t * .5 | 0, by = t * .7 | 0;
+    const sc = 256 / Math.max(W, H) * 1.0, verde = P.nieblaTono;
+    const c = noche ? [30 + 6 * verde, 36 + 14 * verde, 34 - 6 * verde] : [178 - 20 * verde, 184 + 4 * verde, 168 - 50 * verde];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const X = x * sc, Y = y * sc;
+      const n = v[((Y + ay) & m) * T + ((X + ax) & m)] * .6 + v[((Y * 1.7 + by) & m) * T + ((X * 1.7 + bx) & m)] * .4;   // 0..~1
+      let a = Math.max(0, n * 1.6 - .45) * P.niebla; if (a <= 0) continue; a = Math.min(.85, a);
+      a = Math.round(a * 6 + BAYER[(y & 3) * 4 + (x & 3)] - .5) / 6; if (a <= 0) continue;   // pocas tonalidades, con trama: sigue siendo pixel art
+      const q = (y * W + x) * 4; o[q] += (c[0] - o[q]) * a; o[q + 1] += (c[1] - o[q + 1]) * a; o[q + 2] += (c[2] - o[q + 2]) * a;
+    }
+  }
+  // titileo (de noche): cada vela sube y baja a su ritmo y a veces casi se apaga; el resplandor del fuego late
+  if (noche && P.titila > 0) {
+    const t = ahora / 1000 * P.titilaV, A = P.titila;
+    for (let i = 0; i < ventanas.length; i++) {
+      const p = ventanas[i], q = p * 4, f1 = 1.3 + (i * 7 % 13) / 9, f2 = 3.1 + (i * 11 % 17) / 7;
+      let k = 1 - A * (.22 + .18 * Math.sin(t * f1 + i) * Math.sin(t * f2 + i * 1.7));
+      k *= 1 - A * .12 * Math.sin(t * 9.7 + i * 2.1);            // temblor rápido de la llama
+      if (Math.sin(t * .7 + i * 3.3) > .985) k *= 1 - .6 * A;   // un soplo de aire
+      o[q] *= k; o[q + 1] *= k; o[q + 2] *= k * .96;
+    }
+    if (ON.fuego) for (let i = 0; i < fuegos.length; i++) {
+      const f = fuegos[i], late = A * (.5 + .5 * Math.sin(t * (5 + i % 4) + i) * Math.sin(t * (2.3 + i % 3) + i * .7)), R = (3 + P.halo * .4) * Math.min(1.8, f.f);
+      if (late < .05) continue;
+      const x0 = Math.max(0, f.x - R | 0), x1 = Math.min(W - 1, f.x + R | 0), y0 = Math.max(0, f.y - R | 0), y1 = Math.min(H - 1, f.y + R | 0);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = 1 - Math.hypot(x - f.x, y - f.y) / R; if (d <= 0) continue;
+        const q = (y * W + x) * 4, g = late * d * d * 70 * P.brillo; o[q] = Math.min(255, o[q] + g); o[q + 1] = Math.min(255, o[q + 1] + g * .45); o[q + 2] = Math.min(255, o[q + 2] + g * .12); }
+    }
+  }
+  // brasas y, si se piden, llamas
+  if (ON.fuego) for (const f of fuegos) {
+    const n = Math.round(P.brasas * 4 * f.f);
+    for (let i = 0; i < n; i++) { if (Math.random() < .45) continue; const c = Math.random() < .5 ? [226, 112, 47] : Math.random() < .5 ? [242, 193, 78] : [179, 38, 30]; pon(f.x + (Math.random() - .5) * 5 * f.f, f.y + (Math.random() - .5) * 4 * f.f, ...c); }
+    if (P.llamas) { const h = 2 + (Math.random() * 2 | 0); for (let j = 0; j < h; j++) pon(f.x, f.y - j, ...(j === 0 ? [179, 38, 30] : j === 1 ? [226, 112, 47] : [242, 193, 78])); pon(f.x - 1, f.y, 226, 112, 47); pon(f.x + 1, f.y, 226, 112, 47); }
+  }
+  frame.data.set(o); cx().putImageData(frame, 0, 0);
+  $('info').textContent = `${D.ed.filter(b => EST[b.k] === 3).length} ruinas · ${D.ed.filter(b => EST[b.k] === 2).length} quemados · ${fuegos.length} fuegos (${fuegos.filter(f => f.gran).length / 3 | 0} grandes incendios) · ${zombis.length} zombis · ${parts.length} bocanadas`;
+  requestAnimationFrame(paso);
+}
+
+/* ---------- ajustes ---------- */
+let pend = null;
+function cambia(k) {
+  if (k === 'zoom') { cv.style.width = W * P.zoom + 'px'; cv.style.height = H * P.zoom + 'px'; guarda(); return; }
+  const animado = ['humo', 'vida', 'crece', 'opacidad', 'viento', 'vfuerza', 'subida', 'brasas', 'llamas', 'titila', 'titilaV', 'niebla', 'nieblaEsc', 'nieblaVel', 'nieblaTono'];
+  if (animado.includes(k)) { guarda(); return; }
+  clearTimeout(pend); pend = setTimeout(() => { reglas(); recompone(); guarda(); }, 60);
+}
+function guarda() {
+  const j = { noche, semilla, mapa, paleta: paletaActual() || 'a mano', capas: ON, ajustes: P };
+  [...$('paletas').children].forEach(b => b.className = b.textContent === j.paleta ? 'on' : '');
+  localStorage.setItem('mapa-capas', JSON.stringify(j)); $('json').value = JSON.stringify(j, null, 1);
+}
+$('dia').onclick = () => { noche = false; $('dia').className = 'on'; $('noche').className = ''; cambia('noche'); };
+$('noche').onclick = () => { noche = true; $('noche').className = 'on'; $('dia').className = ''; cambia('noche'); };
+$('semilla').onclick = () => { semilla = (Math.random() * 1e6) | 0; parts = []; cambia('semilla'); };
+$('copiar').onclick = () => { navigator.clipboard?.writeText($('json').value); $('copiar').textContent = 'Copiado'; setTimeout(() => $('copiar').textContent = 'Copiar ajustes', 1200); };
+$('reset').onclick = () => { localStorage.removeItem('mapa-capas'); location.reload(); };
+
+(async () => {
+  const lista = await (await fetch('mapas/indice.json')).json();
+  if (!lista.some(m => m.id === mapa)) mapa = lista[0].id;
+  for (const m of lista) $('mapa').add(new Option(m.titulo, m.id, false, m.id === mapa));
+  const m = lista.find(m => m.id === mapa); $('donde').textContent = `${m.lat}, ${m.lon} · ${(m.ancho / 1000).toFixed(1)} km de ancho · © OpenStreetMap`;
+  $('mapa').onchange = e => { localStorage.setItem('mapa-capas-sitio', e.target.value); location.reload(); };
+  await carga();
+  cv.width = W; cv.height = H; frame = cx().createImageData(W, H); fdata = new Uint8ClampedArray(W * H * 4);
+  if (noche) { $('noche').className = 'on'; $('dia').className = ''; }
+  [...$('paletas').children].forEach(b => b.className = b.textContent === paletaActual() ? 'on' : '');
+  cambia('zoom'); reglas(); recompone(); guarda();
+  // calienta el humo para que no empiece vacío
+  requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(paso); });
+})();
+</script>
+</body></html>

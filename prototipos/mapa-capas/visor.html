@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visor de mapas · Alguien debe morir</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--tinta:#231a16;--crema:#f2e7cc;--rojo:#b3261e;--amarillo:#e0ae3c;--fondo:#171210}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--crema);font:13px/1.4 ui-monospace,Consolas,monospace;display:grid;grid-template-columns:1fr 340px;height:100vh;overflow:hidden}
+#mapa{height:100vh}
+aside{overflow:auto;padding:12px 14px 40px;border-left:2px solid #000;background:#201915}
+h1{font-size:15px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em}
+h2{font-size:12px;margin:16px 0 6px;color:var(--amarillo);text-transform:uppercase;letter-spacing:.06em}
+input[type=text],input[type=number]{width:100%;font:inherit;color:var(--crema);background:#120e0c;border:2px solid #000;padding:6px}
+input[type=range]{width:100%;accent-color:var(--rojo)}
+button{font:inherit;color:var(--crema);background:var(--tinta);border:2px solid #000;padding:6px 10px;cursor:pointer}
+button.r{background:var(--rojo)} button.on{background:var(--amarillo);color:var(--tinta)}
+button:disabled{opacity:.5;cursor:default}
+.fila{display:flex;gap:6px;margin:4px 0}
+.fila>*{flex:1}
+#resultados button,#hechos li{display:block;width:100%;text-align:left;margin:3px 0}
+#hechos{list-style:none;padding:0;margin:0}
+#hechos li{display:flex;gap:6px;align-items:center}
+#hechos li span{flex:1}
+#log{background:#120e0c;border:2px solid #000;padding:6px;min-height:60px;white-space:pre-wrap;font-size:11px;color:#cbbfa6}
+small{color:#a99c86}
+.leaflet-container{background:#0d0a09}
+</style></head><body>
+<div id="mapa"></div>
+<aside>
+<h1>Visor de mapas</h1>
+<small>Busca un sitio o pincha en el mapa. El recuadro rojo es lo que entra en el tablero.</small>
+
+<h2>Buscar</h2>
+<div class="fila"><input type="text" id="q" placeholder="Dirección, barrio, bar…"><button id="buscar" style="flex:0">Buscar</button></div>
+<div id="resultados"></div>
+
+<h2>Recuadro</h2>
+<div><span id="centro">—</span></div>
+<label>Ancho: <b id="anchoV"></b></label>
+<input type="range" id="ancho" min="800" max="6000" step="100" value="3000">
+<label>Nombre del mapa</label>
+<input type="text" id="titulo" placeholder="Por ejemplo, Mi barrio">
+<label>Semilla (dónde caen las zonas de combate)</label>
+<div class="fila"><input type="number" id="semilla" value="11"><button id="azar" style="flex:0">Azar</button></div>
+
+<h2>Generar</h2>
+<button class="r" id="generar" style="width:100%">Generar el mapa del juego</button>
+<div id="log"></div>
+
+<h2>Mapas hechos</h2>
+<ul id="hechos"></ul>
+<p><small>Datos y búsqueda: © OpenStreetMap contributors (ODbL). La dirección que escribes se envía al buscador de OpenStreetMap (Nominatim).</small></p>
+</aside>
+<script>
+const $ = id => document.getElementById(id);
+const M = L.map('mapa', { zoomControl: true }).setView([41.6488, -0.8891], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(M);
+let centro = null, caja = null, marca = null;
+
+/* el recuadro: 888×497 px del tablero = ancho × (ancho·2/3, recortado como en el juego) */
+function recuadro() {
+  if (!centro) return;
+  const ancho = +$('ancho').value, [lat, lon] = centro;
+  const dlon = ancho / (111320 * Math.cos(lat * Math.PI / 180)), dlat = ancho * 2 / 3 / 111200;
+  const top = lat + dlat / 2 - dlat * .03, bot = lat + dlat / 2 - dlat * .87;   // el mismo recorte que el tablero
+  const b = [[bot, lon - dlon / 2], [top, lon + dlon / 2]];
+  if (caja) caja.setBounds(b); else caja = L.rectangle(b, { color: '#b3261e', weight: 2, fillOpacity: .08 }).addTo(M);
+  if (marca) marca.setLatLng(centro); else marca = L.circleMarker(centro, { radius: 4, color: '#b3261e' }).addTo(M);
+  $('centro').textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+}
+const pon = (lat, lon, titulo, encuadra) => { centro = [lat, lon]; if (titulo && !$('titulo').dataset.tocado) $('titulo').value = titulo; recuadro(); if (encuadra) M.fitBounds(caja.getBounds().pad(.4)); };
+$('ancho').oninput = () => { $('anchoV').textContent = (+$('ancho').value / 1000).toFixed(1) + ' km'; recuadro(); };
+$('ancho').oninput();
+$('titulo').oninput = () => $('titulo').dataset.tocado = 1;
+M.on('click', e => pon(e.latlng.lat, e.latlng.lng));
+$('azar').onclick = () => $('semilla').value = Math.random() * 99999 | 0;
+
+/* buscar (solo al pulsar: el buscador de OpenStreetMap pide no hacer más de una búsqueda por segundo) */
+async function buscar() {
+  const q = $('q').value.trim(); if (!q) return;
+  $('resultados').textContent = 'Buscando…';
+  const r = await (await fetch('/api/buscar?q=' + encodeURIComponent(q) + '&vista=' + M.getBounds().pad(2).toBBoxString())).json();
+  $('resultados').textContent = '';
+  if (r.error || !r.length) { $('resultados').textContent = r.error ? 'El buscador no responde' : 'No encuentro nada'; return; }
+  for (const x of r) {
+    const b = document.createElement('button'); b.textContent = x.nombre;
+    b.onclick = () => { [...$('resultados').children].forEach(c => c.className = ''); b.className = 'on'; delete $('titulo').dataset.tocado; pon(x.lat, x.lon, x.nombre.split(',')[0], true); };
+    $('resultados').append(b);
+  }
+  $('resultados').firstChild.click();
+}
+$('buscar').onclick = buscar; $('q').onkeydown = e => { if (e.key === 'Enter') buscar(); };
+
+/* generar y seguir el progreso */
+$('generar').onclick = async () => {
+  if (!centro) { $('log').textContent = 'Primero elige un sitio: búscalo o pincha en el mapa.'; return; }
+  $('generar').disabled = true; $('log').textContent = 'Empezando…';
+  const r = await (await fetch('/api/generar', { method: 'POST', body: JSON.stringify({ lat: centro[0], lon: centro[1], ancho: +$('ancho').value, semilla: +$('semilla').value, titulo: $('titulo').value.trim() }) })).json();
+  if (r.error) { $('log').textContent = r.error; $('generar').disabled = false; return; }
+  const sigue = async () => {
+    const e = await (await fetch('/api/estado')).json();
+    $('log').textContent = e.log.join('\n') || 'Bajando de OpenStreetMap…';
+    if (e.activo) return setTimeout(sigue, 1000);
+    $('generar').disabled = false;
+    if (e.ok) { $('log').textContent += '\n\nListo.'; hechos(e.id); } else $('log').textContent += '\n\nNo ha salido. Prueba otra vez en un rato o con un recuadro más pequeño.';
+  };
+  setTimeout(sigue, 800);
+};
+
+/* mapas ya generados */
+const abre = id => { localStorage.setItem('mapa-capas-sitio', id); location.href = 'index.html'; };
+async function hechos(nuevo) {
+  let lista = []; try { lista = await (await fetch('mapas/indice.json')).json(); } catch { }
+  $('hechos').textContent = '';
+  for (const m of lista.reverse()) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${m.titulo} <small>· ${(m.ancho / 1000).toFixed(1)} km</small></span>`;
+    const ver = document.createElement('button'); ver.textContent = 'Ver aquí'; ver.onclick = () => { $('ancho').value = m.ancho; $('ancho').oninput(); pon(m.lat, m.lon, null, true); };
+    const ab = document.createElement('button'); ab.textContent = 'Abrir'; ab.className = m.id === nuevo ? 'r' : ''; ab.onclick = () => abre(m.id);
+    li.append(ver, ab); $('hechos').append(li);
+  }
+}
+hechos();
+</script>
+</body></html>
