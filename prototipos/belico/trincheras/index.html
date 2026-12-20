@@ -66,7 +66,7 @@ const DEF = [
   ['Forma', [['estilo', 'Estilo: 0 zigzag, 1 greca, 2 onda', 0, 2, 1, 0], ['tramo', 'Tramo (m)', 3, 24, 0.5, 12], ['amp', 'Amplitud (m)', 0.5, 8, 0.25, 4], ['ruido', 'Irregularidad', 0, 1, 0.05, 0.35]]],
   ['Detrás', [['refugio', 'Un refugio cada (m)', 10, 80, 2, 26], ['comu', 'Trincheras de comunicación', 0, 1, 1, 1], ['mortero', 'Morteros por punto fuerte', 0, 3, 1, 1], ['red', 'Posiciones con red (%)', 0, 100, 5, 45]]],
   ['Obstáculos', [['obst', 'Distancia por delante (m)', 0, 1200, 20, 420], ['dientes', 'Filas de dientes de dragón', 0, 6, 1, 4], ['alambre', 'Alambrada', 0, 1, 1, 1], ['minas', 'Campo de minas (m de fondo)', 0, 200, 10, 60]]],
-  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1], ['fxpl', 'Explosiones: 0 propias, 1 PixelLab', 0, 1, 1, 1], ['fxesc', 'Tamaño de las explosiones', 0.25, 1.2, 0.05, 0.7]]],
+  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1], ['noche', 'Noche: 0 día, 1 noche', 0, 1, 1, 0], ['oscuro', 'Oscuridad de la noche', 0.5, 0.95, 0.05, 0.8], ['fxpl', 'Explosiones: 0 propias, 1 PixelLab', 0, 1, 1, 1], ['fxesc', 'Tamaño de las explosiones', 0.25, 1.2, 0.05, 0.7]]],
   ['Guerra', [['arti', 'Artillería', 0, 1, 0.05, 0.45], ['sigma', 'Dispersión (m)', 10, 200, 5, 55], ['vehic', 'Vehículos quemados', 0, 12, 1, 5], ['edad', 'Edad de la tierra (0 recién cavada)', 0, 1, 0.05, 0.35]]],
 ];
 const CAPAS = [['trinch', 'Trincheras'], ['comu', 'Comunicación'], ['refug', 'Refugios'], ['nidos', 'Nidos'], ['morteros', 'Morteros'], ['obst', 'Obstáculos'], ['minas', 'Minas'], ['crater', 'Cráteres'], ['vehic', 'Vehículos'], ['red', 'Redes']];
@@ -481,7 +481,8 @@ function impacto(x, y, cal) {
   const r = Math.random; cal = CALIBRES[cal] ? cal : calibreAzar(); const C = CALIBRES[cal], fuerte = C.fuerte, Dn = DANO[cal];
   const blanco = Dn.cae + Dn.arde > 0 ? edificioCerca(Math.round(x), Math.round(y), 3) : null;
   if (blanco) { if (r() < Dn.cae) derrumba(x, y, Dn.R * (0.8 + r() * 0.4));
-    if (r() < Dn.arde) { const [fx, fy] = blanco; quema(fx, fy, Dn.R * 0.8); AN.fx.push({ tipo: 'columna', x: fx, y: fy, edad: -2, vida: 60 + r() * 90, cada: 0, k: 1, incendio: true }); } }
+    if (r() < Dn.arde) { const [fx, fy] = blanco, t = 0.4 + 1.8 * r() ** 2 * (cal === 'pesada' ? 1.3 : 1);   // tamaño 0,4–2,7
+      quema(fx, fy, Dn.R * 0.5 * (0.7 + t * 0.5)); AN.fx.push({ tipo: 'columna', x: fx, y: fy, edad: -2, vida: (50 + r() * 70) * (0.6 + t * 0.5), cada: 0, k: 1, incendio: true, t, llamas: r() < 0.25 + t * 0.25, ph: r() * 100 }); } }
   else crater(x, y, C.R[0] + r() * (C.R[1] - C.R[0]));
   if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, C.esc * P.fxesc / 0.7); if (C.humo) AN.fx.push({ tipo: 'penacho', x, y, edad: -1.2 * fuerte, vida: C.humo[0] + r() * (C.humo[1] - C.humo[0]), cada: 0, k: 1, esc: C.esc * P.fxesc / 0.7 }); return cal; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.08, R: 5 * fuerte });
@@ -515,6 +516,7 @@ function columna() {   // tres blindados avanzan hacia la línea, por el campo, 
 }
 const bez = (q, t) => { const [a, b, c] = q, s = 1 - t; return [s * s * a[0] + 2 * s * t * b[0] + t * t * c[0], s * s * a[1] + 2 * s * t * b[1] + t * t * c[1]]; };
 function paso(dt) {
+  AN.reloj = (AN.reloj || 0) + dt;
   const [wx, wy] = viento(), r = Math.random;
   // impactos al azar, más cerca de las posiciones
   AN.prox -= dt; if (P.ritmo > 0 && AN.prox <= 0 && G) { AN.prox = (60 / P.ritmo) * (0.4 + r() * 1.2);
@@ -525,7 +527,7 @@ function paso(dt) {
     if (f.tipo === 'chispa') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 30 * dt; }
     if (f.tipo === 'penacho' && f.edad > 0 && f.edad < f.vida) { f.cada -= dt; const k = Math.max(0, 1 - f.edad / f.vida) ** 1.5; if (f.cada <= 0) { f.cada = 0.16 + r() * 0.1;
       const [vx, vy] = viento(); bola({ x: f.x + (r() - .5) * 1.5, y: f.y + (r() - .5) * 1.5, r0: 0.8 * f.esc * 2, r1: (4 + r() * 3) * f.esc * 2, crece: 12 + r() * 4, h: 0.5 + r(), sube: 0.3, osc: 0.3 * k, op: 0.5 * k + 0.08, vida: 12 + r() * 5, vx: vx * 1.5, vy: vy * 1.5, vw: 2.2, suave: 1 }); } }
-    if (f.tipo === 'columna' && f.edad > 0 && f.edad < f.vida) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
+    if (f.tipo === 'columna' && f.edad > 0 && f.edad < f.vida) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { const t = f.t || 1; f.cada = 0.25 / k / Math.sqrt(t); bola({ x: f.x + (r() - .5) * 2 * t, y: f.y + (r() - .5) * 2 * t, r0: 2 * Math.sqrt(t), r1: (4 + r() * 3) * Math.sqrt(t), crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
   AN.fx = AN.fx.filter(f => f.edad < f.vida);
   for (const v of AN.veh) { v.t += dt * v.vel / Math.max(1, Math.hypot(v.ruta[2][0] - v.ruta[0][0], v.ruta[2][1] - v.ruta[0][1]));
     if (v.t < 0) continue; const t = Math.min(1, v.t), p = bez(v.ruta, t), q = bez(v.ruta, Math.min(1, t + 0.01)); let ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
@@ -570,8 +572,33 @@ function pintaAnim() {
   // 5. chispas y destellos
   for (const f of AN.fx) if (f.tipo === 'chispa') { const a = 1 - f.edad / f.vida; for (let k = 0; k < 3; k++) mezcla2(Math.round(f.x - f.vx * 0.012 * k), Math.round(f.y - f.vy * 0.012 * k), 255, 250, 225, a * (1 - k * 0.3)); }
   for (const f of AN.fx) if (f.tipo === 'destello') { const R = f.R * 2.5; for (let y = Math.floor(f.y - R); y <= f.y + R; y++) for (let x = Math.floor(f.x - R); x <= f.x + R; x++) { const dd = Math.hypot(x - f.x, y - f.y); if (dd < f.R) mezcla2(x, y, 255, 255, 240, 1); else if (dd < R) mezcla2(x, y, 255, 244, 215, 0.55 * (1 - dd / R)); } }
+  // 6. noche: todo se oscurece salvo lo que ilumina (fogonazos y fuegos); las llamas se pintan después, sin oscurecer
+  const fuegos = AN.fx.filter(f => f.incendio && f.edad > 0 && f.edad < f.vida);
+  if (P.noche) noche(d, w, h, fuegos);
+  for (const f of fuegos) if (f.llamas) llamas(f, d, w, h);
   const cv = $('lienzo'); cv.getContext('2d').putImageData(AN.img, 0, 0);
 }
+// fuerza de las llamas: se avivan y se apagan con el tiempo; al final del incendio, solo brasas
+function avivado(f) { const t = AN.reloj + f.ph, fin = Math.max(0, 1 - f.edad / f.vida); return Math.max(0, (0.55 + 0.45 * Math.sin(t * 0.45) * Math.sin(t * 1.3 + 2)) * Math.min(1, fin * 2.5) * Math.min(1, f.edad / 3)); }
+function llamas(f, d, w, h) {
+  const a = avivado(f); if (a < 0.12) return; const [vx, vy] = viento(), R = (1.6 + 2.6 * f.t) * (0.5 + 0.5 * a), q = Math.floor(AN.reloj * 9), ox = f.x + vx * 0.25 * R / 3, oy = f.y + vy * 0.25 * R / 3;
+  const PAL = [[255, 244, 190], [255, 186, 66], [226, 92, 30], [126, 38, 20]];
+  for (let y = Math.floor(oy - R - 1); y <= oy + R + 1; y++) for (let x = Math.floor(ox - R - 1); x <= ox + R + 1; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const dd = Math.hypot(x - ox, y - oy) / R, n = hash(x * 13 + q * 7, y * 17 - q * 3), calor = (1 - dd) * 1.25 * a + (n - 0.5) * 0.55; if (calor < 0.12) continue;
+    const c = calor > 0.85 ? PAL[0] : calor > 0.55 ? PAL[1] : calor > 0.3 ? PAL[2] : PAL[3], i = (y * w + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } }
+// noche: luz de luna fría y oscura; los fogonazos iluminan de golpe un círculo grande y los fuegos un resplandor que titila
+function noche(d, w, h, fuegos) {
+  const luz = AN.luz && AN.luz.length === w * h ? AN.luz : (AN.luz = new Float32Array(w * h)); luz.fill(0);
+  const suma = (x0, y0, R, I) => { if (I <= 0.01) return; for (let y = Math.max(0, Math.floor(y0 - R)); y <= Math.min(h - 1, y0 + R); y++) for (let x = Math.max(0, Math.floor(x0 - R)); x <= Math.min(w - 1, x0 + R); x++) { const q = ((x - x0) ** 2 + (y - y0) ** 2) / (R * R); if (q < 1) luz[y * w + x] += I * (1 - q) ** 2; } };
+  for (const f of AN.fx) {
+    if (f.tipo === 'sprite' && f.edad < 0.45) { const k = 1 - f.edad / 0.45; suma(f.x, f.y, 70 * f.esc, 2.4 * k * k); }
+    if (f.tipo === 'destello') suma(f.x, f.y, f.R * 10, 2.2 * (1 - f.edad / f.vida));
+    if (f.tipo === 'chispa') suma(f.x, f.y, 4, 0.6 * (1 - f.edad / f.vida)); }
+  for (const f of fuegos) { const a = avivado(f), tit = 0.82 + 0.18 * Math.sin(AN.reloj * 23 + f.ph) * Math.sin(AN.reloj * 37 + f.ph * 2); suma(f.x, f.y, (9 + 9 * f.t) * (f.llamas ? 1.6 : 1), (f.llamas ? 0.35 + 0.9 * a : 0.25) * tit); }
+  const o = P.oscuro, base = [1 - o * 1.02, 1 - o * 0.98, 1 - o * 0.85];   // luna: algo más azul
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x, i = j * 4;
+    let L = luz[j]; L = Math.min(1.6, Math.floor(L * 6 + dither(x, y)) / 6);   // luz en escalones tramados, como pixel art
+    d[i] *= Math.max(0, base[0]) + L * 1.05; d[i + 1] *= Math.max(0, base[1]) + L * 0.72; d[i + 2] *= Math.max(0, base[2]) + L * 0.42; } }
 function bucle(t) {
   if (vista !== 'anim') { AN.on = false; return; }
   const dt = Math.min(0.05, (t - (AN.ult || t)) / 1000) * P.velo; AN.ult = t; paso(dt); pintaAnim(); requestAnimationFrame(bucle);
@@ -594,7 +621,7 @@ function dibuja() {
 
 /* ---------- controles ---------- */
 let tGen = 0;
-for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo', 'fxpl', 'fxesc'].includes(k)) return; clearTimeout(tGen); tGen = setTimeout(genera, 120); };
+for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo', 'fxpl', 'fxesc', 'noche', 'oscuro'].includes(k)) return; clearTimeout(tGen); tGen = setTimeout(genera, 120); };
 for (const [k] of CAPAS) $('c-' + k).onchange = e => { capa[k] = e.target.checked; guarda(); dibuja(); };
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
 document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { zoom = +b.dataset.z; document.querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
