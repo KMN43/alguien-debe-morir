@@ -75,7 +75,7 @@ function crearSala(A, ficha) {
     sala(b, h) {
       if (!h || sala.estado !== 'espera') return {};
       if ('of' in b) h.of = b.of == null ? null : libre(b.of, h);
-      if (anfitrion() === h) { if ([3, 4, 5, 6].includes(b.n)) sala.n = Math.max(b.n, sala.gente.length); if (['barrio', 'inventada'].includes(b.mapa)) sala.mapa = b.mapa; }
+      if (anfitrion() === h) { if ([3, 4, 5, 6].includes(b.n)) sala.n = Math.max(b.n, sala.gente.length); if (['barrio', 'el-gancho', 'actur', 'inventada'].includes(b.mapa)) sala.mapa = b.mapa; }
       avisaSala(); return {};
     },
     empezar(b, h) { if (anfitrion() === h && sala.estado === 'espera') { sala.gente = sala.gente.filter(x => x.conns.size); partida(); } return {}; },

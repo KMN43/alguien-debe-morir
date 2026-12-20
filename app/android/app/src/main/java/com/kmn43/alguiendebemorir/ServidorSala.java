@@ -128,7 +128,7 @@ public class ServidorSala {
         if (f.matches("[A-Za-z0-9_-]+\\.[a-z0-9]+") && TIPOS.containsKey(ext)) b = archivos.lee(f);
         if (b == null) { byte[] no = "No existe".getBytes(StandardCharsets.UTF_8); out.write(cabecera(404, "text/plain; charset=utf-8", no.length, false)); out.write(no); out.flush(); return; }
         if (f.equals("index.html")) {
-            String h = new String(b, StandardCharsets.UTF_8).replace("<script src=\"barrio.js\"></script>", "<script>window.RED = true</script>\n<script src=\"barrio.js\"></script>");
+            String h = new String(b, StandardCharsets.UTF_8).replace("<script src=\"mapas.js\"></script>", "<script>window.RED = true</script>\n<script src=\"mapas.js\"></script>");
             b = h.getBytes(StandardCharsets.UTF_8);
         }
         out.write(cabecera(200, TIPOS.get(ext), b.length, true)); out.write(b); out.flush();

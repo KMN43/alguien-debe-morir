@@ -56,6 +56,7 @@ function pintaFase() {
     so(k === 'amanecer' ? 'amanecer' : FASES_NOCHE.includes(k) && musicaQuiere !== 'noche' ? 'sirena' : 'fase');   // sirena en la primera fase de combate (la Defensa, o el Saqueo si no la hay)
   }
   musicaFase(k);
+  window.Mapa?.noche(FASES_NOCHE.includes(k));   // el mapa: de día en Amanecer, Preparación y Votación; de noche en Defensa, Saqueo y Noche
   faseVista = k;
 }
 /* música: al empezar la Defensa, primero la sirena (en el cartel) y, cuando acaba, la música de asedio,
@@ -149,7 +150,7 @@ $('map').addEventListener('click', e => { if (e.target.closest('[data-base]')) {
 /* botón de sonido: altavoz con ondas o tachado */
 const pintaSonido = () => { const on = window.SONIDO?.on !== false; $('versonido').classList.toggle('no', !on); $('versonido').setAttribute('aria-pressed', String(on)); $('versonido').title = on ? 'Quitar el sonido' : 'Poner el sonido'; };
 if ($('versonido')) { $('versonido').onclick = () => { window.SONIDO?.pon(!window.SONIDO.on); pintaSonido(); }; pintaSonido(); }
-for (const [b, h] of [['verdiario', 'hdiario'], ['verayuda', 'hayuda']]) $(b).onclick = () => { $(h).hidden = !$(h).hidden; if (h === 'hdiario') $('diario').scrollTop = 1e6; };
+for (const [b, h] of [['verdiario', 'hdiario'], ['verayuda', 'hayuda']]) $(b).onclick = () => { $(h).hidden = !$(h).hidden; if (h === 'hayuda') medir(); if (h === 'hdiario') $('diario').scrollTop = 1e6; };
 document.querySelectorAll('[data-cierra]').forEach(b => b.onclick = () => b.closest('.hoja').hidden = true);
 
 /* ---------- la mano en abanico ---------- */
@@ -209,7 +210,7 @@ function medir() {
     m.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;width:calc(var(--sal) + var(--sar));height:calc(var(--sat) + var(--sab));padding:0;'; document.body.append(m); }
   const barras = m.getBoundingClientRect().height, libre = innerHeight - barras, raiz = document.documentElement.classList;
   raiz.toggle('compacto', libre < 720); raiz.toggle('mini', libre < 600);
-  const p = $('medidas'); if (p) p.textContent = `Pantalla ${innerWidth}×${innerHeight} · barras del sistema ${Math.round(barras)} px (arriba y abajo) · libre ${Math.round(libre)} px${raiz.contains('mini') ? ' · modo apretado' : raiz.contains('compacto') ? ' · modo compacto' : ''}`;
+  const p = $('medidas'); if (p) p.textContent = `Pantalla ${innerWidth}×${innerHeight} · barras del sistema ${Math.round(barras)} px (arriba y abajo) · libre ${Math.round(libre)} px${raiz.contains('mini') ? ' · modo apretado' : raiz.contains('compacto') ? ' · modo compacto' : ''}${window.Mapa?.listo ? ` · mapa ${Math.round(Mapa.ms)} ms por fotograma` : ''}`;
 }
 medir(); setTimeout(medir, 400); setTimeout(medir, 1500);
 /* en el modo apretado, si lo que hay que hacer no cabe en el panel (la votación con muchos jugadores),
@@ -450,17 +451,19 @@ const EV = {
 };
 
 /* ---------- arranque ---------- */
+// los barrios reales (mapas.js) y la ciudad inventada; 'barrio' es Las Fuentes
+const MAPAS_MENU = [...(window.MAPAS || []).map(m => [m.titulo, m.id]), ['Ciudad inventada', 'inventada']];
 function portada() {
   $('ofis').innerHTML = `<button class="ofi" data-v="-1" aria-pressed="${op.of == null}"><span class="q">?</span><b>Al azar</b><span>Que decida la suerte.</span></button>` + OFICIOS.map((o, i) => `<button class="ofi" data-v="${i}" aria-pressed="${op.of === i}">${img(cara(i))}<b>${o.n}</b><span>${o.x} Carga ${o.carga}.</span></button>`).join('');
   $('nums').innerHTML = '<h2>Jugadores</h2>' + [3, 4, 5, 6].map(n => `<button data-v="${n}" aria-pressed="${op.n === n}">${n}</button>`).join('') + `<span>Tú y ${op.n - 1} IA, ${op.n - 1} plazas.</span>`;
-  $('mapas').innerHTML = '<h2>Mapa</h2>' + [['Las Fuentes y San José', 'barrio'], ['Ciudad inventada', 'inventada']].map(([t, v]) => `<button data-v="${+(v === 'barrio')}" style="width:auto;padding:0 14px" aria-pressed="${op.mapa === v}">${t}</button>`).join('');
+  $('mapas').innerHTML = '<h2>Mapa</h2>' + MAPAS_MENU.map(([t, v], i) => `<button data-v="${i}" style="width:auto;padding:0 14px" aria-pressed="${op.mapa === v}">${t}</button>`).join('');
   $('vels').innerHTML = '<h2>Ritmo</h2>' + [['Tranquilo', .7], ['Normal', 1], ['Rápido', 2.5]].map(([t, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${t}</button>`).join('');
 }
 const pulsa = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { f(+b.dataset.v); portada(); } });
-pulsa('ofis', v => op.of = v < 0 ? null : v); pulsa('nums', v => op.n = v); pulsa('vels', v => op.vel = v); pulsa('mapas', v => op.mapa = v ? 'barrio' : 'inventada');
+pulsa('ofis', v => op.of = v < 0 ? null : v); pulsa('nums', v => op.n = v); pulsa('vels', v => op.vel = v); pulsa('mapas', v => op.mapa = MAPAS_MENU[v][1]);
 $('salir').onclick = () => { if (G?.fin || confirm('¿Dejar esta partida?')) location.reload(); };
 function mesa(mapa) {
-  $('inicio').hidden = true; $('mesa').hidden = false; scrollTo(0, 0); R.ponMapa(mapa, $('city')); $('cred').hidden = mapa !== 'barrio';
+  $('inicio').hidden = true; $('mesa').hidden = false; scrollTo(0, 0); R.ponMapa(mapa, $('city')); $('cred').hidden = mapa === 'inventada';
   $('map').style.setProperty('--bx', R.BASE[0] + '%'); $('map').style.setProperty('--by', R.BASE[1] + '%'); encuadra();
 }
 if (!RED) $('jugar').onclick = async () => {
@@ -489,7 +492,7 @@ async function enRed() {
     $('ofis').innerHTML = `<button class="ofi" data-v="-1" aria-pressed="${mia == null}"><span class="q">?</span><b>Al azar</b><span>Que decida la suerte.</span></button>` + OFICIOS.map((o, i) => `<button class="ofi" data-v="${i}" aria-pressed="${mia === i}" ${ocup.includes(i) ? 'disabled' : ''}>${img(cara(i))}<b>${o.n}</b><span>${ocup.includes(i) ? 'Ya lo ha cogido otra persona.' : o.x + ' Carga ' + o.carga + '.'}</span></button>`).join('');
     const p = sala.gente.length;
     $('nums').innerHTML = '<h2>Jugadores</h2>' + [3, 4, 5, 6].map(n => `<button data-v="${n}" aria-pressed="${sala.n === n}" ${!host || n < p ? 'disabled' : ''}>${n}</button>`).join('') + `<span>${p} ${p > 1 ? 'personas' : 'persona'} y ${sala.n - p} IA, ${sala.n - 1} plazas.</span>`;
-    $('mapas').innerHTML = '<h2>Mapa</h2>' + [['Las Fuentes y San José', 'barrio'], ['Ciudad inventada', 'inventada']].map(([x, v]) => `<button data-v="${+(v === 'barrio')}" style="width:auto;padding:0 14px" aria-pressed="${sala.mapa === v}" ${host ? '' : 'disabled'}>${x}</button>`).join('');
+    $('mapas').innerHTML = '<h2>Mapa</h2>' + MAPAS_MENU.map(([x, v], i) => `<button data-v="${i}" style="width:auto;padding:0 14px" aria-pressed="${sala.mapa === v}" ${host ? '' : 'disabled'}>${x}</button>`).join('');
     $('vels').innerHTML = '<h2>Ritmo</h2>' + [['Tranquilo', .7], ['Normal', 1], ['Rápido', 2.5]].map(([x, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${x}</button>`).join('') + '<span>Solo en este móvil.</span>';
     aviso(`En la sala: ${sala.gente.map(h => (h.yo ? 'tú' : 'otra persona') + ` (${h.of == null ? 'al azar' : OFICIOS[h.of].n.toLowerCase()})${h.conectado ? '' : ', desconectada'}`).join(', ')}.${host ? '' : '<br>Empieza la partida quien entró primero.'}${sala.gente.some(h => !h.conectado) ? '<br>Quien esté desconectado al empezar se queda fuera.' : ''}`);
     $('jugar').disabled = !host; $('jugar').textContent = host ? 'Empezar la partida' : 'Esperando a que empiece';
@@ -497,7 +500,7 @@ async function enRed() {
   const cambia = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && !b.disabled && sala?.estado === 'espera') f(+b.dataset.v); }, true);
   for (const id of ['ofis', 'nums', 'mapas', 'vels']) $(id).replaceWith($(id).cloneNode());
   cambia('ofis', v => { op.of = v < 0 ? null : v; guarda(); api('sala', { of: op.of }); });
-  cambia('nums', v => api('sala', { n: v })); cambia('mapas', v => api('sala', { mapa: v ? 'barrio' : 'inventada' }));
+  cambia('nums', v => api('sala', { n: v })); cambia('mapas', v => api('sala', { mapa: MAPAS_MENU[v][1] }));
   cambia('vels', v => { op.vel = v; guarda(); lobby(); });
   const guarda = () => { try { localStorage.adm = JSON.stringify(op); } catch {} };
   $('jugar').onclick = () => api('empezar');

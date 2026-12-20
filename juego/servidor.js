@@ -5,7 +5,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), { execFile, exec } = require('child_process');
 const A = require('./motor.js');
 const PUERTO = 8841, LOCAL = process.argv.includes('--local'), DIR = __dirname;
-const ARCHIVOS = { '/': 'index.html', '/index.html': 'index.html', '/estilo.js': 'estilo.js', '/fuente.js': 'fuente.js', '/caras.js': 'caras.js', '/barrio.js': 'barrio.js', '/arte.js': 'arte.js', '/motor.js': 'motor.js', '/pantalla.js': 'pantalla.js', '/sonido.js': 'sonido.js', '/sonido-datos.js': 'sonido-datos.js', '/sala.js': 'sala.js', '/prueba-pareja.js': 'prueba-pareja.js' };
+const ARCHIVOS = { '/': 'index.html', '/index.html': 'index.html', '/estilo.js': 'estilo.js', '/fuente.js': 'fuente.js', '/caras.js': 'caras.js', '/mapas.js': 'mapas.js', '/mapa.js': 'mapa.js', '/arte.js': 'arte.js', '/motor.js': 'motor.js', '/pantalla.js': 'pantalla.js', '/sonido.js': 'sonido.js', '/sonido-datos.js': 'sonido-datos.js', '/sala.js': 'sala.js', '/prueba-pareja.js': 'prueba-pareja.js' };
 const TIPO = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8' };
 
 const sala = require('./sala.js')(A, () => crypto.randomBytes(12).toString('hex'));
@@ -35,7 +35,7 @@ const server = http.createServer((req, res) => {
   const f = ARCHIVOS[u.pathname];
   if (!f) { res.writeHead(404); return res.end('No existe'); }
   let s = fs.readFileSync(path.join(DIR, f), 'utf8');
-  if (f === 'index.html') s = s.replace('<script src="barrio.js"></script>', '<script>window.RED = true</script>\n<script src="barrio.js"></script>');
+  if (f === 'index.html') s = s.replace('<script src="mapas.js"></script>', '<script>window.RED = true</script>\n<script src="mapas.js"></script>');
   res.writeHead(200, { 'content-type': TIPO[f.split('.').pop()], 'cache-control': 'no-store' }); res.end(s);
 });
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const AQUI = dirname(fileURLToPath(import.meta.url)), WWW = join(AQUI, 'www'), JUEGO = join(AQUI, '..', 'juego');
 // los mismos archivos que sirve servidor.js (sin las pruebas)
-const ARCHIVOS = ['index.html', 'estilo.js', 'fuente.js', 'caras.js', 'barrio.js', 'arte.js', 'motor.js', 'pantalla.js', 'sala.js', 'sonido.js', 'sonido-datos.js'];
+const ARCHIVOS = ['index.html', 'estilo.js', 'fuente.js', 'caras.js', 'mapas.js', 'mapa.js', 'arte.js', 'motor.js', 'pantalla.js', 'sala.js', 'sonido.js', 'sonido-datos.js'];
 
 rmSync(WWW, { recursive: true, force: true });
 mkdirSync(join(WWW, 'juego'), { recursive: true }); mkdirSync(join(WWW, 'vendor'));

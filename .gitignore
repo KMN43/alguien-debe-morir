@@ -1,8 +1,10 @@
 # Mapas de barrios reales: solo en local
 barrio.js
 juego/barrio.js
+juego/mapas.js
 Mapa *.png
 mapa-barrio/
+prototipos/mapa-capas/mapas/
 Alguien debe morir.html
 
 # Android: generado o secreto
