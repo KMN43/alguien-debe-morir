@@ -409,18 +409,38 @@ function animBase() {
   const src = dibujaOp(), X = AN.X, w = W * X, h = H * X, sd = src.getContext('2d').getImageData(0, 0, W, H).data, b = new Uint8ClampedArray(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = ((y / X | 0) * W + (x / X | 0)) * 4, i = (y * w + x) * 4; b[i] = sd[j]; b[i + 1] = sd[j + 1]; b[i + 2] = sd[j + 2]; b[i + 3] = 255; }
   AN.base = b; AN.w = w; AN.h = h; AN.img = new ImageData(w, h);
+  if (G && capa.crater) for (const c of G.crat) crater(c.x * X, c.y * X, Math.max(1, c.r * X));
 }
 // marcas permanentes en el suelo: oscurecer (rodada, hoyo) o aclarar (tierra lanzada)
 function marca(x, y, o, c = 0) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= AN.w || y >= AN.h) return; const i = (y * AN.w + x) * 4, b = AN.base;
   const l = (b[i] + b[i + 1] + b[i + 2]) / 3;
   if (o) { b[i] -= b[i] * 0.64 * o; b[i + 1] -= b[i + 1] * 0.68 * o; b[i + 2] -= b[i + 2] * 0.72 * o; }
   if (c) { b[i] += (b[i] + (247 - b[i]) * 0.5 + (l - b[i]) * 0.25 - b[i]) * c; b[i + 1] += (b[i + 1] + (240 - b[i + 1]) * 0.5 + (l - b[i + 1]) * 0.25 - b[i + 1]) * c; b[i + 2] += (b[i + 2] + (222 - b[i + 2]) * 0.5 + (l - b[i + 2]) * 0.25 - b[i + 2]) * c; } }
+// cráter de cuenco con el sol bajo del noroeste (referencia lunar): sombra en la pared del noroeste,
+// media luna iluminada en la del sureste, labio exterior claro hacia el sol y tierra lanzada alrededor
+const SOL = [0.85, 0.53];   // hacia dónde caen las sombras
+function pon2(x, y, f) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= AN.w || y >= AN.h) return; const i = (y * AN.w + x) * 4; f(AN.base, i); }
+const sombra = a => (b, i) => { b[i] += (b[i] * 0.26 - b[i]) * a; b[i + 1] += (b[i + 1] * 0.33 - b[i + 1]) * a; b[i + 2] += (b[i + 2] * 0.38 - b[i + 2]) * a; };
+const aclara = a => (b, i) => { b[i] += (Math.min(255, b[i] * 1.12 + 22) - b[i]) * a; b[i + 1] += (Math.min(255, b[i + 1] * 1.1 + 20) - b[i + 1]) * a; b[i + 2] += (Math.min(255, b[i + 2] * 1.06 + 14) - b[i + 2]) * a; };
 function crater(x, y, R) {   // en píxeles de la animación
+  const [ux, uy] = SOL, k = 0.75, L = Math.ceil(R * 2.3);
+  for (let dy = -L; dy <= L; dy++) for (let dx = -L; dx <= L; dx++) { const dd = Math.hypot(dx, dy), d = dd / R, n = hash(Math.round(x) + dx, Math.round(y) + dy);
+    const borde = 1 + (hash(Math.round(x * 7 + Math.atan2(dy, dx) * 3), 11) - 0.5) * 0.18;   // borde algo irregular
+    if (d < borde) {
+      const enSombra = Math.hypot(dx + ux * k * R, dy + uy * k * R) < R * (0.98 + (n - 0.5) * 0.12);
+      if (enSombra) pon2(x + dx, y + dy, sombra(R < 1.6 ? 0.7 : 0.85));
+      else pon2(x + dx, y + dy, aclara(0.65 + 0.35 * (d > 0.6)));
+    } else if (d < borde + 0.3) { const lado = (dx * ux + dy * uy) / (dd || 1);
+      if (lado < 0) pon2(x + dx, y + dy, aclara(0.45 * -lado + 0.1)); else pon2(x + dx, y + dy, sombra(0.22 * lado)); }
+    else if (d < 2.3 && n < 0.42 * (2.3 - d) / 1.3) pon2(x + dx, y + dy, n < 0.06 ? sombra(0.35) : aclara(0.3)); }
+}
+function quemadura(x, y, R) {   // mancha negra con rayos, bajo un vehículo que ha estallado
   for (let dy = -R * 2.4; dy <= R * 2.4; dy++) for (let dx = -R * 2.4; dx <= R * 2.4; dx++) { const d = Math.hypot(dx, dy) / R; if (d > 2.4) continue;
     const a = Math.atan2(dy, dx), rayo = Math.max(0, Math.sin(a * 5 + x) * Math.sin(a * 3 + y)), n = hash(x + dx, y + dy);
-    if (d < 0.6) marca(x + dx, y + dy, 0.75 * (1 - d * 0.6));
-    else if (d < 1.1) marca(x + dx, y + dy, 0, 0.55 * (0.6 + 0.4 * n));
-    else if (n < rayo * (2.4 - d) * 0.5) marca(x + dx, y + dy, 0, 0.4); } }
+    if (d < 1) marca(x + dx, y + dy, 0.8 * (1 - d * 0.4)); else if (n < rayo * (2.4 - d) * 0.6) marca(x + dx, y + dy, 0.5); } }
+// calibres: mortero (pequeño y frecuente), artillería y artillería pesada (raro, cráter grande y humo largo)
+const CALIBRES = { mortero: { R: [1.2, 1.9], esc: 0.32, humo: [7, 11], fuerte: 0.6 }, artilleria: { R: [2.6, 3.6], esc: 0.62, humo: [16, 24], fuerte: 1 }, pesada: { R: [5, 7], esc: 1.05, humo: [30, 42], fuerte: 1.6 } };
+function calibreAzar() { const t = Math.random(); return t < 0.55 ? 'mortero' : t < 0.9 ? 'artilleria' : 'pesada'; }
 // humo: bolas con sombra hacia el sureste (el sol viene del noroeste), luz arriba a la izquierda, borde tramado
 function bola(o) { AN.fx.push(Object.assign({ tipo: 'bola', edad: 0, vida: 8, r0: 2, r1: 8, crece: 2.5, h: 4, sube: 0, osc: 0.6, op: 0.95, vx: 0, vy: 0 }, o)); }
 // tiras de PixelLab (taller de efectos): cada fotograma como ImageData para mezclarlo píxel a píxel
@@ -443,25 +463,26 @@ function fijaSprite(f) { const t = f.t; if (!t.px) return; const fr = t.n - 1, L
   const x0 = Math.round(f.x - S / 2), y0 = Math.round(f.y - S / 2);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = ((oy + Math.min(L - 1, Math.floor(j / s))) * SW + ox + Math.min(L - 1, Math.floor(i / s))) * 4; if (sp[k + 3] < 60) continue; const l = (sp[k] + sp[k + 1] + sp[k + 2]) / 765; marca(x0 + i, y0 + j, Math.max(0, 0.85 - l * 1.2)); } }
 function viento() { const a = P.viento * Math.PI / 180; return [Math.sin(a) * P.vfuerza * 0.9, -Math.cos(a) * P.vfuerza * 0.9]; }
-function impacto(x, y, fuerte = 1) {
-  const r = Math.random;
-  if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, P.fxesc * fuerte); AN.fx.push({ tipo: 'penacho', x, y, edad: -1.2, vida: 18 + r() * 10, cada: 0, k: 1, esc: P.fxesc * fuerte }); return; }
+function impacto(x, y, cal) {
+  const r = Math.random; cal = CALIBRES[cal] ? cal : calibreAzar(); const C = CALIBRES[cal], fuerte = C.fuerte;
+  crater(x, y, C.R[0] + r() * (C.R[1] - C.R[0]));
+  if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, C.esc * P.fxesc / 0.7); AN.fx.push({ tipo: 'penacho', x, y, edad: -1.2 * fuerte, vida: C.humo[0] + r() * (C.humo[1] - C.humo[0]), cada: 0, k: 1, esc: C.esc * P.fxesc / 0.7 }); return cal; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.08, R: 5 * fuerte });
   AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.4, R: 16 * fuerte });
   const n = 14 + (r() * 8 | 0);
   for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 7 * fuerte, alto = r();
     bola({ x: x + Math.cos(a) * d * 1.4, y: y + Math.sin(a) * d, r0: 1, r1: (2.5 + r() * 3.5) * fuerte * (1.2 - alto * 0.4), crece: 0.5 + r() * 1.5, h: 1 + alto * 8, sube: 0.3 + alto * 0.9, osc: 0.85 - alto * 0.7, vida: 7 + r() * 6, vx: Math.cos(a) * 4, vy: Math.sin(a) * 3 }); }
-  crater(x, y, (1.5 + r() * 2) * fuerte);
+  return cal;
 }
 function estalla(v) {
   const x = v.x * AN.X, y = v.y * AN.X, r = Math.random;
+  quemadura(x, y, 4);
   if (P.fxpl && FXPL.blindado.px) { sprite('blindado', x, y, P.fxesc * 1.4); AN.fx.push({ tipo: 'columna', x, y, edad: -3, vida: 43, cada: 0, k: 1 }); return; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.1, R: 10 });
   AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.5, R: 30 });
   for (let k = 0; k < 40; k++) { const a = -Math.PI / 2 + (r() - .5) * 2.6, sp = 25 + r() * 45; AN.fx.push({ tipo: 'chispa', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, edad: 0, vida: 0.4 + r() * 0.7 }); }
   for (let k = 0; k < 14; k++) { const a = r() * 6.28, d = r() * 5; bola({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r1: 7 + r() * 7, crece: 1.2 + r(), h: 6 + r() * 12, sube: 2 + r() * 3, osc: 0.9, vida: 9 + r() * 6 }); }
   AN.fx.push({ tipo: 'columna', x, y, edad: 0, vida: 40, cada: 0, k: 1 });
-  crater(x, y, 4);
 }
 function cortina() {   // un vehículo cruza soltando humo blanco a ras de suelo
   const r = Math.random, u = G.u, v = G.v, c = G.pfs[pfSel] || G.pfs[0], d = (P.obst + 120) / MPP;
@@ -481,14 +502,13 @@ function paso(dt) {
   // impactos al azar, más cerca de las posiciones
   AN.prox -= dt; if (P.ritmo > 0 && AN.prox <= 0 && G) { AN.prox = (60 / P.ritmo) * (0.4 + r() * 1.2);
     const pos = [...G.trinch.flatMap(t => t.eje), ...G.nidos.map(n => [n.x, n.y])], [px, py] = pos[Math.floor(r() * pos.length)];
-    impacto((px + gauss(r) * P.sigma / MPP) * AN.X, (py + gauss(r) * P.sigma / MPP) * AN.X, 0.8 + r() * 0.5); }
+    impacto((px + gauss(r) * P.sigma / MPP) * AN.X, (py + gauss(r) * P.sigma / MPP) * AN.X); }
   for (const f of AN.fx) { f.edad += dt;
     if (f.tipo === 'bola' && f.edad > 0) { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
     if (f.tipo === 'chispa') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 30 * dt; }
     if (f.tipo === 'penacho' && f.edad > 0) { f.cada -= dt; const k = (1 - f.edad / f.vida) ** 1.5; if (f.cada <= 0) { f.cada = 0.16 + r() * 0.1;
       const [vx, vy] = viento(); bola({ x: f.x + (r() - .5) * 1.5, y: f.y + (r() - .5) * 1.5, r0: 0.8 * f.esc * 2, r1: (4 + r() * 3) * f.esc * 2, crece: 12 + r() * 4, h: 0.5 + r(), sube: 0.3, osc: 0.3 * k, op: 0.5 * k + 0.08, vida: 12 + r() * 5, vx: vx * 1.5, vy: vy * 1.5, vw: 2.2, suave: 1 }); } }
     if (f.tipo === 'columna' && f.edad > 0) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
-  for (const f of AN.fx) if (f.tipo === 'sprite' && f.edad >= f.vida) fijaSprite(f);
   AN.fx = AN.fx.filter(f => f.edad < f.vida);
   for (const v of AN.veh) { v.t += dt * v.vel / Math.max(1, Math.hypot(v.ruta[2][0] - v.ruta[0][0], v.ruta[2][1] - v.ruta[0][1]));
     if (v.t < 0) continue; const t = Math.min(1, v.t), p = bez(v.ruta, t), q = bez(v.ruta, Math.min(1, t + 0.01)); let ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
