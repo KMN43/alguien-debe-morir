@@ -24,7 +24,7 @@ pre{background:#2a231d;padding:10px;white-space:pre-wrap;font-size:12px;display:
 <p>Dieciséis patrones hechos con PixelLab (losetas de 32 px con la paleta del mapa, arregladas para que se repitan sin costura). Marca los que quieras para los campos y apunta lo que cambiarías. El parcelario de abajo usa solo los marcados, a la escala del mapa (un píxel del patrón, un píxel del mapa) y ampliado.</p>
 <div class="rej" id="rej"></div>
 <h2>Parcelario de prueba</h2>
-<p>Reparto paramétrico: caminos y acequias curvos trazan los grandes polígonos; cada uno se parte en dos por su eje largo con una linde que ondula, una y otra vez, hasta bajar de un tamaño objetivo que se sortea para cada trozo (muchas parcelas pequeñas y algunas muy grandes). Al final, los trozos diminutos se unen a su vecino.</p>
+<p>Reparto con Voronoi: caminos y acequias curvos trazan los grandes polígonos; dentro de cada uno se siembran puntos, cada uno con un tamaño objetivo sorteado (muchas parcelas pequeñas y algunas muy grandes), y cada píxel va al punto más cercano según una distancia con peso, estirada en la dirección de la zona. Varias vueltas de relajación (Lloyd) llevan cada punto al centro de su parcela y ajustan su peso hasta acercarse a su tamaño, así las celdas salen regulares. Al final, las parcelas con forma de triángulo y los trozos diminutos se unen a su vecina.</p>
 <div class="bar"><button class="sec" id="otro">Otro reparto</button>
 <label class="r">Zoom <input type="range" id="zoom" min="1" max="4" step="1" value="2"></label>
 <label class="r"><input type="checkbox" id="lindes" checked> Lindes y caminos</label></div>
@@ -55,10 +55,11 @@ function pinta() {
 }
 let semilla = 7;
 // parámetros del reparto: [clave, texto, mín, máx, paso, valor]
-const AJ = [['medio', 'Tamaño medio de parcela (px²)', 150, 4000, 50, 900], ['mezcla', 'Mezcla de grandes y pequeñas', 0, 1.6, .05, .9],
-  ['onda', 'Lindes irregulares (ondulación)', 0, 12, .5, 4], ['caminos', 'Caminos y acequias curvos', 0, 10, 1, 4],
-  ['curva', 'Curvatura de los caminos', 0, 1, .05, .45], ['orden', 'Orientación común (0 = cada una a su aire)', 0, 1, .05, .6],
-  ['tiras', 'Parcelas alargadas (en tiras)', 0, 1, .05, .35], ['union', 'Unir trozos menores de (px²)', 0, 200, 5, 40]];
+const AJ = [['medio', 'Tamaño medio de parcela (px²)', 150, 4000, 50, 900], ['mezcla', 'Mezcla de grandes y pequeñas', 0, 1.4, .05, .7],
+  ['onda', 'Lindes irregulares (ondulación)', 0, 8, .25, .5], ['caminos', 'Caminos y acequias curvos', 0, 10, 1, 4],
+  ['curva', 'Curvatura de los caminos', 0, 1, .05, .45], ['orden', 'Orientación común (0 = cada zona a su aire)', 0, 1, .05, .6],
+  ['estira', 'Parcelas alargadas (estiramiento)', 1, 3.5, .1, 2.2], ['lloyd', 'Regularidad (vueltas de relajación)', 0, 8, 1, 4],
+  ['forma', 'Unir parcelas que llenen menos de su rectángulo', 0, .8, .01, .62], ['union', 'Unir trozos menores de (px²)', 0, 200, 5, 40]];
 const PA = Object.fromEntries(AJ.map(a => [a[0], est.par?.[a[0]] ?? a[5]]));
 $('ctl').innerHTML = AJ.map(([k, t, a, b, p]) => `<label>${t}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${p}" value="${PA[k]}"><b>${PA[k]}</b></label>`).join('');
 $('ctl').oninput = e => { const k = e.target.dataset.k; if (!k) return; PA[k] = +e.target.value; e.target.nextElementSibling.textContent = PA[k]; est.par = PA; guarda(); demo(); };
@@ -93,25 +94,37 @@ function demo() {
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = qx + dx, Y = qy + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const v = Y * W + X; if (!camino[v] && lab[v] < 0) { lab[v] = zonas.length; pila.push(v); } } }
     zonas.push(z);
   }
-  // 3. partir cada trozo por su eje largo con una linde que ondula, hasta bajar de su tamaño objetivo (lognormal)
-  const parcelas = [], cola = zonas.map(z => [z, 0]);
   const ejeDe = z => { let mx = 0, my = 0; for (const q of z) { mx += q % W; my += q / W | 0; } mx /= z.length; my /= z.length;
     let sxx = 0, syy = 0, sxy = 0; for (const q of z) { const dx = q % W - mx, dy = (q / W | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
-    return { mx, my, ang: .5 * Math.atan2(2 * sxy, sxx - syy), alarg: (sxx + syy) ? Math.abs(sxx - syy) / (sxx + syy) : 0 }; };
-  while (cola.length) {
-    const [z, prof] = cola.pop(), objetivo = PA.medio * Math.exp(PA.mezcla * gauss());
-    if (z.length <= Math.max(12, objetivo) || prof > 40) { parcelas.push(z); continue; }
-    const e = ejeDe(z);
-    // corte perpendicular al eje largo; con «orden», tira hacia la orientación común
-    let ang = e.ang; const comun = giroComun + (Math.abs(Math.cos(e.ang - giroComun)) > .707 ? 0 : Math.PI / 2);
-    if (r() < PA.orden) ang = comun + (ang - comun) * .25;
-    const ax = Math.cos(ang), ay = Math.sin(ang), t = z.map(q => (q % W - e.mx) * ax + ((q / W | 0) - e.my) * ay);
-    const orden = t.slice().sort((a, b) => a - b), cuantil = r() < PA.tiras ? .12 + r() * .2 : .3 + r() * .4, corte = orden[Math.floor(cuantil * (orden.length - 1))];
-    const f1 = .03 + r() * .05, f2 = .09 + r() * .12, fa = r() * 6.28, fb = r() * 6.28, amp = PA.onda * (.4 + r() * .8);
-    const A = [], B = [];
-    z.forEach((q, k) => { const s = (q % W - e.mx) * -ay + ((q / W | 0) - e.my) * ax; const o = amp * (.7 * Math.sin(s * f1 + fa) + .3 * Math.sin(s * f2 + fb)); (t[k] + o < corte ? A : B).push(q); });
-    if (!A.length || !B.length) { parcelas.push(z); continue; }
-    cola.push([A, prof + 1], [B, prof + 1]);
+    return { mx, my, ang: .5 * Math.atan2(2 * sxy, sxx - syy) }; };
+  // 3. Voronoi con pesos dentro de cada zona: semillas con tamaño objetivo lognormal, distancia estirada a lo largo
+  //    de la zona y menos el «radio» de cada semilla; relajación de Lloyd: centro de su celda y peso hacia su tamaño
+  const ruido = (() => { const G = 10, gw = Math.ceil(W / G) + 2, gh = Math.ceil(H / G) + 2, v = new Float32Array(gw * gh).map(() => r() * 2 - 1), o = new Float32Array(n), sv = t => t * t * (3 - 2 * t);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const fx = x / G, fy = y / G, i = fx | 0, j = fy | 0, u = sv(fx - i), w = sv(fy - j), a = v[j * gw + i], b = v[j * gw + i + 1], c = v[(j + 1) * gw + i], e = v[(j + 1) * gw + i + 1]; o[y * W + x] = a + (b - a) * u + (c - a) * w + (a - b - c + e) * u * w; }
+    return o; })();
+  const parcelas = [];
+  for (const z of zonas) {
+    if (z.length < 30) { parcelas.push(z); continue; }
+    const e = ejeDe(z), comun = giroComun + (Math.abs(Math.cos(e.ang - giroComun)) > .707 ? 0 : Math.PI / 2);
+    const ang = e.ang + (comun - e.ang) * PA.orden, ca = Math.cos(ang), sa = Math.sin(ang), k = PA.estira;
+    const objetivos = []; let suma = 0; while (suma < z.length) { const t = PA.medio * Math.exp(PA.mezcla * gauss() - PA.mezcla * PA.mezcla / 2); objetivos.push(t); suma += t; }
+    const ns = objetivos.length, sx = new Float32Array(ns), sy = new Float32Array(ns), rho = new Float32Array(ns), cuenta = new Float32Array(ns), cx2 = new Float32Array(ns), cy2 = new Float32Array(ns);
+    for (let i = 0; i < ns; i++) { const q = z[Math.floor(r() * z.length)]; sx[i] = q % W; sy[i] = q / W | 0; rho[i] = 0; }
+    const asig = new Int32Array(z.length);
+    // en coordenadas de la zona (u a lo largo, v de través); el estiramiento hace las celdas k veces más largas que anchas
+    const reparte = () => { cuenta.fill(0); cx2.fill(0); cy2.fill(0);
+      const su = new Float32Array(ns), sv2 = new Float32Array(ns); for (let i = 0; i < ns; i++) { su[i] = (sx[i] * ca + sy[i] * sa) / k; sv2[i] = -sx[i] * sa + sy[i] * ca; }
+      // diagrama de potencias (Voronoi con pesos y bordes rectos): d² − peso; el ruido deforma el espacio y ondula las lindes
+      for (let m = 0; m < z.length; m++) { const q = z[m], X = q % W, Y = q / W | 0, u = (X * ca + Y * sa) / k + PA.onda * ruido[q], v = -X * sa + Y * ca + PA.onda * ruido[(q + 7919 * 13) % n];
+        let mejor = 0, md = 1e18; for (let i = 0; i < ns; i++) { const du = u - su[i], dv = v - sv2[i], d = du * du + dv * dv - rho[i]; if (d < md) { md = d; mejor = i; } }
+        asig[m] = mejor; cuenta[mejor]++; cx2[mejor] += X; cy2[mejor] += Y; } };
+    for (let it = 0; it <= PA.lloyd; it++) {
+      reparte(); if (it === PA.lloyd) break;
+      for (let i = 0; i < ns; i++) { if (!cuenta[i]) { const q = z[Math.floor(r() * z.length)]; sx[i] = q % W; sy[i] = q / W | 0; continue; }
+        sx[i] = cx2[i] / cuenta[i]; sy[i] = cy2[i] / cuenta[i]; rho[i] += .5 * (objetivos[i] - cuenta[i]) / (Math.PI * k); }
+    }
+    const grupos = Array.from({ length: ns }, () => []); for (let m = 0; m < z.length; m++) grupos[asig[m]].push(z[m]);
+    for (const g of grupos) if (g.length) parcelas.push(g);
   }
   // 4. una parcela por trozo conectado; los menores de «union» pasan al vecino con el que más linde comparten
   lab.fill(-1); const piezas = [];
@@ -126,6 +139,20 @@ function demo() {
     let mejor = -1, mc = 0; for (const [v, c] of cuenta) if (c > mc) { mc = c; mejor = v; }
     if (mejor >= 0) { for (const q of z) lab[q] = mejor; piezas[mejor].push(...z); } else for (const q of z) camino[q] = 1;   // encerrado entre caminos: es camino
     piezas[i] = []; }
+  // 4b. forma: lo que llena cada parcela de su rectángulo orientado (rectángulo 1, triángulo 0,5); las que llenan
+  //     menos de «forma» se unen a la vecina con la que más linde comparten (repetido, de la peor a la mejor)
+  const relleno = z => { const e = ejeDe(z), c = Math.cos(e.ang), s2 = Math.sin(e.ang); let a = 1e9, b = -1e9, cc = 1e9, dd = -1e9;
+    for (const q of z) { const X = q % W, Y = q / W | 0, u = X * c + Y * s2, v = -X * s2 + Y * c; if (u < a) a = u; if (u > b) b = u; if (v < cc) cc = v; if (v > dd) dd = v; }
+    return z.length / ((b - a + 1) * (dd - cc + 1)); };
+  let triangulos = 0, unidas = 0;
+  const lindes = i => { const cuenta = new Map(); for (const q of piezas[i]) { const qx = q % W, qy = q / W | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = qx + dx, Y = qy + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const v = lab[Y * W + X]; if (v >= 0 && v !== i) cuenta.set(v, (cuenta.get(v) || 0) + 1); } } return cuenta; };
+  const malas = piezas.map((z, i) => [i, z.length > 20 ? relleno(z) : 1]).filter(([i, f]) => piezas[i].length && f < PA.forma).sort((a, b) => a[1] - b[1]);
+  triangulos = malas.length;
+  for (const [i] of malas) { const z = piezas[i]; if (!z.length) continue; const f0 = relleno(z);
+    // la vecina con la que la unión queda más rectangular; nunca más de 3 veces el tamaño medio, ni peor de forma
+    let mejor = -1, mf = f0; for (const [v, c] of lindes(i)) { if (c < 3 || piezas[v].length + z.length > PA.medio * 3) continue; const f = relleno(piezas[v].concat(z)); if (f > mf && f >= Math.min(relleno(piezas[v]), PA.forma) - .02) { mf = f; mejor = v; } }
+    if (mejor >= 0) { for (const q of z) lab[q] = mejor; piezas[mejor].push(...z); piezas[i] = []; unidas++; } }
+  const quedan = piezas.filter(z => z.length > 20 && relleno(z) < .55).length;
   // 5. pintar: cada parcela con un patrón, girado a su eje (de 90 en 90 respecto a él) y desplazado al azar
   const im = x.createImageData(W, H), d = im.data;
   const fondo = [230, 214, 176];
@@ -144,7 +171,7 @@ function demo() {
         const c = tono[a] || [d[p * 4] * .78, d[p * 4 + 1] * .78, d[p * 4 + 2] * .78]; d[p * 4] = c[0]; d[p * 4 + 1] = c[1]; d[p * 4 + 2] = c[2]; } }
   }
   x.putImageData(im, 0, 0);
-  $('info').textContent = `${cuantas} parcelas · la mayor ${mayor} px², la menor ${menor === 1e9 ? 0 : menor} px²`;
+  $('info').textContent = `${cuantas} parcelas · la mayor ${mayor} px², la menor ${menor === 1e9 ? 0 : menor} px² · ${unidas} de ${triangulos} con forma de triángulo unidas a una vecina; quedan ${quedan} que llenan menos del 55 % de su rectángulo`;
 }
 $('otro').onclick = () => { semilla = Math.floor(Math.random() * 1e6) + 1; demo(); };
 for (const id of ['zoom', 'lindes']) $(id).oninput = demo;
