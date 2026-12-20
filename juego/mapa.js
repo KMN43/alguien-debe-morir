@@ -9,7 +9,7 @@ window.Mapa = (() => {
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
   const FPS = 20;
   let M = null, E = null, cv = null, cx = null, W = 0, H = 0, DIA = null, NOCHE = null, frame = null, NIEBLA = null;
-  let mezcla = 0, quiere = 0, parts = [], fuentes = [], ultimo = 0, pintado = 0, vivo = false, id = 0, ms = 0;   // ms: lo que tarda un fotograma (media)
+  let mezcla = 0, quiere = 0, parts = [], copos = [], fuentes = [], ultimo = 0, pintado = 0, vivo = false, id = 0, ms = 0;   // ms: lo que tarda un fotograma (media)
 
   const datos = (url, w = W, h = H) => new Promise((ok, mal) => {
     const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(i, 0, 0); ok(x.getImageData(0, 0, w, h).data); }; i.onerror = mal; i.src = url;
@@ -19,7 +19,7 @@ window.Mapa = (() => {
   const PREVIAS = {};
   async function previa(m, estilo) {
     const k = m.id + '|' + estilo; if (PREVIAS[k]) return PREVIAS[k];
-    const e = m.estilos[estilo] || m.estilos.Original, w = m.ancho, h = m.alto, d = await datos(e.sol ? m.diaSol : m.dia, w, h);
+    const e = m.estilos[estilo] || m.estilos.Original, w = m.ancho, h = m.alto, d = await datos(e.nieve && m.diaNieve ? m.diaNieve : e.sol ? m.diaSol : m.dia, w, h);
     for (let p = 0, q = 0; p < w * h; p++, q += 4) { const c = tono(d[q], d[q + 1], d[q + 2], p % w, p / w | 0, e.tono, w, h); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; }
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0);
     return PREVIAS[k] = c.toDataURL();
@@ -28,12 +28,13 @@ window.Mapa = (() => {
   async function pon(m, lienzo, estilo = 'Original') {
     const mio = ++id; M = m; E = m.estilos[estilo] || m.estilos.Original; cv = lienzo; W = m.ancho; H = m.alto; cv.width = W; cv.height = H; cx = cv.getContext('2d');
     NIEBLA = E.niebla > 0 ? texNiebla(E.nieblaEsc) : null;
-    const [d, n] = await Promise.all([datos(E.sol ? m.diaSol : m.dia), datos(E.noche)]); if (mio !== id) return;
+    const [d, n] = await Promise.all([datos(E.nieve && m.diaNieve ? m.diaNieve : E.sol ? m.diaSol : m.dia), datos(E.noche)]); if (mio !== id) return;
     // el día se guarda sin etalonar: aquí se le pone el color de la paleta (lo último que hace el visualizador de día)
     for (let p = 0, q = 0; p < W * H; p++, q += 4) { const c = tono(d[q], d[q + 1], d[q + 2], p % W, p / W | 0); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; }
     // la noche sale muy oscura del visualizador: se aclara con una curva que sube mucho las sombras y poco las luces
     for (let q = 0; q < n.length; q += 4) for (let c = 0; c < 3; c++) n[q + c] = CURVA[n[q + c]];
     DIA = d; NOCHE = n; frame = cx.createImageData(W, H);
+    copos = [];
     fuentes = m.humo.map(([x, y, f, fuego]) => ({ x, y, f, fuego: !!fuego, t: 0 })); parts = [];
     // que la partida no empiece con el cielo limpio: unos segundos de humo ya hechos
     for (let i = 0; i < P.vida * 4; i++) humo(.25);
@@ -148,6 +149,20 @@ window.Mapa = (() => {
     for (const [fx, fy, ff] of M.fuegos) {
       const n = Math.round(P.brasas * 4 * ff);
       for (let i = 0; i < n; i++) { if (Math.random() < .45) continue; const c = Math.random() < .5 ? [226, 112, 47] : Math.random() < .5 ? [242, 193, 78] : [179, 38, 30]; pon(fx + (Math.random() - .5) * 5 * ff, fy + (Math.random() - .5) * 4 * ff, ...c); }
+    }
+    // nevada (Ceniza es invierno): copos a tres alturas; los cercanos, más grandes, rápidos y claros
+    if (E.nevada > 0) {
+      const n = Math.round(W * H / 700 * E.nevada), ang = E.nViento * Math.PI / 180, ux = Math.cos(ang), uy = Math.sin(ang), t = ahora / 1000;
+      while (copos.length < n) copos.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() ** 1.6, f: Math.random() * 6.28 });
+      const col = [246 + (128 - 246) * k, 249 + (142 - 249) * k, 253 + (170 - 253) * k];
+      for (const c of copos) {
+        const v = E.nVel * (.35 + c.z * 1.1);
+        c.x += (ux * v + Math.sin(t * 1.3 + c.f) * 2.5) * dt; c.y += uy * v * dt;
+        if (c.x < 0) c.x += W; else if (c.x >= W) c.x -= W; if (c.y < 0) c.y += H; else if (c.y >= H) c.y -= H;
+        const a = .45 + .55 * c.z, X = c.x | 0, Y = c.y | 0, q = (Y * W + X) * 4;
+        o[q] += (col[0] - o[q]) * a; o[q + 1] += (col[1] - o[q + 1]) * a; o[q + 2] += (col[2] - o[q + 2]) * a;
+        if (c.z > .8 && X + 1 < W && Y + 1 < H) for (const d of [4, W * 4, W * 4 + 4]) { o[q + d] += (col[0] - o[q + d]) * a * .8; o[q + d + 1] += (col[1] - o[q + d + 1]) * a * .8; o[q + d + 2] += (col[2] - o[q + d + 2]) * a * .8; }
+      }
     }
     cx.putImageData(frame, 0, 0);
     if (NIEBLA?.cv) { cx.imageSmoothingEnabled = false; cx.drawImage(NIEBLA.cv, 0, 0, NIEBLA.cv.width * 2, NIEBLA.cv.height * 2); }

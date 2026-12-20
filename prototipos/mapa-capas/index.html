@@ -107,23 +107,23 @@ const $ = id => document.getElementById(id);
 const INV = new URLSearchParams(location.search).has('invierno'), CLAVE = INV ? 'mapa-invierno' : 'mapa-capas';
 const AJ = {
   nieve:    ['g-invierno', 'Nieve (0 = sin nieve)', 0, 1, .05, 1],
-  nSuelo:   ['g-invierno', 'En el suelo libre (plazas, parques)', 0, 1, .05, .95],
-  nTejado:  ['g-invierno', 'En los tejados', 0, 1, .05, .9],
-  nRuina:   ['g-invierno', 'En ruinas y quemados', 0, 1, .05, .45],
-  nCalle:   ['g-invierno', 'Pisada en las calles', 0, 1, .05, .5],
-  rodadas:  ['g-invierno', 'Rodadas en las calles', 0, 1, .05, .7],
-  sendas:   ['g-invierno', 'Sendas pisadas en plazas y parques', 0, 80, 1, 30],
-  nGrano:   ['g-invierno', 'Tamaño de las manchas de nieve (px)', 2, 40, 1, 10],
-  nVar:     ['g-invierno', 'Irregularidad del blanco', 0, 1, .05, .35],
-  copas:    ['g-invierno', 'Árboles con la copa nevada', 0, 1, .05, .8],
-  hielo:    ['g-invierno', 'Agua helada', 0, 1, .05, .85],
-  nSombra:  ['g-invierno', 'Sombra azul en la nieve', 0, 1, .05, .55],
+  nSuelo:   ['g-invierno', 'En el suelo libre (plazas, parques)', 0, 1, .05, 0.8],
+  nTejado:  ['g-invierno', 'En los tejados', 0, 1, .05, 1],
+  nRuina:   ['g-invierno', 'En ruinas y quemados', 0, 1, .05, 0.45],
+  nCalle:   ['g-invierno', 'Pisada en las calles', 0, 1, .05, 0.85],
+  rodadas:  ['g-invierno', 'Rodadas en las calles', 0, 1, .05, 0.4],
+  sendas:   ['g-invierno', 'Sendas pisadas en plazas y parques', 0, 80, 1, 80],
+  nGrano:   ['g-invierno', 'Tamaño de las manchas de nieve (px)', 2, 40, 1, 17],
+  nVar:     ['g-invierno', 'Irregularidad del blanco', 0, 1, .05, 0.35],
+  copas:    ['g-invierno', 'Árboles con la copa nevada', 0, 1, .05, 0.9],
+  hielo:    ['g-invierno', 'Agua helada', 0, 1, .05, 0.8],
+  nSombra:  ['g-invierno', 'Sombra azul en la nieve', 0, 1, .05, 0.6],
   nBlanco:  ['g-invierno', 'Blancura de la nieve', 170, 255, 1, 236],
-  nAzul:    ['g-invierno', 'Frío de la nieve (azul)', 0, 40, 1, 10],
-  nNoche:   ['g-invierno', 'Brillo de la nieve de noche', 0, 1, .05, .35],
-  nevada:   ['g-nevada', 'Copos cayendo (0 = no)', 0, 3, .05, 1],
-  nVel:     ['g-nevada', 'Velocidad de los copos', 2, 60, 1, 14],
-  nViento:  ['g-nevada', 'Hacia dónde caen (°, 90 = hacia abajo)', 0, 359, 1, 110],
+  nAzul:    ['g-invierno', 'Frío de la nieve (azul)', 0, 40, 1, 12],
+  nNoche:   ['g-invierno', 'Brillo de la nieve de noche', 0, 1, .05, 0.35],
+  nevada:   ['g-nevada', 'Copos cayendo (0 = no)', 0, 3, .05, 3],
+  nVel:     ['g-nevada', 'Velocidad de los copos', 2, 60, 1, 17],
+  nViento:  ['g-nevada', 'Hacia dónde caen (°, 90 = hacia abajo)', 0, 359, 1, 41],
   guerra:   ['g-guerra', 'Intensidad de la guerra', 0, 2, .05, 0.65],
   zona:     ['g-guerra', 'Peso de las zonas de combate', 0, 1, .05, 0.7],
   alcance:  ['g-guerra', 'Alcance de las zonas', .5, 5, .1, 2.2],
@@ -204,6 +204,7 @@ const AJ = {
   rojos:    ['g-color', 'Los rojos conservan su color (sangre, barreras)', 0, 1, .05, 0],
 };
 const CAPAS = [['texturas', 'Texturas del suelo'], ['impactos', 'Impactos de artillería'], ['objetos', 'Coches, barricadas y ejército'], ['danos', 'Edificios dañados'], ['escombros', 'Escombros y sombras'], ['hordas', 'Hordas'], ['fuego', 'Fuego y brasas'], ['humo', 'Humo animado']];
+const PALETAS_CENIZA = { desat: .55, contraste: 1.04, oscurecer: 12, tR: .94, tG: .98, tB: 1.06, vineta: .3, rojos: .85, sol: 0, niebla: 0 };
 const P = {}, ON = {}, INP = {}; let noche = false, semilla = 7, mapa = localStorage.getItem('mapa-capas-sitio') || 'las-fuentes';
 const guardado = (() => { const g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g || !INV) return g;
   /* la primera vez, el invierno parte de tus ajustes del mapa, con su propio color */
@@ -219,12 +220,12 @@ for (const [k, [g, t, a, b, s, d]] of Object.entries(AJ)) {
 /* paletas: puntos de partida para los ajustes de color */
 const PALETAS = {
   'Original':  { desat: 0, contraste: 1, oscurecer: 0, tR: 1, tG: 1, tB: 1, vineta: 0, rojos: 0, sol: 0, niebla: 0 },
-  'Ceniza':    { desat: .72, contraste: 1.02, oscurecer: 58, tR: .9, tG: .96, tB: 1.06, vineta: .45, rojos: .8, sol: 0, niebla: 0 },
+  'Ceniza':    { desat: .55, contraste: 1.04, oscurecer: 12, tR: .94, tG: .98, tB: 1.06, vineta: .3, rojos: .85, sol: 0, niebla: 0 },   // invierno (Jorge, 20-12)
   'Óxido':     { desat: .35, contraste: 1.1, oscurecer: 40, tR: 1.08, tG: .9, tB: .74, vineta: .55, rojos: .6, sol: 1, solDir: 314, solLargo: 5.75, solSombra: .4, solCalor: 0, niebla: 0 },
   'Enfermizo': { desat: .55, contraste: 1.06, oscurecer: 58, tR: .86, tG: 1, tB: .78, vineta: .5, rojos: .7, sol: 0, niebla: .55 },
 };
 /* el color de Ceniza en invierno: menos oscuro (la nieve es luz) y algo frío */
-const TONO_INVIERNO = { desat: .55, contraste: 1.04, oscurecer: 12, tR: .94, tG: .98, tB: 1.06, vineta: .3, rojos: .85, sol: 0, niebla: 0 };
+const TONO_INVIERNO = PALETAS_CENIZA;
 if (INV) for (const [k, v] of Object.entries(TONO_INVIERNO)) if (guardado?.ajustes?.[k] == null) { P[k] = v; INP[k][0].value = v; INP[k][1].textContent = v; }
 const ponPaleta = n => { for (const [k, v] of Object.entries(PALETAS[n])) { P[k] = v; INP[k][0].value = v; INP[k][1].textContent = v; } [...$('paletas').children].forEach(b => b.className = b.textContent === n ? 'on' : ''); cambia('desat'); };
 for (const n of Object.keys(PALETAS)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => ponPaleta(n); $('paletas').append(b); }
@@ -520,7 +521,7 @@ function compone() {
     if (capa >= 0) { const c = L[capa][0]; o[q] = c[q]; o[q + 1] = c[q + 1]; o[q + 2] = c[q + 2]; TS[p] = L[capa][2][p]; KS[p] = mejor; }
   }
   // 3c'. invierno: nieve sobre todo lo de abajo (las hordas van encima)
-  NV = null; if (INV && P.nieve > 0) invierno(o);
+  NV = null; if ((INV || forzarNieve || paletaActual() === 'Ceniza') && P.nieve > 0) invierno(o);
   // 3d. atardecer: el sol bajo alarga las sombras según la altura de cada edificio; lo que da el sol se calienta
   if (!noche && P.sol > 0) atardecer(o);
   // 4. hordas
@@ -578,7 +579,7 @@ function compone() {
   base = o;
 }
 /* ---------- invierno ---------- */
-let NV = null, RUIDO_INV = null;
+let NV = null, RUIDO_INV = null, forzarNieve = false;
 function invierno(o) {
   const clave = P.nGrano + ',' + semilla + ',' + W;
   if (RUIDO_INV?.clave !== clave) {   // dos ruidos de nubes: manchas grandes de nieve y grano fino del blanco
@@ -714,16 +715,18 @@ function paraJuego() {
   const neutro = () => Object.assign(P, { desat: 0, contraste: 1, oscurecer: 0, tR: 1, tG: 1, tB: 1, vineta: 0, rojos: 0 });
   Object.assign(P, PALETAS.Original); noche = false; compone(); dia = base; const diaBase = png(base);
   Object.assign(P, PALETAS['Óxido']); neutro(); noche = false; compone(); const diaSol = png(base);
+  forzarNieve = true; Object.assign(P, PALETAS.Ceniza); neutro(); noche = false; compone(); const diaNieve = png(base); forzarNieve = false;
   for (const [nombre, pal] of Object.entries(PALETAS)) {
     Object.assign(P, pal);
     noche = false; compone(); dia = base;
     noche = true; compone(); const n = png(base); velas = ventanas.map(p => [p % W, p / W | 0]);
     const tonoP = {}; for (const k of TONO) tonoP[k] = P[k];
-    estilos[nombre] = { sol: P.sol > 0 ? 1 : 0, noche: n, tono: tonoP, niebla: P.niebla, nieblaEsc: P.nieblaEsc, nieblaVel: P.nieblaVel, nieblaTono: P.nieblaTono };
+    const nieva = nombre === 'Ceniza' && P.nieve > 0;
+    estilos[nombre] = { sol: P.sol > 0 ? 1 : 0, nieve: nieva ? 1 : 0, nevada: nieva ? P.nevada : 0, nVel: P.nVel, nViento: P.nViento, noche: n, tono: tonoP, niebla: P.niebla, nieblaEsc: P.nieblaEsc, nieblaVel: P.nieblaVel, nieblaTono: P.nieblaTono };
   }
   Object.assign(P, antes); noche = n0; recompone();
   const r1 = v => Math.round(v * 10) / 10;
-  return { mapa, w: W, h: H, dia: diaBase, diaSol, estilos, humo: fuentes.map(f => [r1(f.x), r1(f.y), r1(f.f), f.fuego ? 1 : 0]), fuegos: fuegos.map(f => [r1(f.x), r1(f.y), r1(f.f)]), velas, focos: focos.map(f => [r1(f.x), r1(f.y)]) };
+  return { mapa, w: W, h: H, dia: diaBase, diaSol, diaNieve, estilos, humo: fuentes.map(f => [r1(f.x), r1(f.y), r1(f.f), f.fuego ? 1 : 0]), fuegos: fuegos.map(f => [r1(f.x), r1(f.y), r1(f.f)]), velas, focos: focos.map(f => [r1(f.x), r1(f.y)]) };
 }
 let dia = null;
 function recompone() { const n = noche; noche = false; compone(); dia = base; noche = n; if (noche) compone(); }
@@ -798,7 +801,7 @@ function paso(ahora) {
     if (P.llamas) { const h = 2 + (Math.random() * 2 | 0); for (let j = 0; j < h; j++) pon(f.x, f.y - j, ...(j === 0 ? [179, 38, 30] : j === 1 ? [226, 112, 47] : [242, 193, 78])); pon(f.x - 1, f.y, 226, 112, 47); pon(f.x + 1, f.y, 226, 112, 47); }
   }
   // nevada: copos a tres alturas; los cercanos, más grandes, rápidos y claros
-  if (INV && P.nevada > 0) {
+  if ((INV || paletaActual() === 'Ceniza') && P.nieve > 0 && P.nevada > 0) {
     const n = Math.round(W * H / 700 * P.nevada), ang = P.nViento * Math.PI / 180, ux = Math.cos(ang), uy = Math.sin(ang), t = ahora / 1000;
     while (copos.length < n) copos.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() ** 1.6, f: Math.random() * 6.28 });
     if (copos.length > n) copos.length = n;
