@@ -440,6 +440,20 @@ function quemadura(x, y, R) {   // mancha negra con rayos, bajo un vehículo que
     if (d < 1) marca(x + dx, y + dy, 0.8 * (1 - d * 0.4)); else if (n < rayo * (2.4 - d) * 0.6) marca(x + dx, y + dy, 0.5); } }
 // calibres: mortero (pequeño y frecuente), artillería y artillería pesada (raro, cráter grande y humo largo)
 const CALIBRES = { mortero: { R: [1.2, 1.9], esc: 0.32, humo: null, fuerte: 0.6 }, artilleria: { R: [2.6, 3.6], esc: 0.62, humo: [16, 24], fuerte: 1 }, pesada: { R: [5, 7], esc: 1.05, humo: [30, 42], fuerte: 1.6 } };
+// edificios alcanzados: probabilidad de derrumbe y de incendio según el calibre (el mortero no los tumba)
+const DANO = { mortero: { cae: 0, arde: 0 }, artilleria: { cae: 0.35, arde: 0.3, R: 7 }, pesada: { cae: 0.75, arde: 0.45, R: 12 } };
+const esEdif = (x, y) => { const mx = Math.round(x / AN.X), my = Math.round(y / AN.X); return mx >= 0 && my >= 0 && mx < W && my < H && M.edificios[my * W + mx] === 1; };
+function edificioCerca(x, y, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && esEdif(x + dx, y + dy)) return [x + dx, y + dy]; return null; }
+function derrumba(x, y, R) {   // tejado hundido: cascotes de tres tonos, huecos oscuros y escombro que se sale a la calle
+  for (let dy = -R * 1.5; dy <= R * 1.5; dy++) for (let dx = -R * 1.5; dx <= R * 1.5; dx++) { const d = Math.hypot(dx, dy) / R, X = Math.round(x + dx), Y = Math.round(y + dy), n = hash(X * 3, Y * 5), m = hash(X >> 1, Y >> 1);
+    if (d > 1.5) continue;
+    if (esEdif(X, Y) && d < 1 + (m - 0.5) * 0.5) pon2(X, Y, (b, i) => { const l = (b[i] + b[i + 1] + b[i + 2]) / 3, g = m < 0.25 ? 0.35 : m < 0.7 ? 0.72 : 1.05;   // hueco, losa, cascote claro
+      const v = Math.min(255, (l * 0.4 + 150 * 0.6) * g + (n - 0.5) * 30); b[i] = v * 1.02; b[i + 1] = v; b[i + 2] = v * 0.94; });
+    else if (!esEdif(X, Y) && n < 0.5 * (1.5 - d)) pon2(X, Y, n < 0.12 ? sombra(0.4) : aclara(0.45)); }
+}
+function quema(x, y, R) {   // tejado chamuscado alrededor del foco
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const d = Math.hypot(dx, dy) / R; if (d > 1) continue; const X = Math.round(x + dx), Y = Math.round(y + dy);
+    if (esEdif(X, Y) && hash(X, Y * 7) < 1.1 - d) marca(X, Y, 0.55 * (1 - d * 0.5)); } }
 function calibreAzar() { const t = Math.random(); return t < 0.55 ? 'mortero' : t < 0.9 ? 'artilleria' : 'pesada'; }
 // humo: bolas con sombra hacia el sureste (el sol viene del noroeste), luz arriba a la izquierda, borde tramado
 function bola(o) { AN.fx.push(Object.assign({ tipo: 'bola', edad: 0, vida: 8, r0: 2, r1: 8, crece: 2.5, h: 4, sube: 0, osc: 0.6, op: 0.95, vx: 0, vy: 0 }, o)); }
@@ -464,8 +478,11 @@ function fijaSprite(f) { const t = f.t; if (!t.px) return; const fr = t.n - 1, L
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = ((oy + Math.min(L - 1, Math.floor(j / s))) * SW + ox + Math.min(L - 1, Math.floor(i / s))) * 4; if (sp[k + 3] < 60) continue; const l = (sp[k] + sp[k + 1] + sp[k + 2]) / 765; marca(x0 + i, y0 + j, Math.max(0, 0.85 - l * 1.2)); } }
 function viento() { const a = P.viento * Math.PI / 180; return [Math.sin(a) * P.vfuerza * 0.9, -Math.cos(a) * P.vfuerza * 0.9]; }
 function impacto(x, y, cal) {
-  const r = Math.random; cal = CALIBRES[cal] ? cal : calibreAzar(); const C = CALIBRES[cal], fuerte = C.fuerte;
-  crater(x, y, C.R[0] + r() * (C.R[1] - C.R[0]));
+  const r = Math.random; cal = CALIBRES[cal] ? cal : calibreAzar(); const C = CALIBRES[cal], fuerte = C.fuerte, Dn = DANO[cal];
+  const blanco = Dn.cae + Dn.arde > 0 ? edificioCerca(Math.round(x), Math.round(y), 3) : null;
+  if (blanco) { if (r() < Dn.cae) derrumba(x, y, Dn.R * (0.8 + r() * 0.4));
+    if (r() < Dn.arde) { const [fx, fy] = blanco; quema(fx, fy, Dn.R * 0.8); AN.fx.push({ tipo: 'columna', x: fx, y: fy, edad: -2, vida: 60 + r() * 90, cada: 0, k: 1, incendio: true }); } }
+  else crater(x, y, C.R[0] + r() * (C.R[1] - C.R[0]));
   if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, C.esc * P.fxesc / 0.7); if (C.humo) AN.fx.push({ tipo: 'penacho', x, y, edad: -1.2 * fuerte, vida: C.humo[0] + r() * (C.humo[1] - C.humo[0]), cada: 0, k: 1, esc: C.esc * P.fxesc / 0.7 }); return cal; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.08, R: 5 * fuerte });
   AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.4, R: 16 * fuerte });
