@@ -78,7 +78,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
   <div class="cifras" id="cifras"></div>
 </div></header>
 <nav class="scroll" aria-label="Secciones">
-  <a href="#tirada">La tirada</a><a href="#huella">Huella</a><a href="#ruido">Cuánto ruido</a><a href="#drones">Drones</a><a href="#osint">Redes</a><a href="#estres">Estrés</a><a href="#karma">Karma</a><a href="#marcha">De A a B</a><a href="#defensa">Defender</a><a href="#sucesos">Sucesos</a>
+  <a href="#tirada">La tirada</a><a href="#huella">Huella</a><a href="#ruido">Cuánto ruido</a><a href="#drones">Drones</a><a href="#osint">Redes</a><a href="#estres">Estrés</a><a href="#karma">Karma</a><a href="#marcha">De A a B</a><a href="#infiltracion">Infiltración</a><a href="#defensa">Defender</a><a href="#sucesos">Sucesos</a>
 </nav>
 <main>
 <section id="tirada"><div class="ancho dos">
@@ -161,6 +161,24 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
   <div class="graf"><div class="tit">Gente que sigue en pie tras cada tramo (media de 4)</div><div id="g-marcha"></div><div class="leyenda" id="l-marcha"></div></div>
 </div></section>
 
+<section id="infiltracion"><div class="ancho">
+  <h2>Infiltración: salid al anochecer, id por dentro y esperad una franja</h2>
+  <div class="dos">
+    <div>
+      <p>Cada uno entra por su lado y hay que reunirse detrás de las líneas. En la fase de Plan se pacta en secreto la hora y el punto; después no hay radio. Cada tramo es la tirada de siempre contra la vigilancia del terreno, la franja de la noche y la alerta enemiga, que comparte todo el grupo: cada vez que detectan a alguien, sube para los demás.</p>
+      <div class="regla"><code>2d6 + 1 ≥ terreno + franja + alerta</code><br>Franja: anochecer +1 · medianoche 0 · madrugada −2 · amanecer +2. Si te detectan: 50 % te escondes y pierdes tiempo, 30 % huyes y la alerta sube más, 20 % te capturan.</div>
+      <p style="margin-top:12px">Lo que sale de la simulación: conviene salir al anochecer para estar cruzando en la madrugada. Quien sale ya de madrugada llega al amanecer, con luz. En la ciudad todo es más difícil: hay civiles con móvil y la calle es una trampa.</p>
+    </div>
+    <div class="graf"><div class="tit">Partidas en que se reúnen los cuatro, según la franja en que salen</div><div id="g-inf-franja"></div><div class="leyenda" id="l-inf-franja"></div></div>
+  </div>
+  <div class="dos" style="margin-top:22px">
+    <div class="graf"><div class="tit">Se reúnen los cuatro, según por dónde vais (saliendo de madrugada)</div><div id="g-inf-ruta"></div></div>
+    <div class="graf"><div class="tit">Ciudad, de casa en casa: se reúnen los cuatro, según cuánto espera el punto de reunión</div><div id="g-inf-espera"></div>
+      <p style="font-size:14px;color:var(--ink2);margin:8px 0 0">Esperar una franja recoge a los rezagados; esperar más atrae patrullas. Cada media franja de espera hay un 5 % de que pase una, más con la alerta alta.</p></div>
+  </div>
+  <table class="tabla" id="t-terreno"><tr><th>Terreno</th><th>Vigilancia</th><th>Tiempo</th><th>Os capturan</th></tr></table>
+</div></section>
+
 <section id="defensa"><div class="ancho dos">
   <div>
     <h2>Defender: a partir de la sexta noche, la línea cede</h2>
@@ -233,7 +251,7 @@ fetch('datos.json').then(r => r.json()).then(D => {
     [pc(g2), 'de las defensas aguantan siete noches con 2 de huella al día; con 5, solo el ' + pc(D.partida[5].gana)],
     [pc(marcha[0].llegan) + ' / ' + pc(marcha[1].llegan), 'de las partidas llega alguien a B de día y deprisa, frente a de noche'],
     [pc(D.estres.sin[6].p), 'de las escuadras tienen a alguien quebrado el día 7 si no descansan'],
-    [pc(D.fpv[1].p), 'de acierto del dron FPV sin ayuda; ' + pc(D.fpv[2].p) + ' si confirmáis antes el objetivo'],
+    [pc(D.infiltracion.porFranja[0].v[0]) + ' / ' + pc(D.infiltracion.porFranja[1].v[0]), 'de las infiltraciones reúnen a los cuatro en campo y en ciudad, saliendo al anochecer'],
   ].map(([b, t]) => `<div class="cifra"><b>${b}</b><span>${esc(t)}</span></div>`).join('');
 
   barras($('g-tirada'), D.tirada.map(x => ({ n: x.t + ' o más' + ({ 6: ' · fácil', 8: ' · normal', 10: ' · difícil' }[x.t] || ''), v: x.p, c: [6, 8, 10].includes(x.t) ? 'ac' : '', dest: [6, 8, 10].includes(x.t) })));
@@ -264,6 +282,12 @@ fetch('datos.json').then(r => r.json()).then(D => {
   lineas($('g-marcha'), { xs: ['Salida', ...D.marcha.tramos], series: marcha.map((f, i) => ({ n: f.n, color: colM[i], v: [4, ...f.porTramo] })), yMax: 4, yFmt: v => v.toFixed(v % 1 ? 1 : 0), alto: 260 });
   leyenda($('l-marcha'), marcha.map((f, i) => [f.n, colM[i]]));
   $('t-marcha').insertAdjacentHTML('beforeend', marcha.map(f => `<tr><td>${esc(f.n)}</td><td>${pc(f.llegan)}</td><td>${f.dias}</td></tr>`).join(''));
+  const I = D.infiltracion;
+  lineas($('g-inf-franja'), { xs: I.franjas, series: [{ n: 'Campo', color: C.s1, v: I.porFranja[0].v, marcar: 0 }, { n: 'Ciudad', color: C.s3, v: I.porFranja[1].v }], nombreX: 'Salen al…' });
+  leyenda($('l-inf-franja'), [['Campo (por casas)', C.s1], ['Ciudad (de casa en casa)', C.s3]]);
+  barras($('g-inf-ruta'), I.porRuta.map(x => ({ n: (x.entorno === 'campo' ? 'Campo · ' : 'Ciudad · ') + x.n, v: x.cuatro, c: x.entorno === 'campo' ? '' : 'ro', tip: `Llegan de media ${x.media} de 4 · capturado cada uno: ${pc(x.capturados)} · alerta final ${x.alerta}` })));
+  lineas($('g-inf-espera'), { xs: I.porEspera.map(x => x.espera), xLab: w => w + (w === 1 ? ' franja' : ' franjas'), series: [{ n: 'Se reúnen los cuatro', color: C.s2, v: I.porEspera.map(x => x.cuatro), marcar: 1 }], yMax: 0.6, alto: 200 });
+  $('t-terreno').insertAdjacentHTML('beforeend', I.porRuta.map(x => { const t = I.terreno[x.entorno].find(y => y.n === x.n); return `<tr><td>${x.entorno === 'campo' ? 'Campo' : 'Ciudad'} · ${esc(x.n)}</td><td>${t.vig}</td><td>${t.coste} ${t.coste === 1 ? 'fase' : 'fases'}${x.n === 'Sótanos' ? ', y te puedes perder' : ''}</td><td>${pc(x.capturados)}</td></tr>`; }).join(''));
   barras($('g-defensa'), D.defensa.map(x => ({ n: 'Noche ' + x.n, v: x.perder, c: x.perder > 0.5 ? 'ro' : '', tip: `Asalto medio ${x.asalto} · defensa media ${x.defensa}` })));
 });
 

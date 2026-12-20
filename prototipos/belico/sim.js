@@ -130,4 +130,55 @@ function partida(ruido) {           // ruido = huella que generas cada día (0-6
 }
 D.partida = Array.from({ length: 7 }, (_, r) => ({ ruido: r, gana: partida(r) }));
 
+/* 10. Infiltración: cuatro por separado, reunirse tras las líneas */
+const FRANJAS = [['Anochecer', 1], ['Medianoche', 0], ['Madrugada', -2], ['Amanecer', 2]];
+const TERRENO = {
+  campo: [ // [nombre, vigilancia, fases que cuesta]
+    ['Soto del Ebro', 4, 2], ['Campo abierto', 8, 1], ['Camino', 9, 1], ['Casas', 5, 1],
+  ],
+  ciudad: [
+    ['Calle', 8, 1], ['De casa en casa', 4, 2], ['Sótanos', 3, 3, 0.25], ['Tejados', 6, 1],
+  ],
+};
+// Una persona cruza 3 tramos del terreno elegido. Cada tramo: 2d6 + sigilo(1) ≥ vigilancia + franja + alerta.
+// Si falla: detectado, alerta +1 para todos; 50 % se esconde (pierde 1 fase), 30 % huye (sigue, +1 alerta), 20 % capturado.
+// Civiles en ciudad: en casas/calle, 1 de cada 6 tramos alguien publica una foto (alerta +1).
+function infiltra({ entorno, ruta, franja, espera, solo }) {
+  const [_, vig, coste, perderse = 0] = TERRENO[entorno][ruta];
+  let reunidos4 = 0, media = 0, capturados = 0, alertaMedia = 0;
+  const N = 20000;
+  for (let s = 0; s < N; s++) {
+    let alerta = 0; const llegada = [];
+    for (let j = 0; j < 4; j++) {
+      let t = franja, preso = false;
+      for (let k = 0; k < 3 && !preso; k++) {
+        const f = FRANJAS[Math.min(3, Math.floor(t))][1];
+        if (entorno === 'ciudad' && (ruta === 0 || ruta === 1) && rnd() < 1 / 6) alerta++;
+        if (d6() + d6() + 1 < vig + f + alerta) {
+          alerta++; const r = rnd();
+          if (r < 0.2) preso = true; else if (r < 0.7) t += 1; else alerta++;
+        }
+        t += coste / 2;   // cada fase de terreno es media franja
+        if (rnd() < perderse) t += 0.5;   // en los sótanos te pierdes
+      }
+      if (preso) capturados++; else llegada.push(t);
+    }
+    // el punto de reunión espera «espera» franjas desde la primera llegada; cada franja de espera, patrulla
+    if (llegada.length) {
+      const t0 = Math.min(...llegada); let ok = llegada.filter(t => t <= t0 + espera).length;
+      for (let w = 0; w < espera * 2; w++) if (rnd() < 0.05 * (1 + alerta / 3)) { ok = 0; break; }
+      if (ok === 4) reunidos4++; media += ok;
+    }
+    alertaMedia += alerta;
+  }
+  return { cuatro: r2(reunidos4 / N), media: r2(media / N), capturados: r2(capturados / N / 4), alerta: r2(alertaMedia / N) };
+}
+D.infiltracion = {
+  franjas: FRANJAS.map(f => f[0]),
+  terreno: Object.fromEntries(Object.entries(TERRENO).map(([k, v]) => [k, v.map(t => ({ n: t[0], vig: t[1], coste: t[2] }))])),
+  porFranja: ['campo', 'ciudad'].map(e => ({ entorno: e, v: FRANJAS.map((_, fi) => infiltra({ entorno: e, ruta: e === 'campo' ? 0 : 1, franja: fi, espera: 1 }).cuatro) })),
+  porRuta: ['campo', 'ciudad'].flatMap(e => TERRENO[e].map((t, ri) => ({ entorno: e, n: t[0], ...infiltra({ entorno: e, ruta: ri, franja: 2, espera: 1 }) }))),
+  porEspera: [0, 1, 2, 3, 4].map(w => ({ espera: w, cuatro: infiltra({ entorno: 'ciudad', ruta: 1, franja: 1, espera: w }).cuatro })),
+};
+
 process.stdout.write(JSON.stringify(D, null, 1));

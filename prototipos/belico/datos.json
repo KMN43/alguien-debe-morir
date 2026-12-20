@@ -672,5 +672,167 @@
    "ruido": 6,
    "gana": 0.095
   }
- ]
+ ],
+ "infiltracion": {
+  "franjas": [
+   "Anochecer",
+   "Medianoche",
+   "Madrugada",
+   "Amanecer"
+  ],
+  "terreno": {
+   "campo": [
+    {
+     "n": "Soto del Ebro",
+     "vig": 4,
+     "coste": 2
+    },
+    {
+     "n": "Campo abierto",
+     "vig": 8,
+     "coste": 1
+    },
+    {
+     "n": "Camino",
+     "vig": 9,
+     "coste": 1
+    },
+    {
+     "n": "Casas",
+     "vig": 5,
+     "coste": 1
+    }
+   ],
+   "ciudad": [
+    {
+     "n": "Calle",
+     "vig": 8,
+     "coste": 1
+    },
+    {
+     "n": "De casa en casa",
+     "vig": 4,
+     "coste": 2
+    },
+    {
+     "n": "Sótanos",
+     "vig": 3,
+     "coste": 3
+    },
+    {
+     "n": "Tejados",
+     "vig": 6,
+     "coste": 1
+    }
+   ]
+  },
+  "porFranja": [
+   {
+    "entorno": "campo",
+    "v": [
+     0.723,
+     0.659,
+     0.48,
+     0.272
+    ]
+   },
+   {
+    "entorno": "ciudad",
+    "v": [
+     0.435,
+     0.379,
+     0.245,
+     0.109
+    ]
+   }
+  ],
+  "porRuta": [
+   {
+    "entorno": "campo",
+    "n": "Soto del Ebro",
+    "cuatro": 0.483,
+    "media": 2.797,
+    "capturados": 0.118,
+    "alerta": 3.061
+   },
+   {
+    "entorno": "campo",
+    "n": "Campo abierto",
+    "cuatro": 0.051,
+    "media": 1.422,
+    "capturados": 0.344,
+    "alerta": 8.859
+   },
+   {
+    "entorno": "campo",
+    "n": "Camino",
+    "cuatro": 0.024,
+    "media": 1.168,
+    "capturados": 0.402,
+    "alerta": 10.372
+   },
+   {
+    "entorno": "campo",
+    "n": "Casas",
+    "cuatro": 0.578,
+    "media": 3.014,
+    "capturados": 0.088,
+    "alerta": 2.299
+   },
+   {
+    "entorno": "ciudad",
+    "n": "Calle",
+    "cuatro": 0.024,
+    "media": 1.143,
+    "capturados": 0.375,
+    "alerta": 11.533
+   },
+   {
+    "entorno": "ciudad",
+    "n": "De casa en casa",
+    "cuatro": 0.248,
+    "media": 2.092,
+    "capturados": 0.196,
+    "alerta": 7.02
+   },
+   {
+    "entorno": "ciudad",
+    "n": "Sótanos",
+    "cuatro": 0.572,
+    "media": 3.075,
+    "capturados": 0.052,
+    "alerta": 1.344
+   },
+   {
+    "entorno": "ciudad",
+    "n": "Tejados",
+    "cuatro": 0.342,
+    "media": 2.454,
+    "capturados": 0.17,
+    "alerta": 4.425
+   }
+  ],
+  "porEspera": [
+   {
+    "espera": 0,
+    "cuatro": 0.243
+   },
+   {
+    "espera": 1,
+    "cuatro": 0.382
+   },
+   {
+    "espera": 2,
+    "cuatro": 0.334
+   },
+   {
+    "espera": 3,
+    "cuatro": 0.284
+   },
+   {
+    "espera": 4,
+    "cuatro": 0.225
+   }
+  ]
+ }
 }
