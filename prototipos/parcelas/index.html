@@ -33,11 +33,12 @@ canvas { image-rendering: pixelated; display: block; }
 <div id="critica"></div>
 </main>
 <script type="module">
-import { genera, VERSIONES, AJUSTES, W, H } from './genera.js?v=2';
+import { genera, VERSIONES, AJUSTES, W, H } from './genera.js?v=3';
 import { pinta } from './pinta.js?v=4';
 const $ = id => document.getElementById(id);
 const LS = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-const est = LS.get('parcelas') || { version: 'huerta', semilla: 3, P: {} };
+const est = LS.get('parcelas') || { version: 'secano', semilla: 3, P: {} };
+est.version = 'secano';   // Jorge: solo el secano (la huerta queda en el código, sin botón)
 for (const v in VERSIONES) est.P[v] = { ...VERSIONES[v].P, ...(est.P[v] || {}) };
 const guarda = () => LS.set('parcelas', est);
 const CRITICA = {
@@ -54,7 +55,7 @@ const CRITICA = {
     'PixelLab: el rastrojo, el arado seco y el cereal funcionan bien como relieve; el campo quemado y el abandonado no pasaron la revisión y van sin textura.'],
 };
 function versiones() {
-  $('versiones').innerHTML = Object.entries(VERSIONES).map(([k, v]) => `<button data-v="${k}" class="${k === est.version ? 'on' : ''}">${v.nombre}</button>`).join('');
+  $('versiones').innerHTML = Object.entries(VERSIONES).filter(([k]) => k === 'secano').map(([k, v]) => `<button data-v="${k}" class="${k === est.version ? 'on' : ''}">${v.nombre}</button>`).join('');
 }
 $('versiones').onclick = e => { const v = e.target.dataset.v; if (!v) return; est.version = v; guarda(); versiones(); controles(); dibuja(); };
 function controles() {

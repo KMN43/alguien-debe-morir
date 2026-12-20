@@ -19,7 +19,8 @@ export const VERSIONES = {
   },
   secano: {
     nombre: 'B · Secano', red: 'secano',
-    P: { tam: 52, largo: 3, mezcla: 1.1, finca: 150, frente: .25, desigual: 6, giro: 10, recto: .985, minLleno: .55, minProp: .3, curva: 1.4, caminos: 5, abandono: .35, paso: 4 },
+    // ajustes elegidos por Jorge
+    P: { tam: 55, largo: 2, mezcla: 2, finca: 145, frente: .25, desigual: 9.5, giro: 10, recto: .96, minLleno: .43, minProp: 0, curva: 2.6, caminos: 7, abandono: .85, paso: 4 },
   },
 };
 
