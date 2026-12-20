@@ -1,0 +1,182 @@
+[
+ {
+  "archivo": "arbol-g1.png",
+  "tam": [
+   12,
+   12
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +2,+2 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "AI crown (pixflux sheet) area-downscaled 24->10px, top-left light ramp, palette greens"
+ },
+ {
+  "archivo": "arbol-g2.png",
+  "tam": [
+   12,
+   12
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +2,+2 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "second crown from same sheet, 10px"
+ },
+ {
+  "archivo": "arbol-m1.png",
+  "tam": [
+   8,
+   8
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "7px"
+ },
+ {
+  "archivo": "arbol-m2.png",
+  "tam": [
+   8,
+   8
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "7px"
+ },
+ {
+  "archivo": "arbol-p1.png",
+  "tam": [
+   6,
+   6
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "5px, little texture left"
+ },
+ {
+  "archivo": "arbol-p2.png",
+  "tam": [
+   6,
+   6
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "5px, nearly identical to p1"
+ },
+ {
+  "archivo": "frutal.png",
+  "tam": [
+   5,
+   5
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "4px, AI img2img blob downscaled"
+ },
+ {
+  "archivo": "frutal2.png",
+  "tam": [
+   5,
+   5
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "4px variant"
+ },
+ {
+  "archivo": "almendro.png",
+  "tam": [
+   5,
+   5
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "4px, pale grey-green"
+ },
+ {
+  "archivo": "mata1.png",
+  "tam": [
+   6,
+   5
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "5x4 scrub, stray pixel removed by hand"
+ },
+ {
+  "archivo": "mata2.png",
+  "tam": [
+   5,
+   5
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "4x4 scrub, corner removed by hand"
+ },
+ {
+  "archivo": "mata3.png",
+  "tam": [
+   4,
+   4
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "3x3 scrub"
+ },
+ {
+  "archivo": "tejado-teja.png",
+  "tam": [
+   16,
+   12
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +2,+2 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "14x10, drawn by hand in Python from PixelLab pro candidate layout (light N slope, dark S slope, downslope tile channels); uses extra colours #9c4d3c #5e2c24; off-palette: ['#5e2c24', '#9c4d3c']"
+ },
+ {
+  "archivo": "tejado-teja2.png",
+  "tam": [
+   16,
+   12
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +2,+2 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "variant with odd tiles; off-palette: ['#5e2c24', '#9c4d3c']"
+ },
+ {
+  "archivo": "tejado-chapa.png",
+  "tam": [
+   14,
+   10
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +2,+2 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "12x8, downscaled from PixelLab pro candidate t08; extra greys #a8a294 #6e695d; off-palette: ['#6e695d', '#a8a294']"
+ },
+ {
+  "archivo": "tejado-roto.png",
+  "tam": [
+   14,
+   11
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +2,+2 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "12x9, downscaled from pro candidate t14, hole kept as #3b2d25; extra #9c4d3c #5e2c24; off-palette: ['#5e2c24', '#9c4d3c']"
+ },
+ {
+  "archivo": "balas.png",
+  "tam": [
+   12,
+   3
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "11x2 (+shadow 12x3): 4 round bales drawn by hand; AI output was side view or a solid bar"
+ },
+ {
+  "archivo": "almiar.png",
+  "tam": [
+   9,
+   6
+  ],
+  "sombra": "pixels with alpha 110 (1..254), colour #3b2d25, offset +1,+1 to bottom-right; opaque pixels alpha 255 are the object",
+  "ok": true,
+  "nota": "8x5 drawn by hand; AI stack lost its shape when downscaled"
+ }
+]

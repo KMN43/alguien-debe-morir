@@ -1,0 +1,114 @@
+[
+ {
+  "n": 1,
+  "nombre": "vegetable rows",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "source crudos/a_tile_0.png; seam ratio V 0.55 H 0.65, top colour 40%"
+ },
+ {
+  "n": 2,
+  "nombre": "alfalfa",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "source crudos/a_tile_1.png; seam ratio V 0.86 H 0.68, top colour 64%"
+ },
+ {
+  "n": 3,
+  "nombre": "maize",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "reads as uniform dark-green stripes rather than maize plants; fine as a distant crop; vertical seam blended by hand (roll+Bayer); source crudos/a_tile_2.png; seam ratio V 0.58 H 1.00, top colour 50%"
+ },
+ {
+  "n": 4,
+  "nombre": "freshly ploughed wet soil",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "vertical seam blended by hand (roll+Bayer); source crudos/b_tile_1.png; seam ratio V 0.47 H 0.77, top colour 67%"
+ },
+ {
+  "n": 5,
+  "nombre": "young sprouts",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "sprouts are tiny 1px dots on dark soil; at 1x reads as dark furrowed soil, at 2x as sprouts; source crudos/b_tile_3.png; seam ratio V 0.49 H 0.93, top colour 43%"
+ },
+ {
+  "n": 6,
+  "nombre": "cabbage / lettuce grid",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "source crudos/a_tile_5.png; seam ratio V 0.11 H 0.27, top colour 37%"
+ },
+ {
+  "n": 7,
+  "nombre": "abandoned irrigated plot",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "fern-shaped weed clumps repeat visibly when tiled (~32px period); source crudos/a_tile_6.png; seam ratio V 0.69 H 0.97, top colour 35%"
+ },
+ {
+  "n": 8,
+  "nombre": "meadow / pasture",
+  "grupo": "huerta",
+  "ok": true,
+  "nota": "flat: added mottled greens by hand; source crudos/b_tile_4.png; seam ratio V 0.87 H 0.89, top colour 53%"
+ },
+ {
+  "n": 9,
+  "nombre": "green cereal",
+  "grupo": "secano",
+  "ok": true,
+  "nota": "vertical seam blended by hand (roll+Bayer); source crudos/b_tile_14.png; seam ratio V 0.97 H 1.10, top colour 70%"
+ },
+ {
+  "n": 10,
+  "nombre": "ripe cereal",
+  "grupo": "secano",
+  "ok": true,
+  "nota": "source crudos/b_tile_6.png; seam ratio V 0.49 H 1.06, top colour 40%"
+ },
+ {
+  "n": 11,
+  "nombre": "stubble",
+  "grupo": "secano",
+  "ok": true,
+  "nota": "source crudos/a_tile_10.png; seam ratio V 0.90 H 0.09, top colour 52%"
+ },
+ {
+  "n": 12,
+  "nombre": "dry ploughed soil",
+  "grupo": "secano",
+  "ok": true,
+  "nota": "source crudos/a_tile_11.png; seam ratio V 0.86 H 0.06, top colour 49%"
+ },
+ {
+  "n": 13,
+  "nombre": "fallow with shrubs",
+  "grupo": "secano",
+  "ok": true,
+  "nota": "shrubs are small and few; ground grain added by hand; flat: added soil grain by hand; source crudos/a_tile_12.png; seam ratio V 0.71 H 0.86, top colour 57%"
+ },
+ {
+  "n": 14,
+  "nombre": "sunflower",
+  "grupo": "secano",
+  "ok": true,
+  "nota": "reads as dense dark rows; a regular block grid is visible, not clearly sunflower; source crudos/a_tile_13.png; seam ratio V 0.75 H 0.59, top colour 55%"
+ },
+ {
+  "n": 15,
+  "nombre": "burnt field",
+  "grupo": "secano",
+  "ok": false,
+  "nota": "palette has no black or grey, so it reads as dark wet soil rather than ash; no straw; flat: added ash variation by hand; vertical seam blended by hand (roll+Bayer); source crudos/b_tile_11.png; seam ratio V 0.35 H 0.91, top colour 70%"
+ },
+ {
+  "n": 16,
+  "nombre": "overgrown abandoned",
+  "grupo": "secano",
+  "ok": false,
+  "nota": "large blobs repeat obviously every 32px when tiled; source crudos/a_tile_15.png; seam ratio V 0.99 H 0.65, top colour 45%"
+ }
+]
