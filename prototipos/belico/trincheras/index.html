@@ -506,9 +506,9 @@ function paso(dt) {
   for (const f of AN.fx) { f.edad += dt;
     if (f.tipo === 'bola' && f.edad > 0) { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
     if (f.tipo === 'chispa') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 30 * dt; }
-    if (f.tipo === 'penacho' && f.edad > 0) { f.cada -= dt; const k = (1 - f.edad / f.vida) ** 1.5; if (f.cada <= 0) { f.cada = 0.16 + r() * 0.1;
+    if (f.tipo === 'penacho' && f.edad > 0 && f.edad < f.vida) { f.cada -= dt; const k = Math.max(0, 1 - f.edad / f.vida) ** 1.5; if (f.cada <= 0) { f.cada = 0.16 + r() * 0.1;
       const [vx, vy] = viento(); bola({ x: f.x + (r() - .5) * 1.5, y: f.y + (r() - .5) * 1.5, r0: 0.8 * f.esc * 2, r1: (4 + r() * 3) * f.esc * 2, crece: 12 + r() * 4, h: 0.5 + r(), sube: 0.3, osc: 0.3 * k, op: 0.5 * k + 0.08, vida: 12 + r() * 5, vx: vx * 1.5, vy: vy * 1.5, vw: 2.2, suave: 1 }); } }
-    if (f.tipo === 'columna' && f.edad > 0) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
+    if (f.tipo === 'columna' && f.edad > 0 && f.edad < f.vida) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { f.cada = 0.25 / k; bola({ x: f.x + (r() - .5) * 2, y: f.y + (r() - .5) * 2, r0: 2, r1: 4 + r() * 3, crece: 1.5, h: 3, sube: 6 + r() * 3, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
   AN.fx = AN.fx.filter(f => f.edad < f.vida);
   for (const v of AN.veh) { v.t += dt * v.vel / Math.max(1, Math.hypot(v.ruta[2][0] - v.ruta[0][0], v.ruta[2][1] - v.ruta[0][1]));
     if (v.t < 0) continue; const t = Math.min(1, v.t), p = bez(v.ruta, t), q = bez(v.ruta, Math.min(1, t + 0.01)); let ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
@@ -523,7 +523,7 @@ function pintaAnim() {
   const sx = 0.9, sy = 0.55;   // hacia dónde caen las sombras, por unidad de altura
   const mezcla2 = (x, y, r, g, bl, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] += (r - d[i]) * a; d[i + 1] += (g - d[i + 1]) * a; d[i + 2] += (bl - d[i + 2]) * a; };
   const oscurece = (x, y, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] *= 1 - a * 0.62; d[i + 1] *= 1 - a * 0.66; d[i + 2] *= 1 - a * 0.7; };
-  const bolas = AN.fx.filter(f => f.tipo === 'bola' && f.edad > 0).sort((a, b) => a.h - b.h);
+  const bolas = AN.fx.filter(f => f.tipo === 'bola' && f.edad > 0 && Number.isFinite(f.osc + f.op + f.r + f.x + f.y + f.h)).sort((a, b) => a.h - b.h);
   // 1. sombras del humo: un solo tono, sin acumular (máscara)
   const som = new Uint8Array(w * h);
   for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.15) continue;
