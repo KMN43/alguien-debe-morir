@@ -6,7 +6,7 @@
 //
 // Qué hace: sube la versión (package.json y versionCode/versionName de Android), compila la APK firmada con la clave
 // de BiblioScan, la copia a ../Alguien debe morir.apk, hace commit y etiqueta vX.Y.Z, los sube y crea la
-// Release en GitHub (KMN43/alguien-debe-morir) con la APK. Las apps instaladas la verán en «Buscar actualización».
+// Release en GitHub (KMN43/alguien-debe-morir) con la APK y el instalador de Windows (../pc, Electron). Las apps instaladas la verán en «Buscar actualización».
 import { execSync } from 'node:child_process';
 import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,6 +48,8 @@ console.log(`\n→ Alguien debe morir ${pkg.version} → ${version}  (versionCod
 pkg.version = version;
 writeFileSync(pkgRuta, JSON.stringify(pkg, null, 2) + '\n');
 writeFileSync(gradleRuta, gradle);
+const pcRuta = join(RAIZ, 'pc', 'package.json'), pcPkg = JSON.parse(readFileSync(pcRuta, 'utf8'));
+pcPkg.version = version; writeFileSync(pcRuta, JSON.stringify(pcPkg, null, 2) + '\n');
 
 run('node build-www.mjs');
 run('npx.cmd cap sync android');
@@ -57,13 +59,18 @@ if (!existsSync(apk)) falla('No se ha generado la APK.');
 const copia = join(tmpdir(), 'alguien-debe-morir.apk');
 copyFileSync(apk, copia); copyFileSync(apk, join(RAIZ, 'Alguien debe morir.apk'));
 
-run('git add app/package.json app/android/app/build.gradle', { cwd: RAIZ });
+// la versión de Windows: mismo número, mismo juego
+run('npm.cmd run dist', { cwd: join(RAIZ, 'pc') });
+const exe = join(RAIZ, 'pc', 'dist', 'alguien-debe-morir-pc.exe');
+if (!existsSync(exe)) falla('No se ha generado el instalador de Windows.');
+
+run('git add app/package.json app/android/app/build.gradle pc/package.json', { cwd: RAIZ });
 run(`git commit -m "Alguien debe morir ${version}"`, { cwd: RAIZ });
 run(`git tag ${tag}`, { cwd: RAIZ });
 run('git push', { cwd: RAIZ });
 run(`git push origin ${tag}`, { cwd: RAIZ });
-const cuerpo = (notas ? notas + '\n\n' : '') + 'Si ya tienes la app, toca «Buscar actualización» en la pantalla de inicio e instala encima.';
+const cuerpo = (notas ? notas + '\n\n' : '') + '**Android**: alguien-debe-morir.apk. **Windows**: alguien-debe-morir-pc.exe (Windows avisará de que es de un editor desconocido: «Más información» → «Ejecutar de todas formas»).\n\nSi ya tienes la app, toca «Buscar actualización» en la pantalla de inicio e instala encima.';
 const notasRuta = join(tmpdir(), `adm-${tag}-notas.md`);
 writeFileSync(notasRuta, cuerpo);
-run(`"${GH}" release create ${tag} "${copia}" --repo ${REPO} --title "Alguien debe morir ${version}" --notes-file "${notasRuta}"`);
+run(`"${GH}" release create ${tag} "${copia}" "${exe}" --repo ${REPO} --title "Alguien debe morir ${version}" --notes-file "${notasRuta}"`);
 console.log(`\n✓ Publicada ${tag}`);

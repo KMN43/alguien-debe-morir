@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const REPO = 'KMN43/alguien-debe-morir';
 const APP_URL = `https://github.com/${REPO}/releases/latest/download/alguien-debe-morir.apk`;
 const MIA = window.APP_VERSION || '0.0.0';
-const NATIVO = !!window.Capacitor?.isNativePlatform?.();
+const NATIVO = !!window.Capacitor?.isNativePlatform?.(), PC = window.pc || null;   // PC: la app de Windows (pc/preload.js)
 const Installer = NATIVO ? Capacitor.registerPlugin('ApkInstaller') : null;
 const Share = NATIVO ? Capacitor.registerPlugin('Share') : null;
 $('version').textContent = 'Versión ' + MIA;
@@ -14,7 +14,7 @@ async function ultima() {
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' });
   if (r.status === 404) return { tag: null };
   if (!r.ok) throw Error('GitHub respondió ' + r.status);
-  const rel = await r.json(), apk = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
+  const rel = await r.json(), apk = (rel.assets || []).find(a => (PC ? /\.exe$/i : /\.apk$/i).test(a.name));
   return { tag: rel.tag_name, apk: apk?.browser_download_url || null };
 }
 
@@ -32,6 +32,7 @@ const esperaPermiso = () => new Promise(res => {
   }; setTimeout(mira, 1000);
 });
 async function instala(url) {
+  if (PC) { PC.abrir(url); aviso('Se descarga en tu navegador: ábrelo y se instala encima.'); return; }
   if (!Installer) { location.href = url; return; }
   if (instalando) return; instalando = true;
   try {

@@ -1,0 +1,42 @@
+{
+  "name": "alguien-debe-morir-pc",
+  "productName": "Alguien debe morir",
+  "version": "0.1.16",
+  "description": "Alguien debe morir para Windows",
+  "author": "KMN43",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "www": "node build-www.mjs",
+    "start": "node build-www.mjs && electron .",
+    "dist": "node build-www.mjs && electron-builder --win nsis --publish never"
+  },
+  "build": {
+    "appId": "com.kmn43.alguiendebemorir.pc",
+    "productName": "Alguien debe morir",
+    "files": [
+      "main.js",
+      "preload.js",
+      "icono.png",
+      "www/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icono.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "alguien-debe-morir-pc.exe",
+      "shortcutName": "Alguien debe morir"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

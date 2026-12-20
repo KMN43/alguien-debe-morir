@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alguien debe morir · anfitrión</title>
+<script src="juego/fuente.js"></script>
+<link rel="stylesheet" href="app.css">
+<style>#dir{font-size:20px;text-align:center}.otras{font-size:14px;text-align:center;opacity:.75}</style>
+</head><body class="anfitrion">
+<iframe id="juego" title="Partida"></iframe>
+<button id="abreqr" hidden>Código</button>
+<div id="panelqr">
+  <div class="hoja">
+    <h2>Que entren tus amigos</h2>
+    <ol>
+      <li>Los móviles, conectados al <b>mismo wifi</b> que este ordenador.</li>
+      <li>Que escaneen este código con la cámara, cada uno con el suyo.</li>
+    </ol>
+    <div id="qr"><p class="nota" style="color:var(--tinta);text-align:center;margin:40px 0">Arrancando…</p></div>
+    <div id="dir"></div>
+    <p class="otras" id="otras"></p>
+    <p class="nota" style="color:var(--tinta)">Si Windows pregunta, permite el acceso en redes privadas: si no, los móviles no podrán entrar.</p>
+    <p id="gente"></p>
+    <div class="fila"><button class="boton opcion" id="otravez">Buscar red</button><button class="boton" id="listo">A jugar</button></div>
+    <button class="boton opcion" id="salir">Cerrar la sala</button>
+  </div>
+</div>
+<script src="vendor/qrcode.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+async function pintaDireccion() {
+  let r; try { r = await pc.abrirSala(); } catch (e) { $('qr').innerHTML = `<p class="nota" style="color:var(--tinta);text-align:center;margin:20px 0">No se ha podido abrir la sala: ${e.message || e}</p>`; return false; }
+  if (!r.urls.length) { $('qr').innerHTML = '<p class="nota" style="color:var(--tinta);text-align:center;margin:40px 0">Este ordenador no está conectado a ninguna red. Conéctalo al wifi y pulsa «Buscar red».</p>'; $('dir').textContent = ''; $('otras').textContent = ''; return true; }
+  const q = qrcode(0, 'M'); q.addData(r.urls[0]); q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  $('dir').textContent = r.urls[0];
+  $('otras').textContent = r.urls.length > 1 ? 'Si no entra, prueba: ' + r.urls.slice(1).join(' · ') : '';
+  return true;
+}
+setInterval(async () => {
+  try {
+    const e = await (await fetch('/api/estado', { method: 'POST', body: '{}' })).json();
+    $('gente').textContent = !e.gente?.length ? 'Aún no ha entrado nadie.' :
+      `${e.gente.length} ${e.gente.length > 1 ? 'personas' : 'persona'} en la sala` + (e.estado === 'juego' ? ' · partida en marcha' : '');
+  } catch {}
+}, 1000);
+$('otravez').onclick = pintaDireccion;
+$('listo').onclick = () => { $('panelqr').hidden = true; $('abreqr').hidden = false; };
+$('abreqr').onclick = () => { pintaDireccion(); $('panelqr').hidden = false; $('abreqr').hidden = true; };
+$('salir').onclick = async () => { if (!confirm('¿Cerrar la sala? La partida se acaba para todos.')) return; await pc.cerrarSala(); location.href = 'index.html'; };
+(async () => { if (await pintaDireccion()) $('juego').src = '/?p=anfitrion'; })();
+</script>
+</body></html>
