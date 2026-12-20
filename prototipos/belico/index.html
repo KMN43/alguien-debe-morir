@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mockup · juego bélico cooperativo</title>
+<title>Frente de Pastriz · mockup</title>
+<meta name="claude:search" content="Mockup de un juego de mesa cooperativo de guerra moderna en pixel art: mapa del frente por capas sobre un pueblo real, escuadra de cuatro con vida y estrés, un dilema moral y una mano de cartas de drones, inteligencia y guerra electrónica. Se cambia entre defender una posición o ir de A a B, y entre día y noche.">
 <script src="../../juego/fuente.js"></script>
-<script src="../../juego/estilo.js"></script>
+<script src="../../juego/estilo.js"></script><!--rutas-->
 <style>
 :root{--tinta:#231a16;--tinta2:#3b2d25;--fondo:#141311;--crema:#f2e7cc;--arena:#c8b27c;--metal:#8f8878;--rojo:#b3261e;--amarillo:#e0ae3c;--verde:#6f7f4e;--azul:#4f7f8c;--violeta:#6b5a7a}
 *{box-sizing:border-box}
@@ -55,11 +56,36 @@ button{font:inherit;color:inherit;border:0;border-radius:0;background:none;paddi
 #abanico canvas{width:160px;height:224px;image-rendering:pixelated;transition:transform .12s}
 #abanico canvas:hover{transform:translateY(-24px)}
 #abanico canvas.jugable{filter:drop-shadow(0 0 0 var(--amarillo)) drop-shadow(0 -3px 0 var(--amarillo))}
-.nota{position:fixed;left:12px;bottom:6px;font-size:11px;color:#8f887899}
+.nota{position:fixed;left:12px;bottom:10px;width:180px;line-height:14px;font-size:11px;color:#8f887899}
+@media(max-width:760px){
+  body{font-size:16px;line-height:20px}
+  #mesa{display:flex;flex-direction:column;height:auto;min-height:0}
+  #cab{flex-wrap:wrap;gap:8px 12px;padding:8px 10px}
+  #cab h1{width:100%;font-size:18px}
+  .rec{flex-wrap:wrap;gap:4px 12px;font-size:14px;width:100%}
+  .interr button{min-height:36px;font-size:15px}
+  .senal{margin-left:0;text-align:left;width:100%}
+  #fases{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+  #fases div{flex:none;padding:6px 12px;scroll-snap-align:center;font-size:14px}
+  #mapa{height:56vh;min-height:340px;border-right:0}
+  .et{font-size:12px;line-height:16px;padding:0 4px}.et small{display:none}
+  #leyenda{display:none}
+  #mano{order:4;height:auto;padding:26px 0 10px}
+  #abanico{position:static;transform:none;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 12px;justify-content:flex-start}
+  #abanico canvas{flex:none;width:120px;height:168px;scroll-snap-align:start}
+  #abanico canvas:hover{transform:none}
+  #panel{order:5;display:block}
+  #escuadra{grid-template-columns:1fr 1fr}
+  .sol{grid-template-columns:40px 1fr;gap:6px}.sol img,.sol canvas{width:40px;height:40px}
+  .sol span{display:none}
+  #voz .ilu{max-height:none}
+  #voz .op button{min-height:44px}
+  .nota{position:static;display:block;padding:10px 12px 18px}
+}
 </style></head><body>
 <div id="mesa">
   <header id="cab">
-    <h1>SIN NOMBRE · MOCKUP</h1>
+    <h1>FRENTE DE PASTRIZ</h1>
     <div class="dia" title="Días"><span style="font-size:15px;margin-right:6px">Día</span><i class="h"></i><i class="h"></i><i class="y"></i><i></i><i></i><i></i><i></i></div>
     <div class="rec" id="rec"></div>
     <div class="interr"><button data-m="def" aria-pressed="true">Defender</button><button data-m="ab" aria-pressed="false">De A a B</button></div>
@@ -82,7 +108,7 @@ button{font:inherit;color:inherit;border:0;border-radius:0;background:none;paddi
   </aside>
   <section id="mano"><span class="titulo">Tu mano · en amarillo, lo que puedes jugar en Inteligencia</span><div id="abanico"></div></section>
 </div>
-<span class="nota">Mockup sin reglas. Arte de PixelLab; mapa de OpenStreetMap.</span>
+<span class="nota">Mockup sin reglas. Arte de PixelLab; mapa de OpenStreetMap (Pastriz, Zaragoza).</span>
 <script>
 'use strict';
 const E = ESTILO, P = E.P, $ = id => document.getElementById(id);
@@ -97,10 +123,10 @@ $('fases').innerHTML = FASES.map((f, i) => `<div class="${i < 1 ? 'ya' : i === 1
 
 /* ---------- escuadra ---------- */
 const ESC = [
-  ['retrato-operador-dron', 'Taras «Mosca»', 'Operador de drones. Sin baterías no vale nada.', 3, 2],
-  ['retrato-medica', 'Olena', 'Médica. Cura 2, pero cada muerte le pesa doble.', 4, 3],
-  ['retrato-radio', 'Viktor', 'Radio. Escucha al enemigo; si habla, os oyen.', 2, 4, 1],
-  ['retrato-voluntario', 'Danylo', 'Voluntario. Conoce el pueblo y a su gente.', 4, 1],
+  ['retrato-operador-dron', 'Rubén «Chispas»', 'Drones. Sin baterías no vale nada.', 3, 2],
+  ['retrato-medica', 'Maite «la Doctora»', 'Médica. Cura 2, pero cada muerte le pesa doble.', 4, 3],
+  ['retrato-radio', 'Paco «Orejas»', 'Radio. Escucha al enemigo; si habla, os oyen.', 2, 4, 1],
+  ['retrato-voluntario', 'Toni «el Cuco»', 'Voluntario. Es de aquí y conoce a todos.', 4, 1],
 ];
 const medidor = (cl, n, max, et) => `<span class="${cl}">${et}${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 $('escuadra').innerHTML = ESC.map(([img, n, x, v, e, mal], i) => `<div class="sol ${mal ? 'mal' : ''}"><img data-i="${i}" src="${ARTE + img}.png" alt=""><div><b>${n}</b><span>${x}</span><div class="medidor">${medidor('v', v, 4, 'Vida ')}${medidor('e', e, 5, 'Estrés ')}</div></div></div>`).join('');
@@ -109,12 +135,12 @@ document.querySelectorAll('.sol img').forEach(im => im.onerror = () => { const c
 
 /* ---------- el dilema ---------- */
 $('voz').innerHTML = `<img class="ilu" src="${ARTE}suceso-sotano.png" alt="" onerror="this.remove()">
-  <h2>El sótano de la calle Sadova</h2>
-  <p>Danylo baja primero. Una anciana y su nieto llevan seis días aquí abajo. No quieren irse: «Esta es mi casa». El niño mira vuestras raciones.</p>
-  <p>Arriba, Viktor oye por la radio que el enemigo pide coordenadas de «movimiento en el pueblo».</p>
+  <h2>El sótano de la calle Baja</h2>
+  <p>El Cuco baja primero. Una anciana y su nieto llevan seis días aquí abajo. No quieren irse: «Esta es mi casa». El niño mira vuestras raciones.</p>
+  <p>Arriba, Orejas oye por la radio que el enemigo pide coordenadas de «movimiento en el pueblo».</p>
   <div class="op">
-    <button class="rojo">Llevároslos<small>+1 día de marcha, −2 comida. Danylo −1 estrés.</small></button>
-    <button>Dejarles comida y seguir<small>−1 comida. Olena +1 estrés.</small></button>
+    <button class="rojo">Llevároslos<small>+1 día de marcha, −2 comida. el Cuco −1 estrés.</small></button>
+    <button>Dejarles comida y seguir<small>−1 comida. la Doctora +1 estrés.</small></button>
     <button>Usar el sótano como puesto de tiro<small>Defensa +2 esta noche. Si cae artillería, ellos también.</small></button>
     <button>Irse sin decir nada<small>Todos +1 estrés. Nadie lo sabrá.</small></button>
   </div>`;
@@ -163,17 +189,17 @@ const carga = src => new Promise(ok => { const im = new Image(); im.onload = () 
 const W = 888, H = 497;
 const imgs = {};
 const Q = {   // posiciones en píxeles del mapa
-  nos: [478, 330], b: [770, 132], a: [310, 352],
-  ene: [[716, 150], [756, 288]], sos: [[612, 196], [372, 178]], osint: [520, 140],
-  ge: [676, 196, 46], ruta: [[310, 352], [400, 330], [478, 330], [540, 270], [620, 214], [700, 166], [770, 132]],
+  nos: [499, 194], b: [790, 470], a: [288, 366],
+  ene: [[716, 150], [770, 250]], sos: [[650, 280], [372, 178]], osint: [380, 110],
+  ge: [676, 196, 46], ruta: [[288, 366], [380, 330], [462, 282], [505, 307], [600, 380], [690, 430], [790, 470]],
   impactos: [[520, 352], [430, 290], [505, 305], [455, 345], [560, 326], [415, 318], [600, 250]],
-  minas: [[570, 290], [578, 296], [586, 302], [594, 308]],
-  vista: [538, 244, 1.6],   // centro y acercamiento
+  minas: [[566, 188], [574, 192], [582, 196], [590, 200]],
+  vista: { def: [560, 220, 1.6], ab: [540, 360, 1.35] },   // centro y acercamiento
 };
 function dibuja() {
   const b = $('base'), c = $('capas'), M = $('mapa');
   // el mapa llena su recuadro sin deformarse: se recorta
-  const [cx, cy, z] = Q.vista, k = Math.max(M.clientWidth / W, M.clientHeight / H) * z, vw = M.clientWidth / k, vh = M.clientHeight / k;
+  const [cx, cy, z0] = Q.vista[modo], z = M.clientWidth < 760 ? 1.3 : z0, k = Math.max(M.clientWidth / W, M.clientHeight / H) * z, vw = M.clientWidth / k, vh = M.clientHeight / k;
   const ox = Math.max(0, Math.min(W - vw, cx - vw / 2)), oy = Math.max(0, Math.min(H - vh, cy - vh / 2));
   for (const cv of [b, c]) { cv.width = Math.round(vw); cv.height = Math.round(vh); }
   const g = b.getContext('2d'); g.imageSmoothingEnabled = false;
@@ -192,14 +218,14 @@ function dibuja() {
     // minas en la entrada del pueblo
     for (const [x, y] of Q.minas) { px('#000', x - 1, y - 1, 4, 4); px('#b3261e', x, y, 2, 2); }
     // flecha de avance enemigo
-    linea([[716, 150], [650, 206], [596, 254], [552, 292]], '#b3261e', 1, 4);
+    linea([[716, 150], [660, 168], [604, 184], [540, 194]], '#b3261e', 1, 4);
   } else {
     // ruta A→B: tramos con riesgo
-    linea(Q.ruta.slice(0, 3), '#e0ae3c', 1, 0);
-    linea(Q.ruta.slice(2), '#e0ae3c', 1, 4);
+    linea(Q.ruta.slice(0, 4), '#e0ae3c', 1, 0);
+    linea(Q.ruta.slice(3), '#e0ae3c', 1, 4);
   }
   // dron de reconocimiento en vuelo: su cono de visión
-  const [dx, dy] = [606, 262];
+  const [dx, dy] = modo === 'def' ? [610, 236] : [560, 330];
   for (let r = 0; r < 26; r++) for (let a = -0.5; a <= 0.5; a += 0.04) px('#f2e7cc22', dx + Math.cos(-1 + a) * r, dy + Math.sin(-1 + a) * r);
   px('#000', dx - 2, dy - 2, 5, 5); px('#f2e7cc', dx - 1, dy - 1, 3, 3);
   function linea(pts, col, w, hueco) {
@@ -210,14 +236,19 @@ function dibuja() {
   // etiquetas
   const ets = [];
   const et = (cl, [x, y], html) => ets.push(`<div class="et ${cl}" style="left:${(x - ox) / vw * 100}%;top:${(y - oy) / vh * 100 - 1}%">${html}</div>`);
-  et('nos', Q.nos, modo === 'def' ? 'Posición · escuela' : 'Escuadra');
+  et('nos', modo === 'def' ? Q.nos : [462, 282], modo === 'def' ? 'Colegio La Portada <small>nuestra posición</small>' : 'Escuadra <small>Av. Santa Ana</small>');
   for (const p of Q.ene) et('ene', p, 'Mortero <small>visto hace 2 h</small>');
   for (const p of Q.sos) et('sos', p, '? <small>movimiento</small>');
   et('osint', Q.osint, 'Foto en redes <small>«¡saludos desde el frente!» · hace 6 h</small>');
   et('gue', [gx + 30, gy + gr + 18], 'Interferencia');
-  if (modo === 'ab') { et('obj', Q.b, 'B · evacuación'); et('obj', Q.a, 'A'); et('sos', [600, 250], 'Tramo abierto <small>riesgo alto de día</small>'); }
-  else et('ene', [600, 300], 'Campo minado <small>nuestro</small>');
+  if (modo === 'ab') { et('obj', Q.b, 'B · Camino de la Alfranca'); et('obj', Q.a, 'A · Casas de las Mejanas'); et('sos', [600, 380], 'Campo abierto <small>riesgo alto de día</small>'); }
+  else et('ene', [580, 222], 'Campo minado <small>nuestro</small>');
   $('ets').innerHTML = ets.join('');
+  // que ninguna etiqueta se salga por los lados
+  const mw = M.clientWidth;
+  for (const e of $('ets').children) { const r = e.getBoundingClientRect(), m = M.getBoundingClientRect(); let dx = 0;
+    if (r.left < m.left + 4) dx = m.left + 4 - r.left; else if (r.right > m.left + mw - 4) dx = m.left + mw - 4 - r.right;
+    if (dx) e.style.marginLeft = dx + 'px'; }
 }
 Promise.all([carga('mapa-dia.png'), carga('mapa-ceniza-noche.png')]).then(([d, n]) => { imgs.dia = d; imgs.noche = n; dibuja(); });
 addEventListener('resize', dibuja);

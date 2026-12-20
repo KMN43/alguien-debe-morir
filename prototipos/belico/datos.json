@@ -1,0 +1,676 @@
+{
+ "reglas": {
+  "dificultad": {
+   "facil": 6,
+   "normal": 8,
+   "dificil": 10
+  },
+  "huella": {
+   "radio": 2,
+   "inhibidor": 2,
+   "dron": 1,
+   "movil": 1,
+   "generador": 1,
+   "bajaAlAmanecer": 2,
+   "max": 10
+  },
+  "fpv": {
+   "base": 7,
+   "interferencia": -2,
+   "confirmado": 2
+  },
+  "osintVida": 8
+ },
+ "tirada": [
+  {
+   "t": 2,
+   "p": 1
+  },
+  {
+   "t": 3,
+   "p": 0.972
+  },
+  {
+   "t": 4,
+   "p": 0.917
+  },
+  {
+   "t": 5,
+   "p": 0.833
+  },
+  {
+   "t": 6,
+   "p": 0.722
+  },
+  {
+   "t": 7,
+   "p": 0.583
+  },
+  {
+   "t": 8,
+   "p": 0.417
+  },
+  {
+   "t": 9,
+   "p": 0.278
+  },
+  {
+   "t": 10,
+   "p": 0.167
+  },
+  {
+   "t": 11,
+   "p": 0.083
+  },
+  {
+   "t": 12,
+   "p": 0.028
+  }
+ ],
+ "huella": [
+  {
+   "H": 0,
+   "localizar": 0,
+   "impactos": 0
+  },
+  {
+   "H": 1,
+   "localizar": 0.025,
+   "impactos": 0.029
+  },
+  {
+   "H": 2,
+   "localizar": 0.076,
+   "impactos": 0.089
+  },
+  {
+   "H": 3,
+   "localizar": 0.146,
+   "impactos": 0.17
+  },
+  {
+   "H": 4,
+   "localizar": 0.231,
+   "impactos": 0.269
+  },
+  {
+   "H": 5,
+   "localizar": 0.33,
+   "impactos": 0.385
+  },
+  {
+   "H": 6,
+   "localizar": 0.442,
+   "impactos": 0.515
+  },
+  {
+   "H": 7,
+   "localizar": 0.565,
+   "impactos": 1.319
+  },
+  {
+   "H": 8,
+   "localizar": 0.7,
+   "impactos": 1.633
+  },
+  {
+   "H": 9,
+   "localizar": 0.845,
+   "impactos": 1.971
+  },
+  {
+   "H": 10,
+   "localizar": 1,
+   "impactos": 2.333
+  }
+ ],
+ "fpv": [
+  {
+   "n": "Con interferencia",
+   "p": 0.278
+  },
+  {
+   "n": "Normal",
+   "p": 0.583
+  },
+  {
+   "n": "Objetivo confirmado",
+   "p": 0.833
+  },
+  {
+   "n": "Confirmado y con interferencia",
+   "p": 0.583
+  }
+ ],
+ "osint": [
+  {
+   "t": 0,
+   "p": 1
+  },
+  {
+   "t": 1,
+   "p": 0.882
+  },
+  {
+   "t": 2,
+   "p": 0.779
+  },
+  {
+   "t": 3,
+   "p": 0.687
+  },
+  {
+   "t": 4,
+   "p": 0.607
+  },
+  {
+   "t": 5,
+   "p": 0.535
+  },
+  {
+   "t": 6,
+   "p": 0.472
+  },
+  {
+   "t": 7,
+   "p": 0.417
+  },
+  {
+   "t": 8,
+   "p": 0.368
+  },
+  {
+   "t": 9,
+   "p": 0.325
+  },
+  {
+   "t": 10,
+   "p": 0.287
+  },
+  {
+   "t": 11,
+   "p": 0.253
+  },
+  {
+   "t": 12,
+   "p": 0.223
+  },
+  {
+   "t": 13,
+   "p": 0.197
+  },
+  {
+   "t": 14,
+   "p": 0.174
+  },
+  {
+   "t": 15,
+   "p": 0.153
+  },
+  {
+   "t": 16,
+   "p": 0.135
+  },
+  {
+   "t": 17,
+   "p": 0.119
+  },
+  {
+   "t": 18,
+   "p": 0.105
+  },
+  {
+   "t": 19,
+   "p": 0.093
+  },
+  {
+   "t": 20,
+   "p": 0.082
+  },
+  {
+   "t": 21,
+   "p": 0.072
+  },
+  {
+   "t": 22,
+   "p": 0.064
+  },
+  {
+   "t": 23,
+   "p": 0.056
+  },
+  {
+   "t": 24,
+   "p": 0.05
+  }
+ ],
+ "estres": {
+  "sin": [
+   {
+    "d": 1,
+    "p": 0
+   },
+   {
+    "d": 2,
+    "p": 0.011
+   },
+   {
+    "d": 3,
+    "p": 0.113
+   },
+   {
+    "d": 4,
+    "p": 0.346
+   },
+   {
+    "d": 5,
+    "p": 0.619
+   },
+   {
+    "d": 6,
+    "p": 0.825
+   },
+   {
+    "d": 7,
+    "p": 0.934
+   },
+   {
+    "d": 8,
+    "p": 0.978
+   },
+   {
+    "d": 9,
+    "p": 0.995
+   },
+   {
+    "d": 10,
+    "p": 0.999
+   },
+   {
+    "d": 11,
+    "p": 1
+   },
+   {
+    "d": 12,
+    "p": 1
+   },
+   {
+    "d": 13,
+    "p": 1
+   },
+   {
+    "d": 14,
+    "p": 1
+   },
+   {
+    "d": 15,
+    "p": 1
+   }
+  ],
+  "con": [
+   {
+    "d": 1,
+    "p": 0
+   },
+   {
+    "d": 2,
+    "p": 0.009
+   },
+   {
+    "d": 3,
+    "p": 0.012
+   },
+   {
+    "d": 4,
+    "p": 0.051
+   },
+   {
+    "d": 5,
+    "p": 0.173
+   },
+   {
+    "d": 6,
+    "p": 0.183
+   },
+   {
+    "d": 7,
+    "p": 0.265
+   },
+   {
+    "d": 8,
+    "p": 0.425
+   },
+   {
+    "d": 9,
+    "p": 0.438
+   },
+   {
+    "d": 10,
+    "p": 0.51
+   },
+   {
+    "d": 11,
+    "p": 0.642
+   },
+   {
+    "d": 12,
+    "p": 0.652
+   },
+   {
+    "d": 13,
+    "p": 0.703
+   },
+   {
+    "d": 14,
+    "p": 0.792
+   },
+   {
+    "d": 15,
+    "p": 0.797
+   }
+  ]
+ },
+ "karma": [
+  {
+   "k": -10,
+   "favorable": 0.1,
+   "neutro": 0.267,
+   "hostil": 0.633
+  },
+  {
+   "k": -9,
+   "favorable": 0.1,
+   "neutro": 0.3,
+   "hostil": 0.6
+  },
+  {
+   "k": -8,
+   "favorable": 0.13,
+   "neutro": 0.303,
+   "hostil": 0.567
+  },
+  {
+   "k": -7,
+   "favorable": 0.17,
+   "neutro": 0.297,
+   "hostil": 0.533
+  },
+  {
+   "k": -6,
+   "favorable": 0.21,
+   "neutro": 0.29,
+   "hostil": 0.5
+  },
+  {
+   "k": -5,
+   "favorable": 0.25,
+   "neutro": 0.283,
+   "hostil": 0.467
+  },
+  {
+   "k": -4,
+   "favorable": 0.29,
+   "neutro": 0.277,
+   "hostil": 0.433
+  },
+  {
+   "k": -3,
+   "favorable": 0.33,
+   "neutro": 0.27,
+   "hostil": 0.4
+  },
+  {
+   "k": -2,
+   "favorable": 0.37,
+   "neutro": 0.263,
+   "hostil": 0.367
+  },
+  {
+   "k": -1,
+   "favorable": 0.41,
+   "neutro": 0.257,
+   "hostil": 0.333
+  },
+  {
+   "k": 0,
+   "favorable": 0.45,
+   "neutro": 0.25,
+   "hostil": 0.3
+  },
+  {
+   "k": 1,
+   "favorable": 0.49,
+   "neutro": 0.243,
+   "hostil": 0.267
+  },
+  {
+   "k": 2,
+   "favorable": 0.53,
+   "neutro": 0.237,
+   "hostil": 0.233
+  },
+  {
+   "k": 3,
+   "favorable": 0.57,
+   "neutro": 0.23,
+   "hostil": 0.2
+  },
+  {
+   "k": 4,
+   "favorable": 0.61,
+   "neutro": 0.223,
+   "hostil": 0.167
+  },
+  {
+   "k": 5,
+   "favorable": 0.65,
+   "neutro": 0.217,
+   "hostil": 0.133
+  },
+  {
+   "k": 6,
+   "favorable": 0.69,
+   "neutro": 0.21,
+   "hostil": 0.1
+  },
+  {
+   "k": 7,
+   "favorable": 0.73,
+   "neutro": 0.203,
+   "hostil": 0.067
+  },
+  {
+   "k": 8,
+   "favorable": 0.77,
+   "neutro": 0.18,
+   "hostil": 0.05
+  },
+  {
+   "k": 9,
+   "favorable": 0.81,
+   "neutro": 0.14,
+   "hostil": 0.05
+  },
+  {
+   "k": 10,
+   "favorable": 0.85,
+   "neutro": 0.1,
+   "hostil": 0.05
+  }
+ ],
+ "decisiones": [
+  {
+   "n": "Llevarse a los civiles",
+   "k": 2,
+   "coste": "−2 comida, +1 día"
+  },
+  {
+   "n": "Dejarles comida",
+   "k": 1,
+   "coste": "−1 comida"
+  },
+  {
+   "n": "Seguir sin mirar",
+   "k": -1,
+   "coste": "nada"
+  },
+  {
+   "n": "Usar su casa de parapeto",
+   "k": -3,
+   "coste": "+2 defensa"
+  },
+  {
+   "n": "Saquear la farmacia",
+   "k": -1,
+   "coste": "+2 vendas"
+  },
+  {
+   "n": "Entregar al prisionero",
+   "k": 1,
+   "coste": "−1 munición"
+  },
+  {
+   "n": "Rematar al prisionero",
+   "k": -4,
+   "coste": "nada"
+  }
+ ],
+ "marcha": {
+  "tramos": [
+   "Casas de las Mejanas",
+   "Avenida Santa Ana",
+   "Campo abierto",
+   "Camino de la Alfranca"
+  ],
+  "formas": [
+   {
+    "n": "De día y deprisa",
+    "llegan": 0.375,
+    "vivosMedia": 1.504,
+    "porTramo": [
+     3.497,
+     2.49,
+     1.13,
+     0.563
+    ],
+    "dias": 1
+   },
+   {
+    "n": "De noche",
+    "llegan": 0.843,
+    "vivosMedia": 2.509,
+    "porTramo": [
+     3.751,
+     3.268,
+     2.553,
+     2.115
+    ],
+    "dias": 3
+   },
+   {
+    "n": "De noche con dron de reconocimiento",
+    "llegan": 0.892,
+    "vivosMedia": 2.692,
+    "porTramo": [
+     3.843,
+     3.471,
+     2.848,
+     2.402
+    ],
+    "dias": 3
+   }
+  ]
+ },
+ "defensa": [
+  {
+   "n": 1,
+   "asalto": 8.8,
+   "defensa": 10.5,
+   "perder": 0.275
+  },
+  {
+   "n": 2,
+   "asalto": 10.1,
+   "defensa": 11.5,
+   "perder": 0.275
+  },
+  {
+   "n": 3,
+   "asalto": 11.4,
+   "defensa": 12.5,
+   "perder": 0.277
+  },
+  {
+   "n": 4,
+   "asalto": 12.7,
+   "defensa": 13.5,
+   "perder": 0.419
+  },
+  {
+   "n": 5,
+   "asalto": 14,
+   "defensa": 14.5,
+   "perder": 0.412
+  },
+  {
+   "n": 6,
+   "asalto": 15.3,
+   "defensa": 14.5,
+   "perder": 0.584
+  },
+  {
+   "n": 7,
+   "asalto": 16.6,
+   "defensa": 14.5,
+   "perder": 0.838
+  },
+  {
+   "n": 8,
+   "asalto": 17.9,
+   "defensa": 14.5,
+   "perder": 0.919
+  },
+  {
+   "n": 9,
+   "asalto": 19.2,
+   "defensa": 14.5,
+   "perder": 0.972
+  },
+  {
+   "n": 10,
+   "asalto": 20.5,
+   "defensa": 14.5,
+   "perder": 1
+  }
+ ],
+ "partida": [
+  {
+   "ruido": 0,
+   "gana": 0.644
+  },
+  {
+   "ruido": 1,
+   "gana": 0.85
+  },
+  {
+   "ruido": 2,
+   "gana": 0.928
+  },
+  {
+   "ruido": 3,
+   "gana": 0.636
+  },
+  {
+   "ruido": 4,
+   "gana": 0.275
+  },
+  {
+   "ruido": 5,
+   "gana": 0.143
+  },
+  {
+   "ruido": 6,
+   "gana": 0.095
+  }
+ ]
+}

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frente de Pastriz · las matemáticas</title>
+<meta name="claude:search" content="Explicación con gráficos de las reglas de un juego de mesa cooperativo de guerra moderna: tiradas de 2d6, huella electrónica que atrae la artillería, drones, pistas de redes sociales, estrés, karma y sucesos con nombres de calles reales. Cada gráfico sale de una simulación de miles de partidas. Página oscura y de estilo militar, pensada también para el móvil.">
+<script src="juego/fuente.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a1816;--panel:#231f1b;--borde:#3a332b;--ink:#ece3cf;--ink2:#a99d86;--s1:#5b9bd5;--s2:#c48f1c;--s3:#c0564a;--acento:#e0ae3c;--neutro:#6d675d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Chakra Petch',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'ADM Pixel','Chakra Petch',monospace;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,6vw,52px);color:var(--acento)}
+h2{font-size:clamp(22px,3.4vw,30px);margin-bottom:6px}
+h3{font-size:18px;color:var(--acento)}
+p{margin:0 0 10px;max-width:68ch}
+a{color:var(--acento)}
+.ancho{max-width:1240px;margin:0 auto;padding:0 18px}
+header{background:#0f0e0c;border-bottom:3px solid #000;padding:34px 0 28px}
+header .lead{font-size:18px;max-width:62ch;margin:14px 0 22px}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.cifra{background:var(--panel);border-left:4px solid var(--acento);padding:12px 14px}
+.cifra b{display:block;font:400 40px/1 'ADM Pixel',monospace;color:var(--ink)}
+.cifra span{color:var(--ink2);font-size:14px;line-height:1.35;display:block;margin-top:6px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:12px 18px;background:#0f0e0c;border-bottom:1px solid var(--borde)}
+nav.scroll a{flex:none;color:var(--ink2);text-decoration:none;padding:6px 10px;background:var(--panel);font-size:14px}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--bg);background:var(--acento);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:64px}
+section{padding:34px 0;border-bottom:1px solid var(--borde)}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:start}
+@media(max-width:820px){.dos{grid-template-columns:minmax(0,1fr)}}
+.regla{background:var(--panel);padding:12px 14px;border:1px solid var(--borde);font-size:15px;margin-top:10px}
+.regla code{font-family:'ADM Pixel',monospace;color:var(--acento);font-size:16px}
+.graf{background:var(--panel);border:1px solid var(--borde);padding:14px 14px 10px;position:relative}
+.graf .tit{font-size:14px;color:var(--ink2);margin-bottom:8px}
+/* barras horizontales */
+.fila{display:grid;grid-template-columns:minmax(90px,38%) minmax(0,1fr) 48px;gap:8px;align-items:center;padding:3px 0;font-size:14px;border-radius:2px}
+.fila:hover{background:#ffffff0a}
+.fila .b{height:14px;background:#2d2822;position:relative}
+.fila .b i{position:absolute;inset:0 auto 0 0;background:var(--s1);border-radius:0 4px 4px 0}
+.fila .b i.ac{background:var(--acento)}.fila .b i.ro{background:var(--s3)}.fila .b i.am{background:var(--s2)}
+.fila .v{text-align:right;font-variant-numeric:tabular-nums}
+.fila .n{color:var(--ink2);overflow-wrap:anywhere}
+.fila.dest .n{color:var(--ink)}
+/* svg */
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--ink2);font:12px 'Chakra Petch',sans-serif}
+svg .eje{stroke:#ffffff22}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--ink2);margin-top:8px}
+.leyenda i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+.tip{position:absolute;pointer-events:none;background:#0f0e0c;border:1px solid var(--borde);padding:6px 9px;font-size:13px;line-height:1.35;white-space:nowrap;display:none;z-index:3}
+.tip b{color:var(--ink);font-weight:600}
+/* karma: columnas apiladas */
+.tabla{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.tabla td,.tabla th{padding:6px 8px;border-bottom:1px solid var(--borde);text-align:left}
+.tabla th{color:var(--ink2);font-weight:400}
+.mas{color:var(--s1)}.menos{color:var(--s3)}
+/* sucesos */
+.sucesos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:14px}
+.suc{background:var(--panel);border:1px solid var(--borde);padding:12px 14px;display:grid;gap:6px;align-content:start}
+.suc small{color:var(--ink2);font-size:13px}
+.suc .op{font-size:14px;border-top:1px dashed #ffffff14;padding-top:6px}
+.suc .op span{float:right;font-family:'ADM Pixel',monospace}
+.etiq{display:inline-block;font-size:12px;padding:0 6px;background:#2d2822;color:var(--ink2);margin-right:4px}
+footer{padding:26px 0 40px;color:var(--ink2);font-size:14px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:14px}
+.esc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.esc div{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;background:var(--panel);padding:8px 10px;border:1px solid var(--borde)}
+.esc img{width:56px;height:56px;image-rendering:pixelated;background:#0f0e0c}
+.esc b{display:block}.esc span{color:var(--ink2);font-size:13px;line-height:1.35;display:block}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="ancho">
+  <h1>Frente de Pastriz: las matemáticas</h1>
+  <p class="lead">Todo se resuelve con dos dados contra un número. Lo duro es lo que cuesta subir ese número: cada ventaja que compras se paga en huella electrónica, en estrés o en karma. Las cifras salen de simular miles de partidas con reglas de prueba.</p>
+  <div class="cifras" id="cifras"></div>
+</div></header>
+<nav class="scroll" aria-label="Secciones">
+  <a href="#tirada">La tirada</a><a href="#huella">Huella</a><a href="#ruido">Cuánto ruido</a><a href="#drones">Drones</a><a href="#osint">Redes</a><a href="#estres">Estrés</a><a href="#karma">Karma</a><a href="#marcha">De A a B</a><a href="#defensa">Defender</a><a href="#sucesos">Sucesos</a>
+</nav>
+<main>
+<section id="tirada"><div class="ancho dos">
+  <div>
+    <h2>Una sola tirada para todo</h2>
+    <p>Disparar, esconderse, convencer a un vecino o arreglar una radio: tiras 2d6, sumas tu modificador y tienes que llegar a la dificultad. Con dos dados los resultados se agrupan en el medio, así que cada +1 vale mucho cerca del 7 y poco en los extremos.</p>
+    <div class="regla"><code>2d6 + modificador ≥ dificultad</code><br>Fácil 6 · Normal 8 · Difícil 10. Un +1 a dificultad 8 pasa del 42 % al 58 %; a dificultad 11, del 8 % al 17 %.</div>
+  </div>
+  <div class="graf"><div class="tit">Probabilidad de sacar ese número o más con 2d6</div><div id="g-tirada"></div></div>
+</div></section>
+
+<section id="huella"><div class="ancho dos">
+  <div>
+    <h2>Si emites, te encuentran</h2>
+    <p>Cada aparato encendido deja huella electrónica. Al caer la noche, la artillería enemiga tira contra ella: con poca huella apenas os buscan, pero pasa de 6 y una noche de cada dos os cae algo encima. La huella baja 2 cada amanecer.</p>
+    <div class="regla"><code>P(os localizan) = (huella / 10)^1,6</code><br>Con 7 o más, la artillería tira 2 dados de proyectiles en vez de 1.</div>
+    <table class="tabla"><tr><th>Qué la sube</th><th>Huella</th></tr>
+      <tr><td>Hablar por radio</td><td>+2</td></tr><tr><td>Inhibidor encendido</td><td>+2</td></tr>
+      <tr><td>Volar un dron</td><td>+1</td></tr><tr><td>Usar un móvil</td><td>+1</td></tr><tr><td>Generador</td><td>+1</td></tr>
+      <tr><td>Cada amanecer</td><td class="mas">−2</td></tr></table>
+  </div>
+  <div class="graf"><div class="tit">Probabilidad de que os localicen esa noche, según la huella</div><div id="g-huella"></div></div>
+</div></section>
+
+<section id="ruido"><div class="ancho dos">
+  <div>
+    <h2>Ni mudos ni ruidosos: 2 de huella al día</h2>
+    <p>Esta es la decisión que mueve la partida. Sin drones ni radio no veis venir el asalto; con todo encendido, la artillería os encuentra cada noche. Defendiendo siete noches, quien genera unos 2 puntos al día sobrevive el 93 % de las veces. A partir de 4, casi siempre se pierde.</p>
+    <div class="regla">Simulación: 20.000 partidas por nivel. Cada punto de huella da +0,9 a la defensa (hasta 4 puntos), porque sabéis por dónde vienen.</div>
+  </div>
+  <div class="graf"><div class="tit">Partidas en que la escuadra aguanta siete noches, según la huella que genera cada día</div><div id="g-ruido"></div></div>
+</div></section>
+
+<section id="drones"><div class="ancho dos">
+  <div>
+    <h2>Un dron FPV acierta 6 de cada 10</h2>
+    <p>El dron kamikaze tira 2d6 contra 7. Confirmar antes el objetivo (con el dron de reconocimiento o una pista de redes) suma 2; volar dentro de una zona de interferencia resta 2. Confirmar compensa justo la interferencia: por eso merece la pena gastar una carta en mirar antes de atacar.</p>
+    <div class="regla"><code>2d6 + 2 (confirmado) − 2 (interferencia) ≥ 7</code><br>Cada dron: −1 batería y +1 huella.</div>
+  </div>
+  <div class="graf"><div class="tit">Probabilidad de que el dron FPV dé en el blanco</div><div id="g-fpv"></div></div>
+</div></section>
+
+<section id="osint"><div class="ancho dos">
+  <div>
+    <h2>Una foto en redes caduca en unas horas</h2>
+    <p>Un soldado enemigo sube «¡saludos desde el frente!» y en la foto se ve la torre de la iglesia. Esa pista dice dónde estaban, no dónde están: la probabilidad de que sigan allí cae a la mitad cada 5,5 horas. En el tablero, cada fase que pasa la pista pierde un nivel.</p>
+    <div class="regla"><code>P(siguen allí) = e^(−horas / 8)</code><br>Una pista fresca confirma objetivo (+2 al dron). Una de más de 12 h solo marca «sospechoso».</div>
+  </div>
+  <div class="graf"><div class="tit">Probabilidad de que el enemigo siga donde lo delató la foto</div><div id="g-osint"></div></div>
+</div></section>
+
+<section id="estres"><div class="ancho dos">
+  <div>
+    <h2>Sin descansar, alguien se rompe antes del día 7</h2>
+    <p>Cada suceso duro suma estrés. Quien llega a 6 se quiebra: huye, se bloquea un turno o hace algo que nadie le ha pedido. Con cuatro personas y sin descanso, en el 93 % de las partidas alguien se quiebra antes del séptimo día. Descansar uno de cada tres días lo baja al 27 %, pero ese día no avanzáis ni vigiláis.</p>
+    <div class="regla">Cada día, a cada uno: +1 estrés (35 %), +2 (15 %), +3 (5 %). Descansar resta 2.</div>
+  </div>
+  <div class="graf"><div class="tit">Probabilidad de que alguien de la escuadra se haya quebrado, por día</div><div id="g-estres"></div><div class="leyenda" id="l-estres"></div></div>
+</div></section>
+
+<section id="karma"><div class="ancho">
+  <h2>El karma decide qué sale del mazo de sucesos</h2>
+  <div class="dos">
+    <div>
+      <p>No es una puntuación moral visible: es el humor del pueblo y de la propia escuadra. Cada decisión lo mueve entre −10 y +10 y cambia el mazo de sucesos. Con karma alto, los vecinos os avisan y os esconden; con karma bajo, alguien os delata, os roban de noche o el de radio deja de pasar mensajes.</p>
+      <div class="regla"><code>favorable = 0,45 + karma / 25</code> · <code>hostil = 0,30 − karma / 30</code><br>Lo que falta hasta 1 son sucesos neutros.</div>
+      <table class="tabla" id="t-decisiones"><tr><th>Decisión</th><th>Karma</th><th>A cambio</th></tr></table>
+    </div>
+    <div class="graf"><div class="tit">Qué tipo de suceso sale, según el karma</div><div id="g-karma"></div><div class="leyenda" id="l-karma"></div></div>
+  </div>
+</div></section>
+
+<section id="marcha"><div class="ancho dos">
+  <div>
+    <h2>De A a B: de día llega alguien en el 38 % de las partidas; de noche, en el 84 %</h2>
+    <p>La ruta va de las Casas de las Mejanas al Camino de la Alfranca pasando por la Avenida Santa Ana y el campo abierto. Ir de día y deprisa cuesta un día de comida, pero de los cuatro llega de media uno o ninguno. De noche son tres días de comida y llegan unos dos. El dron de reconocimiento ayuda poco y deja huella.</p>
+    <div class="regla">En cada tramo: riesgo = 0,16 × exposición × (1,25 de día · 0,85 de noche) × (1 + huella/10). Si sale, caen 1 o 2.</div>
+    <table class="tabla" id="t-marcha"><tr><th>Forma</th><th>Llegan</th><th>Días</th></tr></table>
+  </div>
+  <div class="graf"><div class="tit">Gente que sigue en pie tras cada tramo (media de 4)</div><div id="g-marcha"></div><div class="leyenda" id="l-marcha"></div></div>
+</div></section>
+
+<section id="defensa"><div class="ancho dos">
+  <div>
+    <h2>Defender: a partir de la sexta noche, la línea cede</h2>
+    <p>El asalto crece 1,3 cada noche; la defensa solo crece con trincheras y minas, hasta la quinta noche. Las tres primeras noches rompen la línea una vez de cada cuatro. A partir de la sexta, más de la mitad. Defender es comprar tiempo hasta que llegue el relevo, no ganar.</p>
+    <div class="regla"><code>asalto 4 + 1,3 × noche + 1d6</code> contra <code>defensa 6 + obras (máx. 5) + 1d6</code></div>
+  </div>
+  <div class="graf"><div class="tit">Probabilidad de que el asalto rompa la línea, por noche</div><div id="g-defensa"></div></div>
+</div></section>
+
+<section id="sucesos"><div class="ancho">
+  <h2>Sucesos en las calles de Pastriz</h2>
+  <p>El mazo de sucesos usa los sitios del mapa de OpenStreetMap. Cada carta tiene dos o tres salidas con coste y karma; los números son de prueba.</p>
+  <div class="esc" id="esc"></div>
+  <div class="sucesos" id="sucs"></div>
+</div></section>
+</main>
+<footer><div class="ancho">
+  Cifras de una simulación (20.000 partidas por caso) con reglas de prueba, no con el juego terminado: <code>sim.js</code> las genera y se pueden cambiar. Mapa: OpenStreetMap. Arte: PixelLab.
+  <details><summary>Ver todas las cifras</summary><pre id="crudo" style="white-space:pre-wrap;font-size:12px;color:var(--ink2)"></pre></details>
+</div></footer>
+<div class="tip" id="tip"></div>
+<script>
+{
+const $ = id => document.getElementById(id), pc = x => Math.round(x * 100) + ' %';
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tip = $('tip');
+function muestra(ev, html) { tip.innerHTML = html; tip.style.display = 'block'; const w = tip.offsetWidth; let x = ev.pageX + 14; if (x + w > innerWidth - 8) x = ev.pageX - w - 14; tip.style.left = x + 'px'; tip.style.top = ev.pageY + 14 + 'px'; }
+const oculta = () => tip.style.display = 'none';
+
+/* barras horizontales: filas HTML */
+function barras(el, filas) {
+  el.innerHTML = filas.map(f => `<div class="fila ${f.dest ? 'dest' : ''}" data-t="${esc(f.tip || '')}"><span class="n">${esc(f.n)}</span><span class="b"><i class="${f.c || ''}" style="width:${Math.max(0.5, f.v * 100)}%"></i></span><span class="v">${pc(f.v)}</span></div>`).join('');
+  el.querySelectorAll('.fila').forEach(r => { if (!r.dataset.t) return; r.onpointermove = e => muestra(e, r.dataset.t); r.onpointerleave = oculta; });
+}
+
+/* líneas SVG, dibujadas al ancho del recuadro */
+function lineas(el, { series, xs, xLab, yMax = 1, yFmt = pc, alto = 240, nombreX }) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.append(svg);
+  const dibuja = () => {
+    const W = el.clientWidth, H = alto, m = { l: 40, r: 14, t: 10, b: 34 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const X = i => m.l + (xs.length === 1 ? 0 : i / (xs.length - 1) * iw), Y = v => m.t + ih - v / yMax * ih;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+    let s = '';
+    for (let k = 0; k <= 4; k++) { const v = yMax * k / 4; s += `<line class="eje" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${yFmt(v)}</text>`; }
+    const paso = Math.ceil(xs.length / Math.max(2, Math.floor(iw / 46)));
+    xs.forEach((x, i) => { if (i % paso === 0 || i === xs.length - 1) s += `<text x="${X(i)}" y="${H - 14}" text-anchor="middle">${esc(xLab ? xLab(x) : x)}</text>`; });
+    if (nombreX) s += `<text x="${m.l + iw / 2}" y="${H}" text-anchor="middle">${esc(nombreX)}</text>`;
+    for (const se of series) {
+      s += `<polyline fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" points="${se.v.map((v, i) => X(i) + ',' + Y(v)).join(' ')}"/>`;
+      if (se.marcar != null) { const i = se.marcar; s += `<circle cx="${X(i)}" cy="${Y(se.v[i])}" r="5" fill="${se.color}" stroke="#1a1816" stroke-width="2"/>`; }
+    }
+    s += `<line id="cruz" class="eje" y1="${m.t}" y2="${m.t + ih}" style="display:none;stroke:#ffffff55"/>`;
+    s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+    svg.innerHTML = s;
+    const rect = svg.lastElementChild, cruz = svg.querySelector('#cruz');
+    rect.onpointermove = e => { const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(xs.length - 1, Math.round((e.clientX - b.left - m.l) / iw * (xs.length - 1))));
+      cruz.style.display = ''; cruz.setAttribute('x1', X(i)); cruz.setAttribute('x2', X(i));
+      muestra(e, `<b>${esc(xLab ? xLab(xs[i]) : xs[i])}</b><br>` + series.map(se => `<i style="display:inline-block;width:9px;height:9px;background:${se.color};margin-right:6px"></i>${esc(se.n)}: ${yFmt(se.v[i])}`).join('<br>')); };
+    rect.onpointerleave = () => { cruz.style.display = 'none'; oculta(); };
+  };
+  const ro = new ResizeObserver(dibuja); ro.observe(el);
+}
+const leyenda = (el, items) => el.innerHTML = items.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('');
+const C = { s1: '#5b9bd5', s2: '#c48f1c', s3: '#c0564a', neutro: '#6d675d' };
+
+fetch('datos.json').then(r => r.json()).then(D => {
+  $('crudo').textContent = JSON.stringify(D, null, 1);
+  const g2 = D.partida.find(x => x.ruido === 2).gana, marcha = D.marcha.formas;
+  $('cifras').innerHTML = [
+    [pc(g2), 'de las defensas aguantan siete noches con 2 de huella al día; con 5, solo el ' + pc(D.partida[5].gana)],
+    [pc(marcha[0].llegan) + ' / ' + pc(marcha[1].llegan), 'de las partidas llega alguien a B de día y deprisa, frente a de noche'],
+    [pc(D.estres.sin[6].p), 'de las escuadras tienen a alguien quebrado el día 7 si no descansan'],
+    [pc(D.fpv[1].p), 'de acierto del dron FPV sin ayuda; ' + pc(D.fpv[2].p) + ' si confirmáis antes el objetivo'],
+  ].map(([b, t]) => `<div class="cifra"><b>${b}</b><span>${esc(t)}</span></div>`).join('');
+
+  barras($('g-tirada'), D.tirada.map(x => ({ n: x.t + ' o más' + ({ 6: ' · fácil', 8: ' · normal', 10: ' · difícil' }[x.t] || ''), v: x.p, c: [6, 8, 10].includes(x.t) ? 'ac' : '', dest: [6, 8, 10].includes(x.t) })));
+  lineas($('g-huella'), { xs: D.huella.map(x => x.H), series: [{ n: 'Os localizan', color: C.s3, v: D.huella.map(x => x.localizar), marcar: 6 }], nombreX: 'Huella electrónica (0-10)' });
+  lineas($('g-ruido'), { xs: D.partida.map(x => x.ruido), series: [{ n: 'Aguantan 7 noches', color: C.s1, v: D.partida.map(x => x.gana), marcar: 2 }], nombreX: 'Huella que generáis cada día' });
+  barras($('g-fpv'), D.fpv.map(x => ({ n: x.n, v: x.p, c: x.n === 'Objetivo confirmado' ? 'ac' : x.n === 'Con interferencia' ? 'ro' : '' })));
+  lineas($('g-osint'), { xs: D.osint.map(x => x.t), xLab: t => t + ' h', series: [{ n: 'Siguen allí', color: C.s2, v: D.osint.map(x => x.p) }], nombreX: 'Horas desde que se subió la foto' });
+  lineas($('g-estres'), { xs: D.estres.sin.map(x => x.d), xLab: d => 'día ' + d, series: [{ n: 'Sin descanso', color: C.s3, v: D.estres.sin.map(x => x.p) }, { n: 'Descansando 1 de cada 3 días', color: C.s1, v: D.estres.con.map(x => x.p) }] });
+  leyenda($('l-estres'), [['Sin descanso', C.s3], ['Descansando 1 de cada 3 días', C.s1]]);
+
+  // karma: columnas apiladas (azul favorable, gris neutro, rojo hostil)
+  (() => {
+    const el = $('g-karma'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.append(svg);
+    const dib = () => { const W = el.clientWidth, H = 240, m = { l: 40, r: 8, t: 8, b: 34 }, iw = W - m.l - m.r, ih = H - m.t - m.b, n = D.karma.length, bw = iw / n;
+      let s = ''; for (let k = 0; k <= 4; k++) { const y = m.t + ih - k / 4 * ih; s += `<text x="${m.l - 6}" y="${y + 4}" text-anchor="end">${k * 25} %</text>`; }
+      D.karma.forEach((x, i) => { let y = m.t + ih; [[x.favorable, C.s1], [x.neutro, C.neutro], [x.hostil, C.s3]].forEach(([v, c]) => { const h = v * ih; y -= h; s += `<rect x="${m.l + i * bw + 1}" y="${y + 1}" width="${Math.max(1, bw - 2)}" height="${Math.max(0, h - 2)}" fill="${c}"/>`; });
+        if (x.k % 5 === 0) s += `<text x="${m.l + i * bw + bw / 2}" y="${H - 16}" text-anchor="middle">${x.k > 0 ? '+' : ''}${x.k}</text>`;
+        s += `<rect data-i="${i}" x="${m.l + i * bw}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"/>`; });
+      s += `<text x="${m.l + iw / 2}" y="${H}" text-anchor="middle">Karma</text>`;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s;
+      svg.querySelectorAll('[data-i]').forEach(r => { const x = D.karma[+r.dataset.i]; r.onpointermove = e => muestra(e, `<b>Karma ${x.k > 0 ? '+' : ''}${x.k}</b><br>Favorable ${pc(x.favorable)}<br>Neutro ${pc(x.neutro)}<br>Hostil ${pc(x.hostil)}`); r.onpointerleave = oculta; }); };
+    new ResizeObserver(dib).observe(el);
+  })();
+  leyenda($('l-karma'), [['Favorable', C.s1], ['Neutro', C.neutro], ['Hostil', C.s3]]);
+  $('t-decisiones').insertAdjacentHTML('beforeend', D.decisiones.map(d => `<tr><td>${esc(d.n)}</td><td class="${d.k > 0 ? 'mas' : 'menos'}">${d.k > 0 ? '+' : '−'}${Math.abs(d.k)}</td><td>${esc(d.coste)}</td></tr>`).join(''));
+
+  const colM = [C.s3, C.s1, C.s2];
+  lineas($('g-marcha'), { xs: ['Salida', ...D.marcha.tramos], series: marcha.map((f, i) => ({ n: f.n, color: colM[i], v: [4, ...f.porTramo] })), yMax: 4, yFmt: v => v.toFixed(v % 1 ? 1 : 0), alto: 260 });
+  leyenda($('l-marcha'), marcha.map((f, i) => [f.n, colM[i]]));
+  $('t-marcha').insertAdjacentHTML('beforeend', marcha.map(f => `<tr><td>${esc(f.n)}</td><td>${pc(f.llegan)}</td><td>${f.dias}</td></tr>`).join(''));
+  barras($('g-defensa'), D.defensa.map(x => ({ n: 'Noche ' + x.n, v: x.perder, c: x.perder > 0.5 ? 'ro' : '', tip: `Asalto medio ${x.asalto} · defensa media ${x.defensa}` })));
+});
+
+/* escuadra y sucesos: texto fijo del diseño de prueba */
+const ESC = [['retrato-operador-dron', 'Rubén «Chispas»', 'Drones. +1 a los drones; sin baterías no hace nada.'], ['retrato-medica', 'Maite «la Doctora»', 'Médica. Cura 2; cada muerte le suma 2 de estrés.'], ['retrato-radio', 'Paco «Orejas»', 'Radio. Escucha al enemigo: +1 a pistas; cada mensaje, +2 huella.'], ['retrato-voluntario', 'Toni «el Cuco»', 'Voluntario de Pastriz. +2 a convencer vecinos; el karma le afecta el doble.']];
+$('esc').innerHTML = ESC.map(([i, n, t]) => `<div><img src="arte/${i}.png" alt=""><span><b>${n}</b><span>${t}</span></span></div>`).join('');
+const SUC = [
+  ['La farmacia de la Avenida Palafox', 'Saqueo', [['Vaciarla', '+2 vendas', -1], ['Dejarla para los vecinos', '', +1]]],
+  ['El campanario de San Pedro', 'Inteligencia', [['Subir con prismáticos', 'revela 2 sectores; 2d6 ≥ 8 o os ven: +3 huella', 0], ['No arriesgarse', '', 0]]],
+  ['Wifi abierto en el Centro social', 'OSINT', [['Conectarse', 'una pista de redes gratis, +1 huella', 0], ['Desconectar a los críos que lo usan', '−1 huella del pueblo', -1]]],
+  ['La vecina de la Calle Pilar', 'Civiles', [['Buscar a su hijo', 'perdéis medio día', +2], ['Decirle que no', '', -1]]],
+  ['El prisionero de la Plaza España', 'Decisión dura', [['Entregarlo', '−1 munición, alguien lo escolta', +1], ['Soltarlo', 'puede delataros: hostil +10 %', 0], ['Rematarlo', '', -4]]],
+  ['Los perros del Cementerio Municipal', 'Peligro', [['Rodear', '+1 tramo', 0], ['Pasar igual', '2d6 ≥ 7 o os oyen', 0]]],
+  ['El centro médico de Pastriz', 'Cura', [['Operar con el generador', 'cura 3, +1 huella', 0], ['Solo vendas', 'cura 1', 0]]],
+  ['Un dron caído en la Calle de la Constitución', 'Material', [['Desmontarlo', '+1 batería; con 2d6 ≤ 4 era una trampa', 0], ['Dejarlo', '', 0]]],
+  ['La ermita de Santa Ana', 'Descanso', [['Dormir allí', '−2 estrés a todos, campo abierto', 0], ['Seguir', '', 0]]],
+];
+$('sucs').innerHTML = SUC.map(([t, tipo, ops]) => `<div class="suc"><small><span class="etiq">${tipo}</span></small><h3>${t}</h3>${ops.map(([o, c, k]) => `<div class="op">${o}${k ? `<span class="${k > 0 ? 'mas' : 'menos'}">${k > 0 ? '+' : '−'}${Math.abs(k)} karma</span>` : ''}${c ? `<br><small>${c}</small>` : ''}</div>`).join('')}</div>`).join('');
+}
+</script>
+</body></html>
