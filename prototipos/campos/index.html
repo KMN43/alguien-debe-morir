@@ -17,17 +17,20 @@ p{color:var(--arena);margin:4px 0 14px;max-width:760px}
 button{background:var(--rojo);color:var(--crema);border:0;padding:8px 14px;font:600 14px system-ui;cursor:pointer}
 button.sec{background:transparent;border:2px solid var(--arena2)}
 label.r{display:flex;gap:8px;align-items:center;color:var(--arena)}
+#ctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 18px;margin:6px 0 12px}#ctl label{display:grid;grid-template-columns:1fr 130px 36px;gap:6px;align-items:center;color:var(--arena);font-size:13px}#ctl b{color:var(--crema);font-weight:400;text-align:right}
 pre{background:#2a231d;padding:10px;white-space:pre-wrap;font-size:12px;display:none}
 </style></head><body><main>
 <h1>Campos de cultivo</h1>
 <p>Dieciséis patrones hechos con PixelLab (losetas de 32 px con la paleta del mapa, arregladas para que se repitan sin costura). Marca los que quieras para los campos y apunta lo que cambiarías. El parcelario de abajo usa solo los marcados, a la escala del mapa (un píxel del patrón, un píxel del mapa) y ampliado.</p>
 <div class="rej" id="rej"></div>
 <h2>Parcelario de prueba</h2>
+<p>Reparto paramétrico: caminos y acequias curvos trazan los grandes polígonos; cada uno se parte en dos por su eje largo con una linde que ondula, una y otra vez, hasta bajar de un tamaño objetivo que se sortea para cada trozo (muchas parcelas pequeñas y algunas muy grandes). Al final, los trozos diminutos se unen a su vecino.</p>
 <div class="bar"><button class="sec" id="otro">Otro reparto</button>
-<label class="r">Tamaño de parcela <input type="range" id="tam" min="300" max="3000" step="50" value="1100"></label>
 <label class="r">Zoom <input type="range" id="zoom" min="1" max="4" step="1" value="2"></label>
 <label class="r"><input type="checkbox" id="lindes" checked> Lindes y caminos</label></div>
+<div class="ctl" id="ctl"></div>
 <canvas id="demo" width="480" height="270"></canvas>
+<p id="info"></p>
 <h2>Tu elección</h2>
 <div class="bar"><button id="exportar">Copiar elección (JSON)</button><span id="ok" style="color:var(--arena)"></span></div>
 <pre id="json"></pre>
@@ -51,51 +54,102 @@ function pinta() {
   });
 }
 let semilla = 7;
+// parámetros del reparto: [clave, texto, mín, máx, paso, valor]
+const AJ = [['medio', 'Tamaño medio de parcela (px²)', 150, 4000, 50, 900], ['mezcla', 'Mezcla de grandes y pequeñas', 0, 1.6, .05, .9],
+  ['onda', 'Lindes irregulares (ondulación)', 0, 12, .5, 4], ['caminos', 'Caminos y acequias curvos', 0, 10, 1, 4],
+  ['curva', 'Curvatura de los caminos', 0, 1, .05, .45], ['orden', 'Orientación común (0 = cada una a su aire)', 0, 1, .05, .6],
+  ['tiras', 'Parcelas alargadas (en tiras)', 0, 1, .05, .35], ['union', 'Unir trozos menores de (px²)', 0, 200, 5, 40]];
+const PA = Object.fromEntries(AJ.map(a => [a[0], est.par?.[a[0]] ?? a[5]]));
+$('ctl').innerHTML = AJ.map(([k, t, a, b, p]) => `<label>${t}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${p}" value="${PA[k]}"><b>${PA[k]}</b></label>`).join('');
+$('ctl').oninput = e => { const k = e.target.dataset.k; if (!k) return; PA[k] = +e.target.value; e.target.nextElementSibling.textContent = PA[k]; est.par = PA; guarda(); demo(); };
 const azar = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
-function corta(pol, px, py, nx, ny) { // Sutherland-Hodgman por el semiplano n·(p - p0) >= 0
-  const o = [], f = p => (p[0] - px) * nx + (p[1] - py) * ny;
-  for (let k = 0; k < pol.length; k++) { const a = pol[k], b = pol[(k + 1) % pol.length], fa = f(a), fb = f(b);
-    if (fa >= 0) o.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
-  return o;
-}
-const area = p => Math.abs(p.reduce((s, a, k) => { const b = p[(k + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
+let TEX = null;   // los patrones como píxeles, para muestrearlos girados sin suavizado (sin colores nuevos)
+function texturas() { TEX = img.map(i => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, 32, 32).data; }); }
 function demo() {
-  const cv = $('demo'), x = cv.getContext('2d'), W = cv.width, H = cv.height, r = azar(semilla), tam = +$('tam').value;
+  if (!TEX) texturas();
+  const cv = $('demo'), x = cv.getContext('2d'), W = cv.width, H = cv.height, n = W * H, r = azar(semilla);
   cv.style.width = (W * +$('zoom').value) + 'px'; cv.style.maxWidth = 'none';
-  x.imageSmoothingEnabled = false; x.fillStyle = '#e6d6b0'; x.fillRect(0, 0, W, H);
-  const usa = N.map((_, i) => i).filter(i => est.usa[i]); if (!usa.length) return;
-  const giro = (r() - .5) * .5;            // el parcelario sigue una orientación dominante, como en la huerta
-  const parcelas = [], cola = [[[-40, -40], [W + 40, -40], [W + 40, H + 40], [-40, H + 40]]];
+  const usa = N.map((_, i) => i).filter(i => est.usa[i]);
+  const gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r());
+  const lab = new Int32Array(n).fill(-1), camino = new Uint8Array(n);
+  const giroComun = r() * Math.PI;
+  // 1. caminos y acequias: paseos con rumbo que deriva, de borde a borde, de 1 o 2 px
+  for (let c = 0; c < PA.caminos; c++) {
+    const lado = r() * 4 | 0; let px, py, ang;
+    if (lado === 0) { px = r() * W; py = 0; ang = Math.PI / 2; } else if (lado === 1) { px = W - 1; py = r() * H; ang = Math.PI; } else if (lado === 2) { px = r() * W; py = H - 1; ang = -Math.PI / 2; } else { px = 0; py = r() * H; ang = 0; }
+    ang += (r() - .5) * 1.2; let deriva = 0; const ancho = r() < .35 ? 2 : 1, tipo = r() < .5 ? 1 : 2;
+    for (let k = 0; k < 3 * (W + H); k++) {
+      deriva += (r() - .5) * .08 * PA.curva; deriva *= .97; ang += deriva;
+      px += Math.cos(ang); py += Math.sin(ang);
+      if (px < 0 || py < 0 || px >= W || py >= H) break;
+      for (let a = 0; a < ancho; a++) for (let b = 0; b < ancho; b++) { const X = (px | 0) + a, Y = (py | 0) + b; if (X < W && Y < H) camino[Y * W + X] = tipo; }
+    }
+  }
+  // 2. grandes polígonos: lo que queda entre caminos (relleno por zonas conectadas)
+  const zonas = [];
+  for (let p = 0; p < n; p++) if (!camino[p] && lab[p] < 0) {
+    const z = [], pila = [p]; lab[p] = zonas.length;
+    while (pila.length) { const q = pila.pop(); z.push(q); const qx = q % W, qy = q / W | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = qx + dx, Y = qy + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const v = Y * W + X; if (!camino[v] && lab[v] < 0) { lab[v] = zonas.length; pila.push(v); } } }
+    zonas.push(z);
+  }
+  // 3. partir cada trozo por su eje largo con una linde que ondula, hasta bajar de su tamaño objetivo (lognormal)
+  const parcelas = [], cola = zonas.map(z => [z, 0]);
+  const ejeDe = z => { let mx = 0, my = 0; for (const q of z) { mx += q % W; my += q / W | 0; } mx /= z.length; my /= z.length;
+    let sxx = 0, syy = 0, sxy = 0; for (const q of z) { const dx = q % W - mx, dy = (q / W | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    return { mx, my, ang: .5 * Math.atan2(2 * sxy, sxx - syy), alarg: (sxx + syy) ? Math.abs(sxx - syy) / (sxx + syy) : 0 }; };
   while (cola.length) {
-    const p = cola.pop(), a = area(p);
-    if (a < tam * (.5 + r())) { parcelas.push(p); continue; }
-    const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cy = p.reduce((s, q) => s + q[1], 0) / p.length;
-    const xs = p.map(q => q[0]), ys = p.map(q => q[1]), ancho = Math.max(...xs) - Math.min(...xs), alto = Math.max(...ys) - Math.min(...ys);
-    const ang = giro + (ancho > alto * (.7 + r() * .6) ? 0 : Math.PI / 2) + (r() - .5) * .25, nx = Math.cos(ang), ny = Math.sin(ang);
-    const px = cx + (r() - .5) * ancho * .4, py = cy + (r() - .5) * alto * .4;
-    cola.push(corta(p, px, py, nx, ny), corta(p, px, py, -nx, -ny));
+    const [z, prof] = cola.pop(), objetivo = PA.medio * Math.exp(PA.mezcla * gauss());
+    if (z.length <= Math.max(12, objetivo) || prof > 40) { parcelas.push(z); continue; }
+    const e = ejeDe(z);
+    // corte perpendicular al eje largo; con «orden», tira hacia la orientación común
+    let ang = e.ang; const comun = giroComun + (Math.abs(Math.cos(e.ang - giroComun)) > .707 ? 0 : Math.PI / 2);
+    if (r() < PA.orden) ang = comun + (ang - comun) * .25;
+    const ax = Math.cos(ang), ay = Math.sin(ang), t = z.map(q => (q % W - e.mx) * ax + ((q / W | 0) - e.my) * ay);
+    const orden = t.slice().sort((a, b) => a - b), cuantil = r() < PA.tiras ? .12 + r() * .2 : .3 + r() * .4, corte = orden[Math.floor(cuantil * (orden.length - 1))];
+    const f1 = .03 + r() * .05, f2 = .09 + r() * .12, fa = r() * 6.28, fb = r() * 6.28, amp = PA.onda * (.4 + r() * .8);
+    const A = [], B = [];
+    z.forEach((q, k) => { const s = (q % W - e.mx) * -ay + ((q / W | 0) - e.my) * ax; const o = amp * (.7 * Math.sin(s * f1 + fa) + .3 * Math.sin(s * f2 + fb)); (t[k] + o < corte ? A : B).push(q); });
+    if (!A.length || !B.length) { parcelas.push(z); continue; }
+    cola.push([A, prof + 1], [B, prof + 1]);
   }
-  for (const p of parcelas) {
-    const i = usa[Math.floor(r() * usa.length)], pat = x.createPattern(img[i], 'repeat');
-    const m = new DOMMatrix().translateSelf(Math.floor(r() * 32), Math.floor(r() * 32)).rotateSelf((giro + (r() < .5 ? 0 : Math.PI / 2)) * 180 / Math.PI);
-    pat.setTransform(m);
-    x.save(); x.beginPath(); p.forEach((q, k) => k ? x.lineTo(Math.round(q[0]), Math.round(q[1])) : x.moveTo(Math.round(q[0]), Math.round(q[1]))); x.closePath();
-    x.clip(); x.fillStyle = pat; x.fillRect(0, 0, W, H); x.restore();
-  }
-  // girar un patrón con suavizado mete colores intermedios: se vuelven a llevar a la paleta del patrón más cercano
-  const d = x.getImageData(0, 0, W, H), PAL = [[59, 45, 37], [70, 82, 45], [84, 71, 58], [93, 107, 60], [107, 80, 56], [117, 133, 79], [138, 154, 96], [140, 107, 74], [163, 157, 95], [163, 176, 119], [169, 138, 95], [169, 181, 111], [195, 189, 124], [205, 176, 131], [216, 189, 135], [230, 214, 176]];
-  for (let q = 0; q < d.data.length; q += 4) { let mejor = 0, md = 1e9; for (let k = 0; k < PAL.length; k++) { const c = PAL[k], e = (d.data[q] - c[0]) ** 2 + (d.data[q + 1] - c[1]) ** 2 + (d.data[q + 2] - c[2]) ** 2; if (e < md) { md = e; mejor = k; } } d.data[q] = PAL[mejor][0]; d.data[q + 1] = PAL[mejor][1]; d.data[q + 2] = PAL[mejor][2]; }
-  x.putImageData(d, 0, 0);
+  // 4. una parcela por trozo conectado; los menores de «union» pasan al vecino con el que más linde comparten
+  lab.fill(-1); const piezas = [];
+  for (const z of parcelas) { const dentro = new Set(z);
+    for (const p of z) if (lab[p] < 0) { const pz = [], pila = [p]; lab[p] = piezas.length;
+      while (pila.length) { const q = pila.pop(); pz.push(q); const qx = q % W, qy = q / W | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = qx + dx, Y = qy + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const v = Y * W + X; if (lab[v] < 0 && dentro.has(v)) { lab[v] = piezas.length; pila.push(v); } } }
+      piezas.push(pz); } }
+  const orden2 = piezas.map((_, i) => i).sort((a, b) => piezas[a].length - piezas[b].length);
+  for (const i of orden2) { const z = piezas[i]; if (!z.length || z.length >= PA.union) continue;
+    const cuenta = new Map(); for (const q of z) { const qx = q % W, qy = q / W | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = qx + dx, Y = qy + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const v = lab[Y * W + X]; if (v >= 0 && v !== i) cuenta.set(v, (cuenta.get(v) || 0) + 1); } }
+    let mejor = -1, mc = 0; for (const [v, c] of cuenta) if (c > mc) { mc = c; mejor = v; }
+    if (mejor >= 0) { for (const q of z) lab[q] = mejor; piezas[mejor].push(...z); } else for (const q of z) camino[q] = 1;   // encerrado entre caminos: es camino
+    piezas[i] = []; }
+  // 5. pintar: cada parcela con un patrón, girado a su eje (de 90 en 90 respecto a él) y desplazado al azar
+  const im = x.createImageData(W, H), d = im.data;
+  const fondo = [230, 214, 176];
+  for (let p = 0; p < n; p++) { d[p * 4] = fondo[0]; d[p * 4 + 1] = fondo[1]; d[p * 4 + 2] = fondo[2]; d[p * 4 + 3] = 255; }
+  let cuantas = 0, mayor = 0, menor = 1e9;
+  piezas.forEach(z => { if (!z.length || !usa.length) return; cuantas++; mayor = Math.max(mayor, z.length); menor = Math.min(menor, z.length);
+    const T = TEX[usa[Math.floor(r() * usa.length)]], e = ejeDe(z), ang = e.ang + (r() < .5 ? 0 : Math.PI / 2), c = Math.cos(ang), s = Math.sin(ang), ox = r() * 32 | 0, oy = r() * 32 | 0;
+    for (const q of z) { const X = q % W, Y = q / W | 0, u = ((Math.round(X * c + Y * s) + ox) % 32 + 32) % 32, v = ((Math.round(-X * s + Y * c) + oy) % 32 + 32) % 32, k = (v * 32 + u) * 4;
+      d[q * 4] = T[k]; d[q * 4 + 1] = T[k + 1]; d[q * 4 + 2] = T[k + 2]; } });
+  // 6. lindes (entre parcelas) y caminos
   if ($('lindes').checked) {
-    x.lineWidth = 1;
-    for (const p of parcelas) { x.strokeStyle = r() < .25 ? '#d9cc9f' : r() < .5 ? '#8c6b4a' : 'rgba(84,71,58,.55)'; x.beginPath(); p.forEach((q, k) => k ? x.lineTo(Math.round(q[0]) + .5, Math.round(q[1]) + .5) : x.moveTo(Math.round(q[0]) + .5, Math.round(q[1]) + .5)); x.closePath(); x.stroke(); }
-    x.strokeStyle = '#c98f62'; x.lineWidth = 3; x.beginPath(); x.moveTo(W * .62, -5); x.lineTo(W * .78, H + 5); x.stroke();   // una carretera
+    const tono = piezas.map(() => r() < .3 ? [217, 204, 159] : r() < .5 ? [140, 107, 74] : null);
+    for (let p = 0; p < n; p++) { const X = p % W, Y = p / W | 0;
+      if (camino[p]) { const c = camino[p] === 1 ? [217, 204, 159] : [84, 71, 58]; d[p * 4] = c[0]; d[p * 4 + 1] = c[1]; d[p * 4 + 2] = c[2]; continue; }
+      const a = lab[p]; if (X + 1 < W && lab[p + 1] !== a && !camino[p + 1] || Y + 1 < H && lab[p + W] !== a && !camino[p + W]) {
+        const c = tono[a] || [d[p * 4] * .78, d[p * 4 + 1] * .78, d[p * 4 + 2] * .78]; d[p * 4] = c[0]; d[p * 4 + 1] = c[1]; d[p * 4 + 2] = c[2]; } }
   }
+  x.putImageData(im, 0, 0);
+  $('info').textContent = `${cuantas} parcelas · la mayor ${mayor} px², la menor ${menor === 1e9 ? 0 : menor} px²`;
 }
 $('otro').onclick = () => { semilla = Math.floor(Math.random() * 1e6) + 1; demo(); };
-for (const id of ['tam', 'zoom', 'lindes']) $(id).oninput = demo;
+for (const id of ['zoom', 'lindes']) $(id).oninput = demo;
 $('exportar').onclick = () => {
-  const j = JSON.stringify({ elegidos: N.map((n, i) => est.usa[i] ? { n: i + 1, nombre: n, ...(est.nota[i] ? { nota: est.nota[i] } : {}) } : null).filter(Boolean) }, null, 1);
+  const j = JSON.stringify({ reparto: PA, elegidos: N.map((n, i) => est.usa[i] ? { n: i + 1, nombre: n, ...(est.nota[i] ? { nota: est.nota[i] } : {}) } : null).filter(Boolean) }, null, 1);
   $('json').textContent = j; $('json').style.display = 'block';
   navigator.clipboard?.writeText(j).then(() => $('ok').textContent = 'Copiado.', () => $('ok').textContent = 'Cópialo de abajo.');
 };
