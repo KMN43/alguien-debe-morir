@@ -439,7 +439,7 @@ function quemadura(x, y, R) {   // mancha negra con rayos, bajo un vehículo que
     const a = Math.atan2(dy, dx), rayo = Math.max(0, Math.sin(a * 5 + x) * Math.sin(a * 3 + y)), n = hash(x + dx, y + dy);
     if (d < 1) marca(x + dx, y + dy, 0.8 * (1 - d * 0.4)); else if (n < rayo * (2.4 - d) * 0.6) marca(x + dx, y + dy, 0.5); } }
 // calibres: mortero (pequeño y frecuente), artillería y artillería pesada (raro, cráter grande y humo largo)
-const CALIBRES = { mortero: { R: [1.2, 1.9], esc: 0.32, humo: [7, 11], fuerte: 0.6 }, artilleria: { R: [2.6, 3.6], esc: 0.62, humo: [16, 24], fuerte: 1 }, pesada: { R: [5, 7], esc: 1.05, humo: [30, 42], fuerte: 1.6 } };
+const CALIBRES = { mortero: { R: [1.2, 1.9], esc: 0.32, humo: null, fuerte: 0.6 }, artilleria: { R: [2.6, 3.6], esc: 0.62, humo: [16, 24], fuerte: 1 }, pesada: { R: [5, 7], esc: 1.05, humo: [30, 42], fuerte: 1.6 } };
 function calibreAzar() { const t = Math.random(); return t < 0.55 ? 'mortero' : t < 0.9 ? 'artilleria' : 'pesada'; }
 // humo: bolas con sombra hacia el sureste (el sol viene del noroeste), luz arriba a la izquierda, borde tramado
 function bola(o) { AN.fx.push(Object.assign({ tipo: 'bola', edad: 0, vida: 8, r0: 2, r1: 8, crece: 2.5, h: 4, sube: 0, osc: 0.6, op: 0.95, vx: 0, vy: 0 }, o)); }
@@ -466,7 +466,7 @@ function viento() { const a = P.viento * Math.PI / 180; return [Math.sin(a) * P.
 function impacto(x, y, cal) {
   const r = Math.random; cal = CALIBRES[cal] ? cal : calibreAzar(); const C = CALIBRES[cal], fuerte = C.fuerte;
   crater(x, y, C.R[0] + r() * (C.R[1] - C.R[0]));
-  if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, C.esc * P.fxesc / 0.7); AN.fx.push({ tipo: 'penacho', x, y, edad: -1.2 * fuerte, vida: C.humo[0] + r() * (C.humo[1] - C.humo[0]), cada: 0, k: 1, esc: C.esc * P.fxesc / 0.7 }); return cal; }
+  if (P.fxpl && FXPL.impacto.px) { sprite('impacto', x, y, C.esc * P.fxesc / 0.7); if (C.humo) AN.fx.push({ tipo: 'penacho', x, y, edad: -1.2 * fuerte, vida: C.humo[0] + r() * (C.humo[1] - C.humo[0]), cada: 0, k: 1, esc: C.esc * P.fxesc / 0.7 }); return cal; }
   AN.fx.push({ tipo: 'destello', x, y, edad: 0, vida: 0.08, R: 5 * fuerte });
   AN.fx.push({ tipo: 'onda', x, y, edad: 0, vida: 0.4, R: 16 * fuerte });
   const n = 14 + (r() * 8 | 0);
