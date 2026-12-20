@@ -36,7 +36,11 @@ small{color:#a99c86}
 <a href="visor.html" style="color:var(--amarillo)">+ Generar otro sitio</a><br>
 <small id="donde"></small>
 
-<h2>Paleta</h2>
+<h2 id="h-invierno" hidden>Invierno</h2>
+<div id="g-invierno" hidden></div>
+<h2 id="h-nevada" hidden>Nevada</h2>
+<div id="g-nevada" hidden></div>
+<h2 id="h-paleta">Paleta</h2>
 <div class="botones" id="paletas"></div>
 <div id="g-color"></div>
 
@@ -68,7 +72,18 @@ small{color:#a99c86}
 <div id="g-vista"></div>
 
 <h2>Reglas</h2>
-<ol>
+<ol id="reglas-invierno" hidden>
+<li><b>Suelo libre</b> (plazas, parques, solares): cubierto de nieve a manchas; donde cae la sombra de un edificio, la nieve se vuelve azul.</li>
+<li><b>Tejados</b>: nieve que respeta el relieve del tejado; las ruinas y los quemados guardan menos (el calor y los huecos).</li>
+<li><b>Calles</b>: nieve pisada y sucia, con rodadas oscuras a lo largo de cada carril.</li>
+<li><b>Sendas</b>: caminos pisados que cruzan plazas y parques en línea recta.</li>
+<li><b>Árboles</b>: oscuros, con la copa blanca arriba.</li>
+<li><b>Agua</b>: helada, gris azulada y con grietas.</li>
+<li><b>Coches y barricadas</b>: nieve encima; las hordas y la sangre quedan a la vista sobre el blanco.</li>
+<li><b>Nevada</b>: copos a tres alturas, empujados por el viento.</li>
+<li><b>Noche</b>: la nieve guarda algo de luz y la devuelve azul.</li>
+</ol>
+<ol id="reglas-capas">
 <li><b>Suelo</b>: calles, agua, parques.</li>
 <li><b>Impactos</b>: cráter solo al aire libre; sobre un edificio, suma daño.</li>
 <li><b>Edificios</b>: el daño (zona + impactos + azar) decide el estado. Las ruinas pierden la sombra y echan escombros a la calle.</li>
@@ -88,7 +103,27 @@ small{color:#a99c86}
 <div id="info"></div>
 <script>
 const $ = id => document.getElementById(id);
+/* ?invierno: solo el modo Ceniza, convertido en invierno; guarda sus ajustes aparte */
+const INV = new URLSearchParams(location.search).has('invierno'), CLAVE = INV ? 'mapa-invierno' : 'mapa-capas';
 const AJ = {
+  nieve:    ['g-invierno', 'Nieve (0 = sin nieve)', 0, 1, .05, 1],
+  nSuelo:   ['g-invierno', 'En el suelo libre (plazas, parques)', 0, 1, .05, .95],
+  nTejado:  ['g-invierno', 'En los tejados', 0, 1, .05, .9],
+  nRuina:   ['g-invierno', 'En ruinas y quemados', 0, 1, .05, .45],
+  nCalle:   ['g-invierno', 'Pisada en las calles', 0, 1, .05, .5],
+  rodadas:  ['g-invierno', 'Rodadas en las calles', 0, 1, .05, .7],
+  sendas:   ['g-invierno', 'Sendas pisadas en plazas y parques', 0, 80, 1, 30],
+  nGrano:   ['g-invierno', 'Tamaño de las manchas de nieve (px)', 2, 40, 1, 10],
+  nVar:     ['g-invierno', 'Irregularidad del blanco', 0, 1, .05, .35],
+  copas:    ['g-invierno', 'Árboles con la copa nevada', 0, 1, .05, .8],
+  hielo:    ['g-invierno', 'Agua helada', 0, 1, .05, .85],
+  nSombra:  ['g-invierno', 'Sombra azul en la nieve', 0, 1, .05, .55],
+  nBlanco:  ['g-invierno', 'Blancura de la nieve', 170, 255, 1, 236],
+  nAzul:    ['g-invierno', 'Frío de la nieve (azul)', 0, 40, 1, 10],
+  nNoche:   ['g-invierno', 'Brillo de la nieve de noche', 0, 1, .05, .35],
+  nevada:   ['g-nevada', 'Copos cayendo (0 = no)', 0, 3, .05, 1],
+  nVel:     ['g-nevada', 'Velocidad de los copos', 2, 60, 1, 14],
+  nViento:  ['g-nevada', 'Hacia dónde caen (°, 90 = hacia abajo)', 0, 359, 1, 110],
   guerra:   ['g-guerra', 'Intensidad de la guerra', 0, 2, .05, 0.65],
   zona:     ['g-guerra', 'Peso de las zonas de combate', 0, 1, .05, 0.7],
   alcance:  ['g-guerra', 'Alcance de las zonas', .5, 5, .1, 2.2],
@@ -170,7 +205,9 @@ const AJ = {
 };
 const CAPAS = [['texturas', 'Texturas del suelo'], ['impactos', 'Impactos de artillería'], ['objetos', 'Coches, barricadas y ejército'], ['danos', 'Edificios dañados'], ['escombros', 'Escombros y sombras'], ['hordas', 'Hordas'], ['fuego', 'Fuego y brasas'], ['humo', 'Humo animado']];
 const P = {}, ON = {}, INP = {}; let noche = false, semilla = 7, mapa = localStorage.getItem('mapa-capas-sitio') || 'las-fuentes';
-const guardado = JSON.parse(localStorage.getItem('mapa-capas') || 'null');
+const guardado = (() => { const g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g || !INV) return g;
+  /* la primera vez, el invierno parte de tus ajustes del mapa, con su propio color */
+  const c = JSON.parse(localStorage.getItem('mapa-capas') || 'null'); if (c?.ajustes) for (const k of ['desat', 'contraste', 'oscurecer', 'tR', 'tG', 'tB', 'vineta', 'rojos', 'sol', 'niebla']) delete c.ajustes[k]; return c; })();
 for (const [k, [g, t, a, b, s, d]] of Object.entries(AJ)) {
   P[k] = guardado?.ajustes?.[k] ?? d;
   const l = document.createElement('label'); l.className = 's';
@@ -186,6 +223,9 @@ const PALETAS = {
   'Óxido':     { desat: .35, contraste: 1.1, oscurecer: 40, tR: 1.08, tG: .9, tB: .74, vineta: .55, rojos: .6, sol: 1, solDir: 314, solLargo: 5.75, solSombra: .4, solCalor: 0, niebla: 0 },
   'Enfermizo': { desat: .55, contraste: 1.06, oscurecer: 58, tR: .86, tG: 1, tB: .78, vineta: .5, rojos: .7, sol: 0, niebla: .55 },
 };
+/* el color de Ceniza en invierno: menos oscuro (la nieve es luz) y algo frío */
+const TONO_INVIERNO = { desat: .55, contraste: 1.04, oscurecer: 12, tR: .94, tG: .98, tB: 1.06, vineta: .3, rojos: .85, sol: 0, niebla: 0 };
+if (INV) for (const [k, v] of Object.entries(TONO_INVIERNO)) if (guardado?.ajustes?.[k] == null) { P[k] = v; INP[k][0].value = v; INP[k][1].textContent = v; }
 const ponPaleta = n => { for (const [k, v] of Object.entries(PALETAS[n])) { P[k] = v; INP[k][0].value = v; INP[k][1].textContent = v; } [...$('paletas').children].forEach(b => b.className = b.textContent === n ? 'on' : ''); cambia('desat'); };
 for (const n of Object.keys(PALETAS)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => ponPaleta(n); $('paletas').append(b); }
 const paletaActual = () => Object.keys(PALETAS).find(n => Object.entries(PALETAS[n]).every(([k, v]) => P[k] === v));
@@ -479,6 +519,8 @@ function compone() {
     for (let s = 0; s < 4; s++) { const k = L[s][1][p]; if (k >= 0 && EST[k] === s && k > mejor) { mejor = k; capa = s; } }
     if (capa >= 0) { const c = L[capa][0]; o[q] = c[q]; o[q + 1] = c[q + 1]; o[q + 2] = c[q + 2]; TS[p] = L[capa][2][p]; KS[p] = mejor; }
   }
+  // 3c'. invierno: nieve sobre todo lo de abajo (las hordas van encima)
+  NV = null; if (INV && P.nieve > 0) invierno(o);
   // 3d. atardecer: el sol bajo alarga las sombras según la altura de cada edificio; lo que da el sol se calienta
   if (!noche && P.sol > 0) atardecer(o);
   // 4. hordas
@@ -494,6 +536,7 @@ function compone() {
   if (noche) {
     const a = 1 - P.oscuro;
     for (let p = 0; p < W * H; p++) { const q = p * 4, l = (o[q] * .3 + o[q + 1] * .55 + o[q + 2] * .15); o[q] = (o[q] * .35 + l * .2) * a + 6; o[q + 1] = (o[q + 1] * .4 + l * .25) * a + 8; o[q + 2] = (o[q + 2] * .55 + l * .35) * a + 18; }
+    if (NV && P.nNoche > 0) for (let p = 0; p < W * H; p++) { const k = NV[p] * P.nNoche; if (!k) continue; const q = p * 4; o[q] += 26 * k; o[q + 1] += 34 * k; o[q + 2] += 56 * k; }
     for (const p of ventanas) mezcla(o, p * 4, 240, 190, 90);
     // 6. luz: solo calle y fachadas; los tejados no y los edificios hacen sombra
     const LR = new Float32Array(W * H), LG = new Float32Array(W * H), LB = new Float32Array(W * H), visto = new Int32Array(W * H).fill(-1);
@@ -533,6 +576,79 @@ function compone() {
     }
   }
   base = o;
+}
+/* ---------- invierno ---------- */
+let NV = null, RUIDO_INV = null;
+function invierno(o) {
+  const clave = P.nGrano + ',' + semilla + ',' + W;
+  if (RUIDO_INV?.clave !== clave) {   // dos ruidos de nubes: manchas grandes de nieve y grano fino del blanco
+    const f = ruidoNubes(semilla * 3 + 5, P.nGrano), g = ruidoNubes(semilla * 5 + 9, 3), a = new Float32Array(W * H), b = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { a[y * W + x] = f(x, y); b[y * W + x] = g(x, y); }
+    RUIDO_INV = { clave, a, b };
+  }
+  const { a: N1, b: N2 } = RUIDO_INV, B = P.nBlanco, az = P.nAzul, nv = P.nieve;
+  const NIEVE = [B - az, B - az * .4, Math.min(255, B + az * .3)], S = 1 - .34 * P.nSombra;
+  const SOMBRA = [NIEVE[0] * S * .9, NIEVE[1] * S * .95, NIEVE[2] * S * 1.04], PISADA = [NIEVE[0] * .62, NIEVE[1] * .64, NIEVE[2] * .68], SENDA = [NIEVE[0] * .8, NIEVE[1] * .83, NIEVE[2] * .88];
+  NV = new Float32Array(W * H);
+  const lum = q => (o[q] * .3 + o[q + 1] * .55 + o[q + 2] * .15) / 255, oscuro = p => lum(p * 4) < .3;
+  const pon = (p, c, k = 1) => { const q = p * 4; o[q] = Math.min(255, c[0] * k); o[q + 1] = Math.min(255, c[1] * k); o[q + 2] = Math.min(255, c[2] * k); NV[p] = 1; };
+  const tapa = (cub, p) => { const a = Math.max(0, Math.min(1, (cub * 1.25 - N1[p] * .9) * 3.2)); return a > BAYER[((p / W | 0) & 3) * 4 + (p % W & 3)]; };
+  const suelo = D.suelo, parque = D.parque, sombra = D['id-sombra'];
+  for (let p = 0; p < W * H; p++) {
+    const q = p * 4, t = TS[p], k = KS[p], v = 1 + (N2[p] - .5) * P.nVar * .35;
+    if (k >= 0 && t === 2) { o[q] *= .96; o[q + 2] = Math.min(255, o[q + 2] * 1.04); continue; }   // fachada: sin nieve, algo más fría
+    if (k >= 0 && (t === 1 || t === 3)) {   // tejado o ruina: la nieve respeta el relieve
+      const cub = (t === 3 || EST[k] >= 2 ? P.nRuina : P.nTejado) * nv;
+      if (tapa(cub, p)) pon(p, NIEVE, (.8 + .3 * lum(q)) * v);
+      continue;
+    }
+    if (D.agua[q]) {   // agua helada con grietas
+      const h = P.hielo * nv, grieta = Math.abs(N1[p] - .5) < .012 || Math.abs(N2[p] - .5) < .006;
+      const c = grieta ? [128, 146, 162] : [176 + 14 * N2[p], 192 + 12 * N2[p], 206 + 10 * N2[p]];
+      o[q] += (c[0] - o[q]) * h; o[q + 1] += (c[1] - o[q + 1]) * h; o[q + 2] += (c[2] - o[q + 2]) * h; continue;
+    }
+    const enSombra = sombra[p] >= 0 && EST[sombra[p]] !== 3;
+    if (D.calle[q]) {
+      const objeto = Math.abs(o[q] - suelo[q]) + Math.abs(o[q + 1] - suelo[q + 1]) + Math.abs(o[q + 2] - suelo[q + 2]) > 90;
+      if (objeto) { if (tapa(P.nTejado * .8 * nv, p)) pon(p, NIEVE, (.78 + .3 * lum(q)) * v); continue; }   // coche o barricada: nieve encima
+      if (tapa(P.nCalle * nv, p)) pon(p, enSombra ? [PISADA[0] * .85, PISADA[1] * .88, PISADA[2] * .95] : PISADA, v);
+      else { const l = lum(q) * 255 * .62; o[q] = l * .92; o[q + 1] = l * .96; o[q + 2] = l * 1.06 + 4; }   // asfalto mojado
+      continue;
+    }
+    // suelo libre: árboles con la copa blanca, el resto bajo la nieve
+    if (parque[q] && oscuro(p)) {
+      if (p >= W && !oscuro(p - W) && N2[p] < P.copas * nv + .1) pon(p, NIEVE, .95);
+      else { o[q] *= .8; o[q + 1] *= .85; o[q + 2] = Math.min(255, o[q + 2] * .95 + 6); }
+      continue;
+    }
+    if (tapa(P.nSuelo * nv, p)) pon(p, enSombra ? SOMBRA : NIEVE, v);
+  }
+  // rodadas: dos carriles oscuros por cada vía, algo torcidos
+  if (P.rodadas > 0) {
+    const r = mulberry(semilla * 41 + 7), RODADA = [70, 74, 82];
+    for (const via of D.vias) {
+      if (via.c === 'footway' || via.c === 'pedestrian' || via.c === 'path' || via.c === 'steps') continue;
+      const w = via.w || 4, lados = w > 7 ? [-.34, -.14, .14, .34] : [-.2, .2], fase = r() * 6.28;
+      camina(via.g, 1, (x, y, a) => { for (const l of lados) {
+        const d = l * w + Math.sin(x * .07 + y * .05 + fase) * .6, X = Math.round(x - Math.sin(a) * d), Y = Math.round(y + Math.cos(a) * d);
+        if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const p = Y * W + X;
+        if (!D.calle[p * 4] || KS[p] >= 0 || r() > P.rodadas) continue; pon(p, RODADA, .9 + N2[p] * .2);
+      } });
+    }
+  }
+  // sendas: caminos rectos pisados que cruzan el suelo libre
+  if (P.sendas > 0) {
+    const r = mulberry(semilla * 53 + 3), libre = p => KS[p] < 0 && !D.agua[p * 4] && !D.calle[p * 4];
+    for (let i = 0; i < P.sendas; i++) {
+      let p = -1; for (let t = 0; t < 60 && p < 0; t++) { const c = r() * W * H | 0; if (libre(c) && NV[c]) p = c; }
+      if (p < 0) continue; let x = p % W, y = p / W | 0, a = r() * 6.28; const L = 30 + r() * 120;
+      for (let s = 0; s < L; s++) {
+        a += (r() - .5) * .08; x += Math.cos(a); y += Math.sin(a); const X = Math.round(x), Y = Math.round(y);
+        if (X < 0 || Y < 0 || X >= W || Y >= H) break; const q = Y * W + X; if (!libre(q)) { if (D.calle[q * 4]) break; continue; }
+        if (r() < .9) pon(q, SENDA, .97);
+      }
+    }
+  }
 }
 /* desenfoque de caja (tres pasadas seguidas se parecen a una gaussiana) */
 function borrosa(E, r) {
@@ -613,7 +729,7 @@ let dia = null;
 function recompone() { const n = noche; noche = false; compone(); dia = base; noche = n; if (noche) compone(); }
 
 /* ---------- lo animado: brasas, llamas y humo ---------- */
-let parts = [], ultimo = performance.now(), acum = 0;
+let parts = [], copos = [], ultimo = performance.now(), acum = 0;
 const cv = $('lienzo'), cx = () => cv.getContext('2d');
 let frame, fdata;
 function paso(ahora) {
@@ -681,6 +797,21 @@ function paso(ahora) {
     for (let i = 0; i < n; i++) { if (Math.random() < .45) continue; const c = Math.random() < .5 ? [226, 112, 47] : Math.random() < .5 ? [242, 193, 78] : [179, 38, 30]; pon(f.x + (Math.random() - .5) * 5 * f.f, f.y + (Math.random() - .5) * 4 * f.f, ...c); }
     if (P.llamas) { const h = 2 + (Math.random() * 2 | 0); for (let j = 0; j < h; j++) pon(f.x, f.y - j, ...(j === 0 ? [179, 38, 30] : j === 1 ? [226, 112, 47] : [242, 193, 78])); pon(f.x - 1, f.y, 226, 112, 47); pon(f.x + 1, f.y, 226, 112, 47); }
   }
+  // nevada: copos a tres alturas; los cercanos, más grandes, rápidos y claros
+  if (INV && P.nevada > 0) {
+    const n = Math.round(W * H / 700 * P.nevada), ang = P.nViento * Math.PI / 180, ux = Math.cos(ang), uy = Math.sin(ang), t = ahora / 1000;
+    while (copos.length < n) copos.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() ** 1.6, f: Math.random() * 6.28 });
+    if (copos.length > n) copos.length = n;
+    const col = noche ? [128, 142, 170] : [246, 249, 253];
+    for (const c of copos) {
+      const v = P.nVel * (.35 + c.z * 1.1);
+      c.x += (ux * v + Math.sin(t * 1.3 + c.f) * 2.5) * dt; c.y += uy * v * dt;
+      if (c.x < 0) c.x += W; else if (c.x >= W) c.x -= W; if (c.y < 0) c.y += H; else if (c.y >= H) c.y -= H;
+      const a = .45 + .55 * c.z, X = c.x | 0, Y = c.y | 0, q = (Y * W + X) * 4;
+      o[q] += (col[0] - o[q]) * a; o[q + 1] += (col[1] - o[q + 1]) * a; o[q + 2] += (col[2] - o[q + 2]) * a;
+      if (c.z > .8 && X + 1 < W && Y + 1 < H) for (const d of [4, W * 4, W * 4 + 4]) { o[q + d] += (col[0] - o[q + d]) * a * .8; o[q + d + 1] += (col[1] - o[q + d + 1]) * a * .8; o[q + d + 2] += (col[2] - o[q + d + 2]) * a * .8; }
+    }
+  } else copos = [];
   frame.data.set(o); cx().putImageData(frame, 0, 0);
   $('info').textContent = `${D.ed.filter(b => EST[b.k] === 3).length} ruinas · ${D.ed.filter(b => EST[b.k] === 2).length} quemados · ${fuegos.length} fuegos (${fuegos.filter(f => f.gran).length / 3 | 0} grandes incendios) · ${zombis.length} zombis · ${parts.length} bocanadas`;
   requestAnimationFrame(paso);
@@ -690,21 +821,27 @@ function paso(ahora) {
 let pend = null;
 function cambia(k) {
   if (k === 'zoom') { cv.style.width = W * P.zoom + 'px'; cv.style.height = H * P.zoom + 'px'; guarda(); return; }
-  const animado = ['humo', 'vida', 'crece', 'opacidad', 'viento', 'vfuerza', 'subida', 'brasas', 'llamas', 'titila', 'titilaV', 'niebla', 'nieblaEsc', 'nieblaVel', 'nieblaTono'];
+  const animado = ['nevada', 'nVel', 'nViento', 'humo', 'vida', 'crece', 'opacidad', 'viento', 'vfuerza', 'subida', 'brasas', 'llamas', 'titila', 'titilaV', 'niebla', 'nieblaEsc', 'nieblaVel', 'nieblaTono'];
   if (animado.includes(k)) { guarda(); return; }
   clearTimeout(pend); pend = setTimeout(() => { reglas(); recompone(); guarda(); }, 60);
 }
 function guarda() {
   const j = { noche, semilla, mapa, paleta: paletaActual() || 'a mano', capas: ON, ajustes: P };
   [...$('paletas').children].forEach(b => b.className = b.textContent === j.paleta ? 'on' : '');
-  localStorage.setItem('mapa-capas', JSON.stringify(j)); $('json').value = JSON.stringify(j, null, 1);
+  localStorage.setItem(CLAVE, JSON.stringify(j)); $('json').value = JSON.stringify(j, null, 1);
 }
 $('dia').onclick = () => { noche = false; $('dia').className = 'on'; $('noche').className = ''; cambia('noche'); };
 $('noche').onclick = () => { noche = true; $('noche').className = 'on'; $('dia').className = ''; cambia('noche'); };
 $('semilla').onclick = () => { semilla = (Math.random() * 1e6) | 0; parts = []; cambia('semilla'); };
 $('copiar').onclick = () => { navigator.clipboard?.writeText($('json').value); $('copiar').textContent = 'Copiado'; setTimeout(() => $('copiar').textContent = 'Copiar ajustes', 1200); };
-$('reset').onclick = () => { localStorage.removeItem('mapa-capas'); location.reload(); };
+$('reset').onclick = () => { localStorage.removeItem(CLAVE); location.reload(); };
 
+if (INV) {
+  document.title = 'Mapa de invierno · Alguien debe morir'; document.querySelector('h1').textContent = 'Mapa de invierno (Ceniza)';
+  for (const id of ['h-invierno', 'g-invierno', 'h-nevada', 'g-nevada', 'reglas-invierno']) $(id).hidden = false;
+  $('reglas-capas').hidden = true; $('h-paleta').textContent = 'Color de Ceniza'; $('paletas').hidden = true;
+  for (const g of ['g-ambiente', 'g-guerra', 'g-impactos', 'g-texturas', 'g-objetos', 'g-fuego', 'g-humo', 'g-hordas', 'g-noche']) { $(g).hidden = true; const h = $(g).previousElementSibling; if (h?.tagName === 'H2') h.hidden = true; }
+}
 (async () => {
   const lista = await (await fetch('mapas/indice.json')).json();
   if (!lista.some(m => m.id === mapa)) mapa = lista[0].id;
