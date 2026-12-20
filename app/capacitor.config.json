@@ -2,6 +2,18 @@
   "appId": "com.kmn43.alguiendebemorir",
   "appName": "Alguien debe morir",
   "webDir": "www",
-  "server": { "androidScheme": "http" },
-  "android": { "backgroundColor": "#231a16", "allowMixedContent": true }
+  "server": {
+    "androidScheme": "http"
+  },
+  "android": {
+    "backgroundColor": "#231a16",
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
 }

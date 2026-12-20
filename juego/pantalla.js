@@ -52,7 +52,8 @@ function pintaFase() {
   if (k && k !== faseVista && faseVista !== undefined && !repaso && !rapido && !G.fin) {
     let c = $('cartel'); if (!c) { c = document.createElement('div'); c.id = 'cartel'; c.setAttribute('aria-hidden', 'true'); $('map').append(c); }
     c.innerHTML = `<img src="${E.FASES[k]}" alt=""><b>${FASE6[i][1].toUpperCase()}</b><small>${QUE[k]()}</small>`;
-    requestAnimationFrame(() => c.classList.add('ve')); so(k === 'amanecer' ? 'amanecer' : FASES_NOCHE.includes(k) && musicaQuiere !== 'noche' ? 'sirena' : 'fase')   // sirena en la primera fase de combate (la Defensa, o el Saqueo si no la hay); clearTimeout(cartelT); cartelT = setTimeout(() => c.classList.remove('ve'), 1500);
+    clearTimeout(cartelT); requestAnimationFrame(() => { c.classList.add('ve'); clearTimeout(cartelT); cartelT = setTimeout(() => c.classList.remove('ve'), 1500); });   // el reloj empieza cuando se ve, aunque el navegador retrase el dibujo
+    so(k === 'amanecer' ? 'amanecer' : FASES_NOCHE.includes(k) && musicaQuiere !== 'noche' ? 'sirena' : 'fase');   // sirena en la primera fase de combate (la Defensa, o el Saqueo si no la hay)
   }
   musicaFase(k);
   faseVista = k;
@@ -201,7 +202,29 @@ $('mano').addEventListener('click', e => { const b = e.target.closest('[data-c]'
   destacada = null; if (cur?.toca && cur.mano?.(i) !== false) { cur.toca(i); if (cur) { botones(); pinta(); } else pintaMano(); } else if (libre(yo.mano[i])) { hazLibre(yo.mano[i]); pintaMano(); } else pintaMano(); });
 $('lupa').addEventListener('click', e => { e.stopPropagation(); if (destacada != null) $('mano').children[destacada]?.click(); });
 $('mesa-mano').addEventListener('click', () => { if (destacada != null) { destacada = null; pintaMano(); } });
-addEventListener('resize', () => { if (G) { pintaMano(); encuadra(); } });
+/* alto libre de verdad: la ventana menos las barras del sistema (arriba la de estado y la cámara,
+   abajo los botones o la barra de gestos). Según lo que quede, la mesa se aprieta un poco o mucho */
+function medir() {
+  let m = $('medida'); if (!m) { m = document.createElement('div'); m.id = 'medida'; m.setAttribute('aria-hidden', 'true');
+    m.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;width:calc(var(--sal) + var(--sar));height:calc(var(--sat) + var(--sab));padding:0;'; document.body.append(m); }
+  const barras = m.getBoundingClientRect().height, libre = innerHeight - barras, raiz = document.documentElement.classList;
+  raiz.toggle('compacto', libre < 720); raiz.toggle('mini', libre < 600);
+  const p = $('medidas'); if (p) p.textContent = `Pantalla ${innerWidth}×${innerHeight} · barras del sistema ${Math.round(barras)} px (arriba y abajo) · libre ${Math.round(libre)} px${raiz.contains('mini') ? ' · modo apretado' : raiz.contains('compacto') ? ' · modo compacto' : ''}`;
+}
+medir(); setTimeout(medir, 400); setTimeout(medir, 1500);
+/* en el modo apretado, si lo que hay que hacer no cabe en el panel (la votación con muchos jugadores),
+   la mano y el mapa ceden sitio mientras dure */
+function cabePanel() {
+  const raiz = document.documentElement.classList, p = $('panel'); if (!p) return;
+  if (!raiz.contains('mini')) { raiz.remove('lleno', 'votando'); return; }
+  raiz.toggle('votando', !!G && faseDe(G.fase) === 'voto');   // al votar no se juegan cartas: en el apretado, la mano se esconde y el mapa (donde se vota) recupera sitio
+  const antes = raiz.contains('lleno'); raiz.remove('lleno');
+  const sobra = p.scrollHeight > p.clientHeight + 2;
+  raiz.toggle('lleno', sobra); if (sobra !== antes && G) requestAnimationFrame(() => { pintaMano(); encuadra(); });
+}
+let cabeT = 0; new MutationObserver(() => { cancelAnimationFrame(cabeT); cabeT = requestAnimationFrame(cabePanel); }).observe($('panel'), { childList: true, subtree: true, characterData: true });
+new MutationObserver(medir).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });   // Android pasa las barras como estilo de la raíz
+addEventListener('resize', () => { medir(); cabePanel(); if (G) { pintaMano(); encuadra(); } });
 /* El plano llena su recuadro (lo que sobra se recorta), centrado en la zona de los lugares.
    Las etiquetas de los lugares que caen fuera se quedan pegadas al borde, para que siempre se puedan tocar. */
 function encuadra() {
