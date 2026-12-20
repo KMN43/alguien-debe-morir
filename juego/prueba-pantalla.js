@@ -1,8 +1,8 @@
 /* Juega sola en el navegador pulsando al azar. En la consola de index.html:
    await (await import('./prueba-pantalla.js')).default(semilla) */
-export default async function (semilla, n = 5, oficio = null, mapa = 'barrio') {
+export default async function (semilla, n = 5, oficio = null, mapa = 'barrio', estilo = 'Original') {
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-3000px;width:1300px;height:900px';
-  localStorage.adm = JSON.stringify({ of: oficio, n, vel: 500, mapa }); f.src = `index.html?semilla=${semilla}`; document.body.append(f);
+  localStorage.adm = JSON.stringify({ of: oficio, n, vel: 500, mapa, estilo }); f.src = `index.html?semilla=${semilla}`; document.body.append(f);
   await new Promise(r => f.onload = r);
   const w = f.contentWindow, d = w.document, err = [], visto = new Set(), espera = ms => new Promise(r => setTimeout(r, ms));
   w.addEventListener('error', e => err.push(e.message)); w.addEventListener('unhandledrejection', e => err.push(String(e.reason?.stack || e.reason)));

@@ -107,10 +107,10 @@ const CARA={1:[[3,3]],2:[[1,1],[5,5]],3:[[1,1],[3,3],[5,5]],4:[[1,1],[5,1],[1,5]
 const dado=n=>cv(11,11,r=>{r(INK,1,0,9,11);r(INK,0,1,11,9);r('#f8f0dc',1,1,9,9);r('#d9c79c',1,9,9,1);r('#d9c79c',9,1,1,9);for(const[x,y]of CARA[n])r(n==1?'#b3261e':INK,x+1+(x==5?1:0)-(x==1?0:0),y+1,x==3?2:1,x==3?2:1)});
 const vida=lleno=>cv(9,8,r=>{['.kk...kk.','krrk.krrk','krrrkrrrk','krrrrrrrk','.krrrrrk.','..krrrk..','...krk...','....k....'].forEach((l,y)=>[...l].forEach((c,x)=>{if(c=='k')r(INK,x,y);if(c=='r')r(lleno?'#b3261e':'#cdbb92',x,y)}))});
 /* El tablero puede ser la ciudad inventada o un barrio real por capas (mapas.js, lo anima mapa.js). Cambia en su sitio PLACES y BASE. */
-const ponMapa=(cual,lienzo)=>{
+const ponMapa=(cual,lienzo,estilo)=>{
  const m=(window.MAPAS||[]).find(m=>m.id==cual);
  if(!m||!window.Mapa)return ciudad(lienzo);
  PLACES.forEach((p,i)=>{[p[1],p[2]]=m.sitios[i]});[BASE[0],BASE[1]]=m.base;
- Mapa.pon(m,lienzo)};
+ Mapa.pon(m,lienzo,estilo)};
 return{spr,ponMapa,ROLES,PLACES,BASE,VAN,SEAT,SPOT,dado,vida};
 })();

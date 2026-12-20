@@ -75,7 +75,7 @@ details .dentro a{font-size:14px}
 .chip.marcha{background:var(--azul)}
 </style></head><body><main>
 <h1>Alguien debe morir · plan</h1>
-<div class="sub">Actualizado el 20-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.13</b> · objetivo: la APK para jugar con los amigos</div>
+<div class="sub">Actualizado el 20-12-2026 · última versión publicada <b style="color:var(--amarillo)">0.1.14</b> · objetivo: la APK para jugar con los amigos</div>
 <div class="leyenda"><span><i style="background:var(--verde)"></i>Hecho</span><span><i style="background:var(--azul)"></i>En marcha</span><span><i style="background:var(--amarillo)"></i>Decidido, para hacer</span><span><i style="background:var(--rojo)"></i>Espera una decisión tuya</span><span><i style="background:var(--marron)"></i>Más adelante</span></div>
 
 <h2>Seguimiento de fases <small>lo siguiente que hacemos</small></h2><div id="seguir"></div>
@@ -110,8 +110,8 @@ const SEGUIR = [
     [1, 'Sombras largas según la altura, todas hacia el mismo lado'], [1, 'Lo que da el sol más cálido; fachadas de espaldas y sombras, en penumbra fría'], [1, 'Deslizadores: atardecer, dirección y largo de las sombras, oscuridad y calor'], [1, 'Enfermizo: neblina verdosa en bancos que se mueven despacio, con trama'], [1, 'Deslizadores de neblina: cantidad, tamaño, velocidad y tono'], [1, 'Tus valores: sombras hacia el noreste (314°), largas (×5,75), suaves (0,4) y sin calor; neblina en bancos de 55 px, rápida y muy verde'], [0, 'Llevarlo al juego (fase 5)']] },
   { n: 5, t: 'El mapa por capas en el juego', tam: 'grande', e: 'marcha', pasos: [
     [1, 'Cada mapa se compone una vez (de día y de noche) y el juego solo anima humo, brasas, velas y resplandor'], [1, 'Imágenes en WebP sin pérdida: los tres mapas en 1,5 MB'], [1, 'Los ocho lugares: los reales de OpenStreetMap en El Gancho y el Actur, los de siempre en Las Fuentes'], [1, 'De día en Amanecer, Preparación y Votación; de noche (fundido) en Defensa, Saqueo y Noche'], [1, 'Las Fuentes, El Gancho y el Actur para elegir, también en pareja'], [1, 'Probado en el navegador: partidas solas en los tres mapas y en pareja, sin errores; unos 7 ms por fotograma en el PC'], [0, 'Probarlo en tu móvil con la APK de prueba (las medidas dicen cuántos ms tarda el mapa)'], [1, 'Publicado en la 0.1.13']] },
-  { n: 6, t: 'Elegir el estilo del mapa antes de jugar', tam: 'pequeña', e: 'lista', f: 'tras la 5', pasos: [
-    [0, 'Quien crea la partida elige Original, Ceniza, Óxido o Enfermizo'], [0, 'Vista previa al elegir'], [0, 'Todos lo ven igual en pareja']] },
+  { n: 6, t: 'Elegir el estilo del mapa antes de jugar', tam: 'pequeña', e: 'hecha', pasos: [
+    [1, 'Quien crea la partida elige Original, Ceniza, Óxido o Enfermizo'], [1, 'Vista previa al elegir: el mapa de día en ese estilo'], [1, 'Todos lo ven igual en pareja'], [1, 'Humo con el color de la paleta; neblina animada en Enfermizo; atardecer en Óxido'], [1, 'Publicado en la 0.1.14']] },
   { n: 7, t: 'Ojo del plano', tam: 'pequeña', e: 'lista', pasos: [
     [0, 'Ojo a la izquierda en un lugar mirado con el plano'], [0, 'Al tocarlo, la lista de sus cartas'], [0, 'Probarlo en pantalla']] },
 ];
@@ -128,6 +128,7 @@ const FALLOS = [
   { t: 'Móvil anfitrión de la APK', e: 'espera', p: 'El servidor que monta el móvil anfitrión (Java) no se ha probado con la preparación y la votación a la vez.' },
 ];
 const VERSIONES = [
+  ['0.1.14', '20-12', ['Estilo del mapa a elegir antes de jugar: Original, Ceniza, Óxido (atardecer) o Enfermizo (neblina), con vista previa', 'En pareja lo elige el anfitrión y todos lo ven igual']],
   ['0.1.13', '20-12', ['Mapa por capas: Las Fuentes, El Gancho y Actur, en ruinas, con humo, brasas y velas que titilan', 'De día hasta la Votación; de noche desde la Defensa', 'Sirena al empezar la Defensa y música de asedio hasta el amanecer', 'Pantalla adaptada a cada móvil (barras de arriba y de abajo libres)', 'El cartel de fase vuelve a esconderse']],
   ['0.1.12', '19-12', ['IA que vota con sentido', 'Los muertos ya no atascan la partida en red', 'Llevarse la furgoneta: aviso, acompañantes, dos dados con 9 o más y voto para dejarle atrás', 'Más difícil: calle y horda más duras', 'Huida nueva por el barrio en ruinas, con atropello']],
   ['0.1.11', '19-12', ['De noche, primero la sirena y luego la música de asedio', 'Otra versión de la música de día en el menú']],

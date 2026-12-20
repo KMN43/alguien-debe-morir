@@ -6,16 +6,29 @@ window.Mapa = (() => {
   const P = { humo: 3, vida: 10, crece: 1.3, opacidad: .8, viento: 40, vfuerza: 9.5, subida: 18, brasas: 1.5, titila: 1, titilaV: 4, brillo: 1.75, oscuro: .82 };
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
   const FPS = 20;
-  let M = null, cv = null, cx = null, W = 0, H = 0, DIA = null, NOCHE = null, frame = null;
+  let M = null, E = null, cv = null, cx = null, W = 0, H = 0, DIA = null, NOCHE = null, frame = null, NIEBLA = null;
   let mezcla = 0, quiere = 0, parts = [], fuentes = [], ultimo = 0, pintado = 0, vivo = false, id = 0, ms = 0;   // ms: lo que tarda un fotograma (media)
 
-  const datos = url => new Promise((ok, mal) => {
-    const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(i, 0, 0); ok(x.getImageData(0, 0, W, H).data); }; i.onerror = mal; i.src = url;
+  const datos = (url, w = W, h = H) => new Promise((ok, mal) => {
+    const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(i, 0, 0); ok(x.getImageData(0, 0, w, h).data); }; i.onerror = mal; i.src = url;
   });
 
-  async function pon(m, lienzo) {
-    const mio = ++id; M = m; cv = lienzo; W = m.ancho; H = m.alto; cv.width = W; cv.height = H; cx = cv.getContext('2d');
-    const [d, n] = await Promise.all([datos(m.dia), datos(m.noche)]); if (mio !== id) return;
+  // vista previa para el menú: el día de ese mapa en ese estilo (con su color), como imagen
+  const PREVIAS = {};
+  async function previa(m, estilo) {
+    const k = m.id + '|' + estilo; if (PREVIAS[k]) return PREVIAS[k];
+    const e = m.estilos[estilo] || m.estilos.Original, w = m.ancho, h = m.alto, d = await datos(e.sol ? m.diaSol : m.dia, w, h);
+    for (let p = 0, q = 0; p < w * h; p++, q += 4) { const c = tono(d[q], d[q + 1], d[q + 2], p % w, p / w | 0, e.tono, w, h); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; }
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0);
+    return PREVIAS[k] = c.toDataURL();
+  }
+  // estilo: Original, Ceniza, Óxido (atardecer) o Enfermizo (neblina); cada uno trae sus dos imágenes y su etalonaje
+  async function pon(m, lienzo, estilo = 'Original') {
+    const mio = ++id; M = m; E = m.estilos[estilo] || m.estilos.Original; cv = lienzo; W = m.ancho; H = m.alto; cv.width = W; cv.height = H; cx = cv.getContext('2d');
+    NIEBLA = E.niebla > 0 ? texNiebla(E.nieblaEsc) : null;
+    const [d, n] = await Promise.all([datos(E.sol ? m.diaSol : m.dia), datos(E.noche)]); if (mio !== id) return;
+    // el día se guarda sin etalonar: aquí se le pone el color de la paleta (lo último que hace el visualizador de día)
+    for (let p = 0, q = 0; p < W * H; p++, q += 4) { const c = tono(d[q], d[q + 1], d[q + 2], p % W, p / W | 0); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; }
     DIA = d; NOCHE = n; frame = cx.createImageData(W, H);
     fuentes = m.humo.map(([x, y, f, fuego]) => ({ x, y, f, fuego: !!fuego, t: 0 })); parts = [];
     // que la partida no empiece con el cielo limpio: unos segundos de humo ya hechos
@@ -26,6 +39,28 @@ window.Mapa = (() => {
   // de noche (true) o de día (false); el cambio se funde en algo más de un segundo
   function noche(b) { quiere = b ? 1 : 0; }
 
+  // el color del humo con el etalonaje de la paleta (como tono() del visualizador)
+  function tono(r, g, b, x, y, T = E.tono, w = W, h = H) { if (!T || (T.desat === 0 && T.contraste === 1 && T.oscurecer === 0 && T.tR === 1 && T.tG === 1 && T.tB === 1 && !T.vineta)) return [r, g, b];
+    const l = r * .3 + g * .55 + b * .15, d = T.desat * (1 - (r > g * 1.45 && r > b * 1.45 ? T.rojos : 0));
+    r += (l - r) * d; g += (l - g) * d; b += (l - b) * d;
+    r = (r - 128) * T.contraste + 128 - T.oscurecer; g = (g - 128) * T.contraste + 128 - T.oscurecer; b = (b - 128) * T.contraste + 128 - T.oscurecer;
+    let v = 1; if (T.vineta) { const dx = x / w - .5, dy = y / h - .5; v = 1 - T.vineta * Math.min(1, (dx * dx + dy * dy) * 2.2); }
+    return [r * T.tR * v, g * T.tG * v, b * T.tB * v];
+  }
+  // neblina (Enfermizo): ruido de nubes en mosaico de 256 px que se desplaza despacio, a dos escalas
+  function texNiebla(esc) {
+    const T = 256, cel = Math.max(2, Math.round(T / esc)), sem = 4242, out = new Float32Array(T * T), sv = t => t * t * (3 - 2 * t);
+    const mul = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    for (let o = 0, amp = .6, c = cel; o < 3; o++, amp *= .5, c *= 2) {
+      const v = (i, j) => mul(sem * 31 + o * 977 + ((i % c + c) % c) * 92821 + ((j % c + c) % c) * 68917)();
+      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+        const fx = x / T * c, fy = y / T * c, i = Math.floor(fx), j = Math.floor(fy), u = sv(fx - i), w = sv(fy - j);
+        const a = v(i, j), b = v(i + 1, j), cc = v(i, j + 1), d = v(i + 1, j + 1);
+        out[y * T + x] += (a + (b - a) * u + (cc - a) * w + (a - b - cc + d) * u * w) * amp;
+      }
+    }
+    return { T, v: out };
+  }
   function humo(dt) {
     const ang = P.viento * Math.PI / 180, vx = Math.cos(ang) * P.vfuerza, vy = Math.sin(ang) * P.vfuerza;
     for (const f of fuentes) { f.t += dt * P.humo * f.f * 1.6; while (f.t > 1 && parts.length < 3000) { f.t--; parts.push({ x: f.x + (Math.random() - .5) * 2, y: f.y + (Math.random() - .5) * 2, e: 0, v: (Math.random() - .5) * 2, f: f.f, fuego: f.fuego }); } }
@@ -51,7 +86,7 @@ window.Mapa = (() => {
     for (const p of parts) {
       const t = p.e / vida, r = (1.2 + P.crece * 7 * t ** .8) * (.6 + p.f * .6), a = Math.min(1, P.opacidad * (1 - t) ** .6 * (.8 + p.f * .5) * 1.3);
       const x0 = Math.max(0, p.x - r | 0), x1 = Math.min(W - 1, p.x + r + 1 | 0), y0 = Math.max(0, p.y - r | 0), y1 = Math.min(H - 1, p.y + r + 1 | 0);
-      let c = [58 + 83 * t, 50 + 79 * t, 46 + 66 * t];
+      let c = tono(58 + 83 * t, 50 + 79 * t, 46 + 66 * t, p.x, p.y);
       if (k > 0) {   // de noche el humo se ve oscuro y frío; el que sale del fuego, teñido de naranja
         const n = [(c[0] * .35 + 14) * oscuro, (c[1] * .37 + 16) * oscuro, (c[2] * .45 + 28) * oscuro];
         if (p.fuego && t < .25) { const g = (1 - t / .25) * P.brillo * .8; n[0] += 150 * g; n[1] += 60 * g; n[2] += 10 * g; }
@@ -62,6 +97,28 @@ window.Mapa = (() => {
         if (dens <= BAYER[(y & 3) * 4 + (x & 3)]) continue;
         const luz = ((x - p.x) + (y - p.y)) / r, q = (y * W + x) * 4, s = luz < -.35 ? 1.25 : luz > .6 ? .78 : 1;
         o[q] = Math.min(255, c[0] * s); o[q + 1] = Math.min(255, c[1] * s); o[q + 2] = Math.min(255, c[2] * s);
+      }
+    }
+    // neblina
+    if (NIEBLA) {
+      const { T, v } = NIEBLA, m = T - 1, tt = Math.floor(ahora / 160) * .16 * E.nieblaVel, ax = tt * .9 | 0, ay = tt * .35 | 0, bx = -tt * .5 | 0, by = tt * .7 | 0;
+      const sc = 256 / Math.max(W, H), ve = E.nieblaTono;
+      const cd = [178 - 20 * ve, 184 + 4 * ve, 168 - 50 * ve], cn = [30 + 6 * ve, 36 + 14 * ve, 34 - 6 * ve], c = cd.map((x, i) => x + (cn[i] - x) * k);
+      // capa aparte a mitad de resolución (bloques de 2×2, tramada), que solo se rehace cuando la neblina avanza
+      // un píxel de su textura o cambia la luz, y se pinta encima del mapa escalada
+      const clave = ax + ',' + ay + ',' + bx + ',' + by + ',' + Math.round(k * 20);
+      if (NIEBLA.clave !== clave) {
+        NIEBLA.clave = clave; const w2 = W + 1 >> 1, h2 = H + 1 >> 1;
+        if (!NIEBLA.cv) { NIEBLA.cv = document.createElement('canvas'); NIEBLA.cv.width = w2; NIEBLA.cv.height = h2; NIEBLA.cx = NIEBLA.cv.getContext('2d'); NIEBLA.im = NIEBLA.cx.createImageData(w2, h2); }
+        const d = NIEBLA.im.data;
+        for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+          const X = x * 2 * sc, Y = y * 2 * sc, q = (y * w2 + x) * 4;
+          const n = v[((Y + ay) & m) * T + ((X + ax) & m)] * .6 + v[((Y * 1.7 + by) & m) * T + ((X * 1.7 + bx) & m)] * .4;
+          let a = Math.min(.85, Math.max(0, n * 1.6 - .45) * E.niebla);
+          a = a > 0 ? Math.max(0, Math.round(a * 6 + BAYER[(y & 3) * 4 + (x & 3)] - .5) / 6) : 0;
+          d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; d[q + 3] = a * 255;
+        }
+        NIEBLA.cx.putImageData(NIEBLA.im, 0, 0);
       }
     }
     // de noche: velas que titilan y fuegos cuyo resplandor late
@@ -89,7 +146,8 @@ window.Mapa = (() => {
       for (let i = 0; i < n; i++) { if (Math.random() < .45) continue; const c = Math.random() < .5 ? [226, 112, 47] : Math.random() < .5 ? [242, 193, 78] : [179, 38, 30]; pon(fx + (Math.random() - .5) * 5 * ff, fy + (Math.random() - .5) * 4 * ff, ...c); }
     }
     cx.putImageData(frame, 0, 0);
+    if (NIEBLA?.cv) { cx.imageSmoothingEnabled = false; cx.drawImage(NIEBLA.cv, 0, 0, NIEBLA.cv.width * 2, NIEBLA.cv.height * 2); }
     ms += (performance.now() - t0 - ms) * .1;
   }
-  return { pon, quita, noche, get listo() { return !!DIA; }, get ms() { return ms; } };
+  return { pon, previa, quita, noche, get listo() { return !!DIA; }, get ms() { return ms; } };
 })();

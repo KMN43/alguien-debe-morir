@@ -49,7 +49,7 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .ofi img{width:100%;border-bottom:2px solid var(--tinta)}.ofi b{font-weight:400;padding:6px 8px 0;color:var(--crema)}.ofi span{padding:0 8px 8px;color:var(--arena2);line-height:24px}
 .ofi[aria-pressed=true]{box-shadow:0 0 0 4px var(--amarillo)}.nums button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);border-color:var(--crema)}
 .ofi .q{aspect-ratio:1;display:grid;place-items:center;background:var(--marron);color:var(--crema);border-bottom:2px solid var(--tinta);font-size:60px;padding:0}
-.nums{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.nums button{min-width:54px;padding:0 12px;background:var(--tinta);border:2px solid var(--arena2)}
+.nums{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.previa{display:block;width:100%;height:150px;object-fit:cover;image-rendering:pixelated;border:2px solid var(--arena2)}.nums button{min-width:54px;padding:0 12px;background:var(--tinta);border:2px solid var(--arena2)}
 
 /* mesa: lo importante es el mapa, las cartas y los jugadores; todo cabe en una pantalla */
 #mesa{height:100dvh;padding-left:var(--sal);padding-right:var(--sar);box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(80px,1fr) auto auto auto;grid-template-areas:"cab" "fases" "map" "grupo" "mano" "panel";background:var(--tinta)}
@@ -250,6 +250,7 @@ button.place{cursor:default}.elige button.place{cursor:pointer}.elige button.pla
   <div><h2 style="margin-bottom:12px">¿Quién eres?</h2><div class="ofis" id="ofis"></div></div>
   <div class="nums" id="nums"><h2>Jugadores</h2></div>
   <div class="nums" id="mapas"></div>
+  <div class="nums" id="estilos"></div>
   <div class="nums" id="vels"><h2>Ritmo</h2></div>
   <p class="vt" id="sala"></p>
   <div><button class="ticket r" id="jugar">Empezar la partida</button></div>

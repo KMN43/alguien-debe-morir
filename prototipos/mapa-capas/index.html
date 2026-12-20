@@ -592,11 +592,22 @@ function texNiebla(esc) {
    Lo guarda visor.py en mapas/<id>/juego.json; mapa-barrio/para-juego.py lo mete en juego/mapas.js */
 function paraJuego() {
   const png = a => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); im.data.set(a); for (let i = 3; i < a.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); return c.toDataURL('image/png'); };
-  const n0 = noche; noche = false; compone(); dia = base; const d = png(base);
-  noche = true; compone(); const n = png(base), velas = ventanas.map(p => [p % W, p / W | 0]);
-  noche = n0; recompone();
+  // de día el etalonaje es lo último que se pinta, así que basta el día sin etalonar (y el del atardecer de Óxido)
+  // y el juego le aplica el color de cada paleta al cargar; de noche la luz va después del etalonaje: una imagen por paleta
+  const n0 = noche, antes = { ...P }, estilos = {}, TONO = ['desat', 'contraste', 'oscurecer', 'tR', 'tG', 'tB', 'vineta', 'rojos']; let velas = [];
+  const neutro = () => Object.assign(P, { desat: 0, contraste: 1, oscurecer: 0, tR: 1, tG: 1, tB: 1, vineta: 0, rojos: 0 });
+  Object.assign(P, PALETAS.Original); noche = false; compone(); dia = base; const diaBase = png(base);
+  Object.assign(P, PALETAS['Óxido']); neutro(); noche = false; compone(); const diaSol = png(base);
+  for (const [nombre, pal] of Object.entries(PALETAS)) {
+    Object.assign(P, pal);
+    noche = false; compone(); dia = base;
+    noche = true; compone(); const n = png(base); velas = ventanas.map(p => [p % W, p / W | 0]);
+    const tonoP = {}; for (const k of TONO) tonoP[k] = P[k];
+    estilos[nombre] = { sol: P.sol > 0 ? 1 : 0, noche: n, tono: tonoP, niebla: P.niebla, nieblaEsc: P.nieblaEsc, nieblaVel: P.nieblaVel, nieblaTono: P.nieblaTono };
+  }
+  Object.assign(P, antes); noche = n0; recompone();
   const r1 = v => Math.round(v * 10) / 10;
-  return { mapa, w: W, h: H, dia: d, noche: n, humo: fuentes.map(f => [r1(f.x), r1(f.y), r1(f.f), f.fuego ? 1 : 0]), fuegos: fuegos.map(f => [r1(f.x), r1(f.y), r1(f.f)]), velas, focos: focos.map(f => [r1(f.x), r1(f.y)]) };
+  return { mapa, w: W, h: H, dia: diaBase, diaSol, estilos, humo: fuentes.map(f => [r1(f.x), r1(f.y), r1(f.f), f.fuego ? 1 : 0]), fuegos: fuegos.map(f => [r1(f.x), r1(f.y), r1(f.f)]), velas, focos: focos.map(f => [r1(f.x), r1(f.y)]) };
 }
 let dia = null;
 function recompone() { const n = noche; noche = false; compone(); dia = base; noche = n; if (noche) compone(); }

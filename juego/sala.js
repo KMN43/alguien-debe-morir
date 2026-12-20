@@ -3,12 +3,12 @@
    Una conexión es cualquier cosa con write(texto): un res de Node o un canal del servidor de Android. */
 (function (raiz) {
 function crearSala(A, ficha) {
-  const sala = { estado: 'espera', n: 4, mapa: 'barrio', gente: [], gid: 0 };
+  const sala = { estado: 'espera', n: 4, mapa: 'barrio', estilo: 'Original', gente: [], gid: 0 };
   let G = null;
   const quien = t => t ? sala.gente.find(h => h.t === t) : undefined;
   /* manda quien entró primero de los que siguen conectados */
   const anfitrion = () => sala.gente.find(h => h.conns.size) || sala.gente[0];
-  const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, gid: sala.gid, anfitrion: anfitrion() === h, yo: sala.gente.indexOf(h),
+  const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, estilo: sala.estilo, gid: sala.gid, anfitrion: anfitrion() === h, yo: sala.gente.indexOf(h),
     gente: sala.gente.map(x => ({ of: x.of, yo: x === h, conectado: x.conns.size > 0 })) });
   const avisaSala = () => { for (const h of sala.gente) escribe(h, resumen(h)); };
   function escribe(h, m, id) { const s = (id != null ? `id: ${id}\n` : '') + `data: ${JSON.stringify(m)}\n\n`; for (const c of h.conns) c.write(s); }
@@ -75,7 +75,7 @@ function crearSala(A, ficha) {
     sala(b, h) {
       if (!h || sala.estado !== 'espera') return {};
       if ('of' in b) h.of = b.of == null ? null : libre(b.of, h);
-      if (anfitrion() === h) { if ([3, 4, 5, 6].includes(b.n)) sala.n = Math.max(b.n, sala.gente.length); if (['barrio', 'el-gancho', 'actur', 'inventada'].includes(b.mapa)) sala.mapa = b.mapa; }
+      if (anfitrion() === h) { if ([3, 4, 5, 6].includes(b.n)) sala.n = Math.max(b.n, sala.gente.length); if (['barrio', 'el-gancho', 'actur', 'inventada'].includes(b.mapa)) sala.mapa = b.mapa; if (['Original', 'Ceniza', 'Óxido', 'Enfermizo'].includes(b.estilo)) sala.estilo = b.estilo; }
       avisaSala(); return {};
     },
     empezar(b, h) { if (anfitrion() === h && sala.estado === 'espera') { sala.gente = sala.gente.filter(x => x.conns.size); partida(); } return {}; },
