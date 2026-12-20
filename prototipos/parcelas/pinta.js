@@ -24,7 +24,7 @@ export const CULTIVOS = {
   barbecho: { base: [190, 182, 122], mancha: .12, matas: .03 },
   girasol: { base: [80, 90, 50], punto: [60, 70, 40], red: 3, cab: 3 },
   almendros: { base: [180, 150, 105], arboles: 6, claro: true },
-  quemado: { base: [62, 50, 40], mancha: .3 },
+  quemado: { base: [96, 82, 64], mancha: .35, matas: .02 },
   abandonado: { base: [150, 145, 92], mancha: .22, matas: .12 },
 };
 // cultivo → número de textura de PixelLab (arte-pixellab/parcelas/texturas/tNN.png); 7, 15 y 16 no pasaron la revisión
@@ -76,7 +76,7 @@ export function pinta(cv, geo, version, P, semilla, op = {}) {
   const col = new Float32Array(n * 3), deArbol = [];
   for (let p = 0; p < n; p++) {
     const i = lab[p], x = p % W, y = p / W | 0;
-    let R = 180, Gc = 160, B = 110;
+    let R = 170, Gc = 160, B = 108;
     if (i >= 0) {
       const f = info[i], C = CULTIVOS[f.c], d = dist[p], rel = [x + .5 - f.o[0], y + .5 - f.o[1]];
       let s = G.dot(rel, f.u), t = G.dot(rel, f.v); if (f.giro) [s, t] = [t, s];
@@ -106,6 +106,24 @@ export function pinta(cv, geo, version, P, semilla, op = {}) {
     }
     col[p * 3] = R; col[p * 3 + 1] = Gc; col[p * 3 + 2] = B;
   }
+  // zonas reales (OpenStreetMap): monte y bosque por encima de los campos; corrales y pueblo, tierra apisonada
+  const MONTE = new Set(['scrub', 'heath', 'grassland', 'wood', 'forest', 'bare_rock', 'meadow']);
+  for (const z of op.zonas || []) {
+    const monte = MONTE.has(z.uso), bosque = z.uso === 'wood' || z.uso === 'forest', pueblo = ['farmyard', 'residential', 'industrial', 'commercial', 'construction', 'landfill', 'quarry'].includes(z.uso);
+    if (!monte && !pueblo) continue;
+    let cuenta = 0;
+    rellena(z.pts, W, H, (x, y) => { const p = y * W + x; cuenta++;
+      const c = pueblo ? [188, 172, 134] : bosque ? [96, 104, 62] : (r2[p] > .55 ? [118, 124, 76] : [150, 142, 96]), k = 1 + .14 * (r1[p] - .5) + .12 * (r3[p] - .5);
+      col[p * 3] = c[0] * k; col[p * 3 + 1] = c[1] * k; col[p * 3 + 2] = c[2] * k; lab[p] = -2; });
+    if (monte) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b] of z.pts) { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, a); y1 = Math.max(y1, b); }
+      for (let k = 0; k < cuenta / (bosque ? 12 : 14); k++) { const x = x0 + r() * (x1 - x0) | 0, y = y0 + r() * (y1 - y0) | 0; if (x >= 0 && y >= 0 && x < W && y < H && lab[y * W + x] === -2) deArbol.push([x, y, bosque ? 0 : 2, bosque && r() < .4 ? 1 : 0]); } }
+  }
+  for (const c of op.casas || []) {   // edificios reales: tejado con sombra
+    const t = r() < .7 ? [[124, 58, 48], [160, 84, 64]] : [[143, 136, 120], [170, 164, 150]];
+    rellena(c.map(([a, b]) => [a + 1.5, b + 1.5]), W, H, (x, y) => { const p = y * W + x; col[p * 3] *= .55; col[p * 3 + 1] *= .55; col[p * 3 + 2] *= .55; });
+    const cy = c.reduce((s, q) => s + q[1], 0) / c.length;
+    rellena(c, W, H, (x, y) => { const p = y * W + x, q = y < cy ? t[1] : t[0]; col[p * 3] = q[0]; col[p * 3 + 1] = q[1]; col[p * 3 + 2] = q[2]; });
+  }
   const ponCol = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const p = (y | 0) * W + (x | 0); col[p * 3] = c[0]; col[p * 3 + 1] = c[1]; col[p * 3 + 2] = c[2]; };
   // caminos
   const ESTILO = { carretera: [[118, 112, 100], [150, 142, 124]], camino: [[214, 200, 158], [190, 176, 134]], acequia: [[52, 84, 96], [79, 127, 140]], barranco: [[196, 184, 142], [150, 140, 100]] };
@@ -130,7 +148,7 @@ export function pinta(cv, geo, version, P, semilla, op = {}) {
     const arboles = deArbol.map(([x, y, tipo, grande]) => [x, y, tipo === 1 ? elige('almendro') : tipo === 2 ? elige('mata1', 'mata2', 'mata3') : grande ? elige('arbol-m1', 'arbol-m2', 'arbol-g1') : (version === 'huerta' && y % 2 ? elige('frutal', 'frutal2') : elige('arbol-p1', 'arbol-p2', 'frutal'))]);
     for (const [x, y, S] of arboles) sello(S, x + .5, y + .5, true);
     for (const [x, y, S] of arboles) sello(S, x + .5, y + .5, false);
-    const nCasas = version === 'huerta' ? Math.round(geo.parcelas.length / 70) : 3;
+    const nCasas = op.casas ? 0 : version === 'huerta' ? Math.round(geo.parcelas.length / 70) : 3;
     for (let k = 0; k < nCasas; k++) {
       const q = geo.parcelas[Math.floor(r() * geo.parcelas.length)]; if (!q || q.ribazo) continue;
       const c = G.centroide(q.p), T = version === 'huerta' ? elige('tejado-teja', 'tejado-chapa', 'tejado-roto', 'tejado-teja') : elige('tejado-teja2', 'tejado-teja', 'tejado-roto');
@@ -146,7 +164,7 @@ export function pinta(cv, geo, version, P, semilla, op = {}) {
       ponCol(x + (grande ? 0 : 0), y + (grande ? -1 : 0), os[1]); if (grande) ponCol(x - 1, y, os[1]);
     }
     // casetas (huerta) o masías (secano), con tejado a dos aguas y sombra
-    const nCasas = version === 'huerta' ? Math.round(geo.parcelas.length / 70) : 3;
+    const nCasas = op.casas ? 0 : version === 'huerta' ? Math.round(geo.parcelas.length / 70) : 3;
     for (let k = 0; k < nCasas; k++) {
       const q = geo.parcelas[Math.floor(r() * geo.parcelas.length)]; if (!q || q.ribazo) continue;
       const c = G.centroide(q.p), u = q.caja.u, v = q.caja.v, lw = version === 'huerta' ? 3 + (r() * 2 | 0) : 7 + (r() * 4 | 0), lh = version === 'huerta' ? 2 + (r() * 2 | 0) : 5 + (r() * 2 | 0);

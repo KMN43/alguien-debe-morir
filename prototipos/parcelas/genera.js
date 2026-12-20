@@ -63,9 +63,14 @@ function redSecano(P, r) {
 export function genera(version, P, semilla) {
   const r = G.azar(semilla * 7919 + 13), V = VERSIONES[version];
   const caminos = V.red === 'huerta' ? redHuerta(P, r) : redSecano(P, r);
+  return reparte(caminos, P, r, W, H);
+}
+
+// de la red de caminos a parcelas (sirve también con caminos reales de OpenStreetMap)
+export function reparte(caminos, P, r, W, H, esCampo = () => true) {
   let bloques = [[[0, 0], [W, 0], [W, H], [0, H]]];
   for (const c of caminos) bloques = bloques.flatMap(b => G.partePorLinea(b, c.pts));
-  bloques = bloques.filter(b => Math.abs(G.area(b)) > 30);
+  bloques = bloques.filter(b => Math.abs(G.area(b)) > 30 && esCampo(b));
 
   // fincas: semillas sobre los caminos (las lindes entre fincas salen perpendiculares a ellos) y relleno
   const sem = [], lejos = (p, d) => sem.every(s => (s[0] - p[0]) ** 2 + (s[1] - p[1]) ** 2 > d * d);

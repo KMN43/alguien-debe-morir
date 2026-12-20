@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Parcelas · ejemplo real</title>
+<style>
+:root { --fondo: #1d1916; --tinta: #e8dcc0; --arena: #d8bd87; --rojo: #b3261e; --amarillo: #e3b341; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font: 14px/1.45 system-ui, sans-serif; }
+main { padding: 18px; } h1 { font-size: 20px; margin: 0 0 4px; color: var(--arena); } p { margin: 4px 0 10px; max-width: 90ch; }
+.bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+button { font: inherit; padding: 6px 12px; border: 2px solid var(--arena); background: transparent; color: var(--tinta); cursor: pointer; }
+button.on { background: var(--amarillo); color: #1d1916; border-color: var(--amarillo); } button.accion { background: var(--rojo); border-color: var(--rojo); }
+.dos { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; } figure { margin: 0; } figcaption { color: var(--arena); font-size: 13px; margin: 4px 0; }
+canvas { image-rendering: pixelated; display: block; border: 1px solid #3b2d25; }
+small { color: #a39d5f; }
+</style></head><body><main>
+<h1>Parcelas sobre un sitio real</h1>
+<p>Caminos, agua, monte y edificios reales de OpenStreetMap; las parcelas dentro de cada campo las pone el generador de secano con tus ajustes. A la izquierda, el plano de OpenStreetMap tal cual; a la derecha, el resultado.</p>
+<div class="bar" id="sitios"></div>
+<div class="bar"><button class="accion" id="otro">Otro reparto</button><span>Semilla <b id="sem"></b></span>
+<label>Zoom <input type="range" id="zoom" min="1" max="3" step="1" value="1"></label><span id="info"></span></div>
+<div class="dos">
+  <figure><figcaption>OpenStreetMap (lo que sabemos del sitio)</figcaption><canvas id="osm"></canvas></figure>
+  <figure><figcaption>Generador de secano</figcaption><canvas id="mapa"></canvas></figure>
+</div>
+<p><small>Datos: © OpenStreetMap contributors (ODbL).</small></p>
+</main>
+<script type="module">
+import { reparte, VERSIONES } from './genera.js?v=4';
+import { pinta } from './pinta.js?v=6';
+import * as G from './geo.js?v=2';
+const $ = id => document.getElementById(id);
+const SITIOS = [['lecinena', 'Leciñena (Zaragoza)']];
+let sitio = SITIOS[0][0], semilla = 3, D = null;
+$('sitios').innerHTML = SITIOS.map(([k, t]) => `<button data-s="${k}" class="${k === sitio ? 'on' : ''}">${t}</button>`).join('');
+$('sitios').onclick = async e => { if (!e.target.dataset.s) return; sitio = e.target.dataset.s; [...$('sitios').children].forEach(b => b.className = b.dataset.s === sitio ? 'on' : ''); await carga(); };
+$('otro').onclick = () => { semilla = Math.floor(Math.random() * 1e6) + 1; dibuja(); };
+$('zoom').oninput = () => { for (const c of ['osm', 'mapa']) $(c).style.width = D.W * +$('zoom').value + 'px'; };
+
+const TEX = {}, SPR = {};
+const img = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+const datos = im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); return x.getImageData(0, 0, im.width, im.height).data; };
+await Promise.all([
+  ...Array.from({ length: 16 }, (_, i) => img(`../../arte-pixellab/parcelas/texturas/t${String(i + 1).padStart(2, '0')}.png`).then(im => { if (!im) return; const d = datos(im); let m = 0; for (let j = 0; j < d.length; j += 4) m += d[j] * .3 + d[j + 1] * .55 + d[j + 2] * .15; d.media = m / 1024; TEX[i + 1] = d; })),
+  ...['arbol-g1', 'arbol-g2', 'arbol-m1', 'arbol-m2', 'arbol-p1', 'arbol-p2', 'frutal', 'frutal2', 'almendro', 'mata1', 'mata2', 'mata3', 'tejado-teja', 'tejado-teja2', 'tejado-chapa', 'tejado-roto', 'balas', 'almiar']
+    .map(n => img(`../../arte-pixellab/parcelas/objetos/${n}.png`).then(im => { if (im) SPR[n] = { w: im.width, h: im.height, d: datos(im) }; })),
+]);
+
+// de OpenStreetMap a caminos del generador
+const CARRETERA = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link']);
+function caminos() {
+  const c = [];
+  for (const l of D.lineas) {
+    if (l.tipo === 'h') { if (CARRETERA.has(l.v)) c.push({ pts: l.pts, tipo: 'carretera', ancho: 3 }); else if (['track', 'service', 'living_street'].includes(l.v)) c.push({ pts: l.pts, tipo: 'camino', ancho: 2 }); }
+    else if (l.tipo === 'w') c.push({ pts: l.pts, tipo: ['river', 'canal'].includes(l.v) ? 'acequia' : 'barranco', ancho: l.v === 'river' ? 4 : l.v === 'canal' ? 2 : 3 });
+    else if (l.tipo === 'r') c.push({ pts: l.pts, tipo: 'carretera', ancho: 2 });
+  }
+  return c;
+}
+async function carga() { D = await (await fetch(`reales/${sitio}.json`, { cache: 'reload' })).json(); dibujaOSM(); dibuja(); $('zoom').oninput(); }
+function dibujaOSM() {
+  const cv = $('osm'); cv.width = D.W; cv.height = D.H; const x = cv.getContext('2d');
+  x.fillStyle = '#f2efe9'; x.fillRect(0, 0, D.W, D.H);
+  const COL = { farmland: '#eef0d5', scrub: '#c8d7ab', wood: '#add19e', forest: '#add19e', farmyard: '#f5dcba', meadow: '#cdebb0', grassland: '#cdebb0', residential: '#e0dfdf', orchard: '#aedfa3', vineyard: '#aedfa3', heath: '#d6d99f' };
+  const poli = (p, f, s) => { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); if (f) { x.fillStyle = f; x.fill(); } if (s) { x.strokeStyle = s; x.stroke(); } };
+  for (const z of D.zonas) poli(z.pts, COL[z.uso] || '#e8e4d8', '#b9b29c');
+  for (const c of D.casas) poli(c, '#d9d0c9', '#a89f97');
+  for (const l of D.lineas) { x.beginPath(); l.pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b));
+    x.strokeStyle = l.tipo === 'w' ? '#7fb3d5' : l.tipo === 'r' ? '#777' : CARRETERA.has(l.v) ? '#e8a35a' : '#a1785c'; x.lineWidth = CARRETERA.has(l.v) ? 3 : 1.4; x.setLineDash(l.v === 'track' ? [4, 2] : []); x.stroke(); }
+  x.setLineDash([]);
+}
+function dibuja() {
+  const P = { ...VERSIONES.secano.P, ...(JSON.parse(localStorage.getItem('parcelas') || '{}').P?.secano || {}) }, r = G.azar(semilla * 7919 + 13), t0 = performance.now();
+  // un bloque es de campo salvo que su centro caiga en monte, bosque o pueblo
+  const NOCAMPO = new Set(['scrub', 'heath', 'wood', 'forest', 'residential', 'industrial', 'farmyard', 'bare_rock', 'quarry']);
+  const esCampo = b => { const c = G.centroide(b); return !D.zonas.some(z => NOCAMPO.has(z.uso) && G.dentro(z.pts, c)); };
+  const g = reparte(caminos(), P, r, D.W, D.H, esCampo), t1 = performance.now();
+  window._g = g; window._r = pinta($('mapa'), g, 'secano', P, semilla, { tex: TEX, texModo: 'luz', spr: SPR, zonas: D.zonas, casas: D.casas });
+  $('sem').textContent = semilla;
+  $('info').textContent = `${D.W}×${D.H} px a ${D.mpp} m/px · ${g.parcelas.filter(q => !q.ribazo).length} parcelas en ${g.fincas.length} fincas · ${(t1 - t0) | 0} + ${(performance.now() - t1) | 0} ms`;
+}
+await carga();
+</script></body></html>
