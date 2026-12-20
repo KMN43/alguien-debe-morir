@@ -3,7 +3,7 @@
    Mismas reglas y valores que el visualizador (prototipos/mapa-capas, mapa-barrio/capas.md). Sin llamas: solo humo y brasas. */
 window.Mapa = (() => {
   // los valores que eligió Jorge en el visualizador
-  const P = { humo: 3, vida: 10, crece: 1.3, opacidad: .8, viento: 40, vfuerza: 9.5, subida: 18, brasas: 1.5, titila: 1, titilaV: 4, brillo: 1.75, oscuro: .82 };
+  const P = { humo: 3, vida: 10, crece: 1.3, opacidad: .8, viento: 40, vfuerza: 9.5, subida: 18, brasas: 1.5, titila: 1, titilaV: 5.5, brillo: 1.75, oscuro: .82 };
   const NOCHE_LUZ = { gamma: .55, gana: 1.2 };   // brillo de la noche (gamma < 1 aclara las sombras)
   const CURVA = new Uint8ClampedArray(256).map((_, v) => Math.round(255 * (v / 255) ** NOCHE_LUZ.gamma * NOCHE_LUZ.gana));
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
