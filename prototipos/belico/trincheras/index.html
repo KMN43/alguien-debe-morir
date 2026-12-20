@@ -66,7 +66,7 @@ const DEF = [
   ['Forma', [['estilo', 'Estilo: 0 zigzag, 1 greca, 2 onda', 0, 2, 1, 0], ['tramo', 'Tramo (m)', 3, 24, 0.5, 12], ['amp', 'Amplitud (m)', 0.5, 8, 0.25, 4], ['ruido', 'Irregularidad', 0, 1, 0.05, 0.35]]],
   ['Detrás', [['refugio', 'Un refugio cada (m)', 10, 80, 2, 26], ['comu', 'Trincheras de comunicación', 0, 1, 1, 1], ['mortero', 'Morteros por punto fuerte', 0, 3, 1, 1], ['red', 'Posiciones con red (%)', 0, 100, 5, 45]]],
   ['Obstáculos', [['obst', 'Distancia por delante (m)', 0, 1200, 20, 420], ['dientes', 'Filas de dientes de dragón', 0, 6, 1, 4], ['alambre', 'Alambrada', 0, 1, 1, 1], ['minas', 'Campo de minas (m de fondo)', 0, 200, 10, 60]]],
-  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1], ['noche', 'Noche: 0 día, 1 noche', 0, 1, 1, 0], ['oscuro', 'Oscuridad de la noche', 0.5, 0.95, 0.05, 0.8], ['fxpl', 'Explosiones: 0 propias, 1 PixelLab', 0, 1, 1, 1], ['fxesc', 'Tamaño de las explosiones', 0.25, 1.2, 0.05, 0.7]]],
+  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1], ['tiros', 'Ráfagas por minuto (trazadoras)', 0, 120, 5, 30], ['noche', 'Noche: 0 día, 1 noche', 0, 1, 1, 0], ['oscuro', 'Oscuridad de la noche', 0.5, 0.95, 0.05, 0.8], ['fxpl', 'Explosiones: 0 propias, 1 PixelLab', 0, 1, 1, 1], ['fxesc', 'Tamaño de las explosiones', 0.25, 1.2, 0.05, 0.7]]],
   ['Guerra', [['arti', 'Artillería', 0, 1, 0.05, 0.45], ['sigma', 'Dispersión (m)', 10, 200, 5, 55], ['vehic', 'Vehículos quemados', 0, 12, 1, 5], ['edad', 'Edad de la tierra (0 recién cavada)', 0, 1, 0.05, 0.35]]],
 ];
 const CAPAS = [['trinch', 'Trincheras'], ['comu', 'Comunicación'], ['refug', 'Refugios'], ['nidos', 'Nidos'], ['morteros', 'Morteros'], ['obst', 'Obstáculos'], ['minas', 'Minas'], ['crater', 'Cráteres'], ['vehic', 'Vehículos'], ['red', 'Redes']];
@@ -454,6 +454,22 @@ function derrumba(x, y, R) {   // tejado hundido: cascotes de tres tonos, huecos
 function quema(x, y, R) {   // tejado chamuscado alrededor del foco
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const d = Math.hypot(dx, dy) / R; if (d > 1) continue; const X = Math.round(x + dx), Y = Math.round(y + dy);
     if (esEdif(X, Y) && hash(X, Y * 7) < 1.1 - d) marca(X, Y, 0.55 * (1 - d * 0.5)); } }
+// trazadoras: ráfagas entre las posiciones enemigas (delante, hacia el enemigo) y las nuestras (nidos y trincheras)
+// las nuestras en rojo, las suyas en verde; algunas rebotan al llegar y salen hacia arriba, más lentas
+function posEnemigas() {
+  if (AN.enem && AN.enemDe === G) return AN.enem; const r = Math.random, out = [];
+  for (const p of G.pfs) for (let k = 0; k < 3; k++) { const d = (P.obst + 180 + r() * 250) / MPP, l = (r() - .5) * 260 / MPP;
+    const x = Math.max(4, Math.min(W - 4, p.x + G.u[0] * d + G.v[0] * l)), y = Math.max(4, Math.min(H - 4, p.y + G.u[1] * d + G.v[1] * l)); out.push([x * AN.X, y * AN.X]); }
+  AN.enemDe = G; return (AN.enem = out); }
+function rafaga() {
+  const r = Math.random, en = posEnemigas(), nuestras = [...G.nidos.map(n => [n.x * AN.X, n.y * AN.X]), ...G.trinch.flatMap(t => t.eje).filter(() => r() < 0.15).map(([x, y]) => [x * AN.X, y * AN.X])];
+  if (!en.length || !nuestras.length) return; const a = nuestras[Math.floor(r() * nuestras.length)], b = en[Math.floor(r() * en.length)], ellos = r() < 0.5;
+  const [o, dst] = ellos ? [b, a] : [a, b];
+  AN.rafagas.push({ o, dst, n: 3 + (r() * 6 | 0), cada: 0, col: ellos ? 'v' : 'r', disp: 6 + r() * 10 }); }
+function dispara(R0, dt) {
+  const r = Math.random; R0.cada -= dt; if (R0.cada > 0) return; R0.cada = 0.09 + r() * 0.08; R0.n--;
+  const [ox, oy] = R0.o, tx = R0.dst[0] + (r() - .5) * R0.disp * 2, ty = R0.dst[1] + (r() - .5) * R0.disp * 2, L = Math.hypot(tx - ox, ty - oy), v = 240 + r() * 60;
+  AN.balas.push({ x: ox, y: oy, vx: (tx - ox) / L * v, vy: (ty - oy) / L * v, vida: L / v, edad: 0, col: R0.col, rebota: r() < 0.3 }); }
 function calibreAzar() { const t = Math.random(); return t < 0.55 ? 'mortero' : t < 0.9 ? 'artilleria' : 'pesada'; }
 // humo: bolas con sombra hacia el sureste (el sol viene del noroeste), luz arriba a la izquierda, borde tramado
 function bola(o) { AN.fx.push(Object.assign({ tipo: 'bola', edad: 0, vida: 8, r0: 2, r1: 8, crece: 2.5, h: 4, sube: 0, osc: 0.6, op: 0.95, vx: 0, vy: 0 }, o)); }
@@ -516,7 +532,12 @@ function columna() {   // tres blindados avanzan hacia la línea, por el campo, 
 }
 const bez = (q, t) => { const [a, b, c] = q, s = 1 - t; return [s * s * a[0] + 2 * s * t * b[0] + t * t * c[0], s * s * a[1] + 2 * s * t * b[1] + t * t * c[1]]; };
 function paso(dt) {
-  AN.reloj = (AN.reloj || 0) + dt;
+  AN.reloj = (AN.reloj || 0) + dt; AN.rafagas = AN.rafagas || []; AN.balas = AN.balas || [];
+  if (G && P.tiros > 0 && Math.random() < dt * P.tiros / 60) rafaga();
+  for (const R0 of AN.rafagas) dispara(R0, dt); AN.rafagas = AN.rafagas.filter(R0 => R0.n > 0);
+  for (const b of AN.balas) { b.edad += dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.edad >= b.vida && b.rebota) { const a = Math.random() * 6.28, v = 90 + Math.random() * 120; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vida = b.edad + 0.25 + Math.random() * 0.5; b.rebota = false; b.reb = true; } }
+  AN.balas = AN.balas.filter(b => b.edad < b.vida);
   const [wx, wy] = viento(), r = Math.random;
   // impactos al azar, más cerca de las posiciones
   AN.prox -= dt; if (P.ritmo > 0 && AN.prox <= 0 && G) { AN.prox = (60 / P.ritmo) * (0.4 + r() * 1.2);
@@ -576,8 +597,16 @@ function pintaAnim() {
   const fuegos = AN.fx.filter(f => f.incendio && f.edad > 0 && f.edad < f.vida);
   if (P.noche) noche(d, w, h, fuegos);
   for (const f of fuegos) if (f.llamas) llamas(f, d, w, h);
+  trazadoras(d, w, h);
   const cv = $('lienzo'); cv.getContext('2d').putImageData(AN.img, 0, 0);
 }
+function trazadoras(d, w, h) {
+  const COL = { r: [[255, 236, 200], [255, 96, 60]], v: [[226, 255, 200], [80, 230, 90]] }, dia = !P.noche;
+  for (const b of AN.balas || []) { const sp = Math.hypot(b.vx, b.vy), ux = b.vx / sp, uy = b.vy / sp, L = b.reb ? 3 : 14, [cab, cola] = COL[b.col], fade = b.reb ? 1 - (b.edad - (b.vida - 0.75)) / 0.75 : 1;
+    for (let k = 0; k <= L; k++) { const x = Math.round(b.x - ux * k), y = Math.round(b.y - uy * k); if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const c = k < 3 ? cab : cola, a = (dia ? 0.55 : 1) * (1 - k / (L + 1)) * Math.max(0, Math.min(1, fade)), i = (y * w + x) * 4;
+      d[i] += (c[0] - d[i]) * a; d[i + 1] += (c[1] - d[i + 1]) * a; d[i + 2] += (c[2] - d[i + 2]) * a;
+      if (!dia && k < 4) for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + ex, Y = y + ey; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = (Y * w + X) * 4; d[j] += (cola[0] - d[j]) * 0.35; d[j + 1] += (cola[1] - d[j + 1]) * 0.35; d[j + 2] += (cola[2] - d[j + 2]) * 0.35; } } } }
 // fuerza de las llamas: se avivan y se apagan con el tiempo; al final del incendio, solo brasas
 function avivado(f) { const t = AN.reloj + f.ph, fin = Math.max(0, 1 - f.edad / f.vida); return Math.max(0, (0.55 + 0.45 * Math.sin(t * 0.45) * Math.sin(t * 1.3 + 2)) * Math.min(1, fin * 2.5) * Math.min(1, f.edad / 3)); }
 function llamas(f, d, w, h) {
@@ -594,6 +623,7 @@ function noche(d, w, h, fuegos) {
     if (f.tipo === 'sprite' && f.edad < 0.45) { const k = 1 - f.edad / 0.45; suma(f.x, f.y, 70 * f.esc, 2.4 * k * k); }
     if (f.tipo === 'destello') suma(f.x, f.y, f.R * 10, 2.2 * (1 - f.edad / f.vida));
     if (f.tipo === 'chispa') suma(f.x, f.y, 4, 0.6 * (1 - f.edad / f.vida)); }
+  for (const b of AN.balas || []) if (b.edad < 0.05 && !b.reb) suma(b.x, b.y, 7, 0.7);
   for (const f of fuegos) { const a = avivado(f), tit = 0.82 + 0.18 * Math.sin(AN.reloj * 23 + f.ph) * Math.sin(AN.reloj * 37 + f.ph * 2); suma(f.x, f.y, (9 + 9 * f.t) * (f.llamas ? 1.6 : 1), (f.llamas ? 0.35 + 0.9 * a : 0.25) * tit); }
   const o = P.oscuro, base = [1 - o * 1.02, 1 - o * 0.98, 1 - o * 0.85];   // luna: algo más azul
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x, i = j * 4;
@@ -604,7 +634,7 @@ function bucle(t) {
   const dt = Math.min(0.05, (t - (AN.ult || t)) / 1000) * P.velo; AN.ult = t; paso(dt); pintaAnim(); requestAnimationFrame(bucle);
 }
 function empiezaAnim() {
-  animBase(); AN.fx = []; AN.veh = []; const cv = $('lienzo'); cv.width = AN.w; cv.height = AN.h; const z = Math.max(1, zoom - 1);
+  animBase(); AN.fx = []; AN.veh = []; AN.balas = []; AN.rafagas = []; AN.enem = null; const cv = $('lienzo'); cv.width = AN.w; cv.height = AN.h; const z = Math.max(1, zoom - 1);
   cv.style.width = AN.w * z + 'px'; cv.style.height = AN.h * z + 'px';
   const p = G?.pfs[pfSel]; if (p) { const v = $('vista'); v.scrollLeft = p.x * AN.X * z - v.clientWidth / 2; v.scrollTop = p.y * AN.X * z - v.clientHeight / 2; }
   if (!AN.on) { AN.on = true; AN.ult = 0; requestAnimationFrame(bucle); }
@@ -621,7 +651,7 @@ function dibuja() {
 
 /* ---------- controles ---------- */
 let tGen = 0;
-for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo', 'fxpl', 'fxesc', 'noche', 'oscuro'].includes(k)) return; clearTimeout(tGen); tGen = setTimeout(genera, 120); };
+for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo', 'fxpl', 'fxesc', 'noche', 'oscuro', 'tiros'].includes(k)) return; clearTimeout(tGen); tGen = setTimeout(genera, 120); };
 for (const [k] of CAPAS) $('c-' + k).onchange = e => { capa[k] = e.target.checked; guarda(); dibuja(); };
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
 document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { zoom = +b.dataset.z; document.querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
