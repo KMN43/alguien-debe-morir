@@ -55,7 +55,7 @@ small{color:#a99c86}
 <script>
 const $ = id => document.getElementById(id);
 const M = L.map('mapa', { zoomControl: true }).setView([41.6488, -0.8891], 13);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(M);
+L.tileLayer('/teselas/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(M);
 let centro = null, caja = null, marca = null;
 
 /* el recuadro: 888×497 px del tablero = ancho × (ancho·2/3, recortado como en el juego) */
