@@ -108,12 +108,12 @@ const $ = id => document.getElementById(id);
 /* ?invierno: solo el modo Ceniza, convertido en invierno; guarda sus ajustes aparte */
 const INV = new URLSearchParams(location.search).has('invierno'), BRI = new URLSearchParams(location.search).has('brillo'), CLAVE = INV ? 'mapa-invierno' : BRI ? 'mapa-brillo' : 'mapa-capas';
 const AJ = {
-  bcCalle:  ['g-brillo', 'Brillo del suelo de la calle', 0, 1, .02, .22],
-  bcRadio:  ['g-brillo', 'Lo que se esparce fuera de la calle (px)', 0, 20, 1, 5],
-  bcFachada:['g-brillo', 'Brillo en las fachadas, junto al suelo', 0, 1.5, .02, .4],
-  bcCaida:  ['g-brillo', 'Cómo se apaga hacia la azotea (1 = recto, más = antes)', .3, 4, .05, 1.6],
-  bcAzotea: ['g-brillo', 'Lo que llega a las azoteas', 0, .5, .01, .03],
-  bcGrandes:['g-brillo', 'Más brillo en las calles grandes', 0, 1, .05, .5],
+  bcCalle:  ['g-brillo', 'Brillo del suelo de la calle', 0, 1, .02, 0],
+  bcRadio:  ['g-brillo', 'Lo que se esparce fuera de la calle (px)', 0, 20, 1, 1],
+  bcFachada:['g-brillo', 'Brillo en las fachadas, junto al suelo', 0, 1.5, .02, 0.34],
+  bcCaida:  ['g-brillo', 'Cómo se apaga hacia la azotea (1 = recto, más = antes)', .3, 4, .05, 0.3],
+  bcAzotea: ['g-brillo', 'Lo que llega a las azoteas', 0, .5, .01, 0],
+  bcGrandes:['g-brillo', 'Más brillo en las calles grandes', 0, 1, .05, 0.5],
   bcR:      ['g-brillo', 'Color: rojo', 0, 255, 1, 255],
   bcG:      ['g-brillo', 'Color: verde', 0, 255, 1, 120],
   bcB:      ['g-brillo', 'Color: azul', 0, 255, 1, 90],
