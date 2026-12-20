@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;border:0;border-radius:0;background:none;paddi
 .medidor i{width:8px;height:8px;background:#141311}.medidor .v i.on{background:var(--rojo)}.medidor .e i.on{background:var(--violeta)}
 .sol.mal{box-shadow:inset 3px 0 0 var(--rojo)}
 #voz{padding:12px 14px;display:grid;align-content:start;gap:10px;overflow:auto}
-#voz .ilu{width:100%;image-rendering:pixelated;box-shadow:0 0 0 2px #000;background:#0d0c0b;aspect-ratio:3/2;object-fit:cover}
+#voz .ilu{width:100%;max-height:170px;image-rendering:pixelated;box-shadow:0 0 0 2px #000;background:#0d0c0b;aspect-ratio:3/2;object-fit:cover}
 #voz h2{margin:0;font-size:18px;font-weight:400;color:var(--amarillo)}
 #voz p{margin:0;font-size:16px;line-height:21px}
 #voz .op{display:grid;gap:6px}
@@ -55,7 +55,7 @@ button{font:inherit;color:inherit;border:0;border-radius:0;background:none;paddi
 #abanico canvas{width:160px;height:224px;image-rendering:pixelated;transition:transform .12s}
 #abanico canvas:hover{transform:translateY(-24px)}
 #abanico canvas.jugable{filter:drop-shadow(0 0 0 var(--amarillo)) drop-shadow(0 -3px 0 var(--amarillo))}
-.nota{position:fixed;right:10px;bottom:6px;font-size:11px;color:#8f887899}
+.nota{position:fixed;left:12px;bottom:6px;font-size:11px;color:#8f887899}
 </style></head><body>
 <div id="mesa">
   <header id="cab">
