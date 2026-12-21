@@ -25,7 +25,8 @@
 <body>
 <div id="mapa"><canvas id="lienzo"></canvas></div>
 <aside>
-  <h1>Terreno de Pastriz</h1>
+  <h1 id="titulo">Terreno</h1>
+  <div class="botones" id="mapas"></div>
   <div class="nota" id="resumen">Cargando…</div>
   <h2>Capa</h2>
   <div class="botones" id="capas"></div>
@@ -42,7 +43,12 @@
 </aside>
 <script type="module">
 import { cargarTerreno, visibilidad, ALTURAS, MOTIVOS } from './vision.js';
-const T = await cargarTerreno((n, bin) => fetch('datos/' + n).then(r => bin ? r.arrayBuffer() : r.text()));
+const MAPAS = await fetch('datos/mapas.json').then(r => r.json());
+const id = new URLSearchParams(location.search).get('mapa') || (MAPAS.find(m => m.titulo === 'Pastriz') || MAPAS[0]).id;
+document.getElementById('titulo').textContent = 'Terreno: ' + (MAPAS.find(m => m.id === id)?.titulo || id);
+for (const m of MAPAS) { const b = document.createElement('button'); b.textContent = m.titulo; if (m.id === id) b.className = 'si';
+  b.onclick = () => { location.search = '?mapa=' + encodeURIComponent(m.id); }; document.getElementById('mapas').appendChild(b); }
+const T = await cargarTerreno((n, bin) => fetch(`datos/${id}/` + n).then(r => bin ? r.arrayBuffer() : r.text()));
 const { W, H, mpp, meta } = T;
 const lienzo = document.getElementById('lienzo'), g = lienzo.getContext('2d');
 lienzo.width = W; lienzo.height = H;

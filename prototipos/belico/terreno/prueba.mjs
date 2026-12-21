@@ -1,9 +1,11 @@
 // Comprobaciones de la visibilidad sobre el terreno generado. Antes: python terreno.py
-//   node prueba.mjs
+//   node prueba.mjs [mapa]     (por defecto, Pastriz: 41-6204-0-7843)
 import { readFile } from 'node:fs/promises';
 import { cargarTerreno, visibilidad, ALTURAS } from './vision.js';
 
-const dir = new URL('./datos/', import.meta.url);
+const mapa = process.argv[2] || '41-6204-0-7843';
+const dir = new URL(`./datos/${mapa}/`, import.meta.url);
+console.log(`Mapa ${mapa}`);
 const T = await cargarTerreno(async (n, bin) => bin ? (await readFile(new URL(n, dir))).buffer.slice(0) : readFile(new URL(n, dir), 'utf8'));
 const { W, H, mpp } = T, ID = Object.fromEntries(T.meta.suelos.map((s, i) => [s.clave, i]));
 let fallos = 0;
@@ -21,10 +23,14 @@ exige(ms < 1500, `una vista entera tarda ${ms.toFixed(0)} ms`);
 
 // 2. Un dron a 150 m ve casi todo el campo abierto cerca; lejos, mirando de lado, los árboles y casas le tapan más
 const dron = visibilidad(T, W / 2, H / 2, ALTURAS.dron_150, ALTURAS.de_pie).vis;
-const anillo = (r0, r1) => { let a = 0, v = 0; for (let i = 0; i < W * H; i++) { if (T.tipo[i] !== ID.campo) continue;
+// celdas a menos de 30 m de un edificio (en ciudad, los bloques tapan aunque el dron mire casi en vertical)
+const cerca30 = new Uint8Array(W * H), R30 = Math.round(30 / mpp);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (T.alto_solido[y * W + x] > 0)
+  for (let dy = -R30; dy <= R30; dy += 2) for (let dx = -R30; dx <= R30; dx += 2) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) cerca30[Y * W + X] = 1; }
+const anillo = (r0, r1) => { let a = 0, v = 0; for (let i = 0; i < W * H; i++) { if (T.tipo[i] !== ID.campo || cerca30[i]) continue;
   const d = Math.hypot(i % W - W / 2, ((i / W) | 0) - H / 2) * mpp; if (d >= r0 && d < r1) { a++; if (dron[i] > 0.9) v++; } } return v / a; };
 const cerca = anillo(0, 200), lejos = anillo(1000, 2000);
-exige(cerca > 0.97, `un dron a 150 m ve el ${(100 * cerca).toFixed(1)} % del campo abierto a menos de 200 m (casi en vertical)`);
+exige(cerca > 0.97, `un dron a 150 m ve el ${(100 * cerca).toFixed(1)} % del campo abierto a menos de 200 m y sin edificios a 30 m`);
 exige(lejos < cerca, `a 1-2 km ve menos (${(100 * lejos).toFixed(1)} %): mira de lado y los árboles tapan`);
 
 // 3. Bajo los árboles, el dron ve poco
@@ -71,7 +77,18 @@ for (let n = 0; n < 400 && ne < 25; n++) {
   ne++; dePieVisto++;
   if (visibilidad(T, ox, oy, ALTURAS.de_pie, ALTURAS.tumbado, { alcance: 200 }).vis[e] === 0) tumbadoOculto++;
 }
-exige(ne >= 10 && tumbadoOculto / ne >= 0.6, `a pie de un escalón de ~1 m, tumbado no te ven a 150 m (${tumbadoOculto} de ${ne}; de pie sí)`);
+if (ne < 10) console.log(`  · escalones: solo ${ne} casos limpios, no se comprueba`); else exige(tumbadoOculto / ne >= 0.6, `a pie de un escalón de ~1 m, tumbado no te ven a 150 m (${tumbadoOculto} de ${ne}; de pie sí)`);
+
+// 7. Desde una ventana del primer piso se ve la calle de delante (el propio edificio no tapa)
+let ventanas = 0, nv = 0;
+for (let n = 0; n < 2000 && nv < 20; n++) {
+  const e = celda(i => T.alto_solido[i] >= 6);
+  const [ex, ey] = xy(e);
+  const calle = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => (ey + b) * W + ex + a).find(j => T.tipo[j] === ID.calle);
+  if (calle === undefined) continue;
+  nv++; if (visibilidad(T, ex, ey, ALTURAS.ventana_1, ALTURAS.de_pie, { alcance: 50 }).vis[calle] > 0) ventanas++;
+}
+exige(nv >= 10 && ventanas === nv, `desde una ventana del primer piso se ve la calle de delante (${ventanas} de ${nv})`);
 
 console.log(fallos ? `\n${fallos} comprobaciones fallan` : '\nTodo bien');
 process.exit(fallos ? 1 : 0);

@@ -17,7 +17,8 @@ export const ALTURAS = {
 };
 
 // Cuánto se ve cada celda (0-1) desde un observador en (ox, oy).
-//  hObs: altura del observador sobre el suelo (o sobre el tejado, si está en un edificio).
+//  hObs: altura del observador sobre el suelo. Si está en un edificio, mira desde dentro (una ventana a esa altura)
+//        y su propio edificio no le tapa.
 //  hObj: altura de lo que se busca (tumbado 0,4; de pie 1,7...).
 // Los edificios y el relieve tapan del todo. La vegetación tapa en parte: cada celda de copa que cruza
 // el rayo por debajo de su altura deja pasar (1 - paso) de la vista, y la del propio objetivo, (1 - ocultación).
@@ -28,7 +29,7 @@ export function visibilidad(T, ox, oy, hObs, hObj, opc = {}) {
   const vis = new Float32Array(W * H).fill(-1), porque = new Uint8Array(W * H);
   ox = Math.round(ox); oy = Math.round(oy);
   const io = oy * W + ox;
-  const z0 = T.cota[io] + T.alto_solido[io] + hObs;
+  const z0 = T.cota[io] + hObs, propio = T.edificio[io];
   vis[io] = 1;
   const copas = new Float32Array(4096);   // pendiente de la copa de cada celda de vegetación ya cruzada
   const rayo = (tx, ty) => {
@@ -38,7 +39,7 @@ export function visibilidad(T, ox, oy, hObs, hObj, opc = {}) {
       const x = Math.round(ox + dx * s / n), y = Math.round(oy + dy * s / n), i = y * W + x;
       const d = Math.hypot(x - ox, y - oy);
       if (d > alcance) { if (vis[i] < 0) { vis[i] = 0; porque[i] = 1; } continue; }
-      const suelo = T.cota[i], sol = T.alto_solido[i], veg = T.alto_vegetacion[i];
+      const suelo = T.cota[i], veg = T.alto_vegetacion[i], sol = propio >= 0 && T.edificio[i] === propio ? 0 : T.alto_solido[i];
       // El objetivo: en un edificio está dentro (lo tapa según su ocultación); bajo una copa más alta que él, igual.
       const pend = (suelo + sol + hObj - z0) / d;
       let v, m;
