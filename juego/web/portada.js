@@ -12,6 +12,7 @@
   const MAPAS = [['barrio', 'Las Fuentes'], ['el-gancho', 'El Gancho'], ['actur', 'Actur']], MODOS = [['original', 'Original'], ['ceniza', 'Ceniza'], ['oxido', 'Óxido'], ['enfermizo', 'Enfermizo']];
   const semilla = () => Math.floor(Math.random() * 2 ** 32);
   let m = 0, e = 0, fuegos = semilla(), turno = 0, motor = null; const datos = new Map();
+  const esNoche = () => $('sw').getAttribute('aria-checked') === 'true';
   const pinta = () => {
     $('om').innerHTML = MAPAS.map(([, n], i) => `<button class="b" data-i="${i}" aria-pressed="${i === m}">${n}</button>`).join('');
     $('oe').innerHTML = MODOS.map(([, n], i) => `<button class="b" data-i="${i}" aria-pressed="${i === e}">${n}</button>`).join('');
@@ -25,15 +26,17 @@
       await carga();
       if (!datos.has(k)) { const r = await fetch(`/mapa/${k}.json`); if (!r.ok) throw Error(r.status); datos.set(k, await r.json()); }
       if (mio !== turno) return;
-      await Mapa.pon(datos.get(k), $('lienzo'), MODOS[e][1], fuegos); Mapa.noche($('sw').ariaChecked === 'true');
+      await Mapa.pon(datos.get(k), $('lienzo'), MODOS[e][1], fuegos); Mapa.noche(esNoche());
       if (mio === turno) { aviso.hidden = true; $('vista').dataset.listo = k + '|' + fuegos; }
     } catch (x) { if (mio === turno) { aviso.textContent = 'No se ha podido cargar el mapa. Toca otra vez para reintentar.'; aviso.hidden = false; } }
     finally { clearTimeout(t); }
   }
   const elige = (id, f) => $(id).onclick = x => { const b = x.target.closest('[data-i]'); if (!b) return; f(+b.dataset.i); pinta(); $(id).children[+b.dataset.i].focus({ preventScroll: true }); pon(); };
   elige('om', i => m = i); elige('oe', i => e = i);
-  $('sw').onclick = () => { const n = $('sw').ariaChecked !== 'true'; $('sw').ariaChecked = n; window.Mapa?.noche(n); };
-  $('otros').onclick = () => { fuegos = semilla(); pon(); };
+  const aNoche = n => { $('sw').setAttribute('aria-checked', n); window.Mapa?.noche(n); };
+  $('sw').onclick = () => aNoche(!esNoche());
+  /* de día los fuegos casi no se ven: se pasa a noche para que se note el cambio */
+  $('otros').onclick = () => { fuegos = semilla(); aNoche(true); pon(); };
   $('carga').onclick = pon;
   const grande = s => { $('vista').classList.toggle('grande', s); document.documentElement.classList.toggle('fija', s); if (s) { const v = $('vista'); v.scrollTo((v.scrollWidth - v.clientWidth) / 2, (v.scrollHeight - v.clientHeight) / 2); $('cerrar').focus(); } else $('grande').focus(); };
   $('grande').onclick = () => grande(true); $('cerrar').onclick = () => grande(false);
