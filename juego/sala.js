@@ -3,7 +3,8 @@
    semilla: de dónde sale el azar de cada partida; con varias salas no vale la hora, que se puede repetir y adivinar.
    Una conexión es cualquier cosa con write(texto): un res de Node o un canal del servidor de Android. */
 (function (raiz) {
-function crearSala(A, ficha, semilla = Date.now) {
+/* apunta(suceso, números): para las estadísticas del servidor; las apps no lo pasan */
+function crearSala(A, ficha, semilla = Date.now, apunta = () => {}) {
   const sala = { estado: 'espera', n: 4, mapa: 'barrio', estilo: 'Original', gente: [], gid: 0, fuegos: 0 };   // fuegos: semilla visual de los incendios del mapa
   let G = null;
   const quien = t => t ? sala.gente.find(h => h.t === t) : undefined;
@@ -43,6 +44,7 @@ function crearSala(A, ficha, semilla = Date.now) {
     const gente = sala.gente, gid = sala.gid;
     G = A.nueva({ n: sala.n, humanos: gente.map(h => h.of), semilla: semilla() }); G.suceso = A.SUCESOS[9];
     gente.forEach((h, i) => { h.asiento = i; h.log = []; h.esperas = new Map(); h.abiertas = new Map(); });
+    apunta('empieza', { g: gente.length, n: sala.n, mapa: sala.mapa, estilo: sala.estilo, of: gente.map(h => G.jug[h.asiento].of) });
     avisaSala();
     const sigue = () => { if (sala.gid !== gid) throw Error('partida terminada'); };
     /* quien tiene una pregunta abierta recibe los avisos sin que se le espere: así las fases a la vez no se atascan.
@@ -61,10 +63,11 @@ function crearSala(A, ficha, semilla = Date.now) {
       /* el vehículo ya está completo: se cierra la preparación de quien siga con ella */
       corta() { for (const h of gente) for (const [seq, t] of h.abiertas) if (t === 'dia') { enDirecto(h, { k: 'cierra', seq }); h.esperas.get(seq)?.(null); h.esperas.delete(seq); } },
     };
-    try { await ui.ev('inicio', {}); await A.jugar(G, ui); if (sala.gid === gid) { sala.estado = 'fin'; avisaSala(); } }
+    try { await ui.ev('inicio', {}); await A.jugar(G, ui); if (sala.gid === gid) { sala.estado = 'fin'; const suyos = G.jug.slice(0, gente.length); apunta('fin', { fin: G.fin.tipo, noches: G.noche, esc: suyos.filter(p => G.fin.dentro.includes(p.i)).length, ganan: suyos.filter(p => p.gana).length }); avisaSala(); } }
     catch (e) { if (sala.gid === gid) console.error(e); }
   }
-  function vuelveASala() { sala.estado = 'espera'; sala.gid++; G = null; sala.ui = null; sala.gente = sala.gente.filter(h => h.conns.size); for (const h of sala.gente) { h.log = []; h.esperas = new Map(); } avisaSala(); }
+  const aMedias = () => { if (sala.estado === 'juego') apunta('deja', { noches: G.noche, fase: G.fase || 'amanecer' }); };
+  function vuelveASala() { aMedias(); sala.estado = 'espera'; sala.gid++; G = null; sala.ui = null; sala.gente = sala.gente.filter(h => h.conns.size); for (const h of sala.gente) { h.log = []; h.esperas = new Map(); } avisaSala(); }
   const libre = (of, yo) => entero(of, 6) && !sala.gente.some(h => h !== yo && h.of === of) ? of : null;
 
   /* ---------- api ---------- */
@@ -74,7 +77,7 @@ function crearSala(A, ficha, semilla = Date.now) {
       if (sala.estado !== 'espera') return { error: 'Hay una partida en marcha. Espera a que acabe.' };
       if (sala.gente.length >= 6) return { error: 'La sala está llena.' };
       const h = { t: ficha(), of: libre(b.of), conns: new Set(), log: [], esperas: new Map() };
-      sala.gente.push(h); sala.n = Math.max(sala.n, sala.gente.length, 3); avisaSala(); return { t: h.t };
+      sala.gente.push(h); sala.n = Math.max(sala.n, sala.gente.length, 3); apunta('entra'); avisaSala(); return { t: h.t };
     },
     sala(b, h) {
       if (!h || sala.estado !== 'espera') return {};
@@ -95,6 +98,8 @@ function crearSala(A, ficha, semilla = Date.now) {
   };
 
   return {
+    /* la sala se borra: si había partida, se quedó a medias */
+    caduca: aMedias,
     /* una llamada a /api/<ruta> con su cuerpo ya leído; null si la ruta no existe */
     api(ruta, b) { const f = API[ruta]; if (!f) return null; b = b && typeof b === 'object' ? b : {}; return f(b, quien(b.t)); },
     /* abre el canal de eventos de la ficha t; false si nadie tiene esa ficha */

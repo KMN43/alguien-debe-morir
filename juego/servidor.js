@@ -9,10 +9,12 @@
      CADUCA_MIN    15 minutos sin nadie conectado y la sala se borra
      MAX_CREAR     10 salas nuevas por persona (por IP) cada 10 minutos
      MAX_FALLOS    30 códigos equivocados por persona cada 10 minutos
+     DATOS         carpeta para las estadísticas; sin ella no se guarda nada (estadisticas.js)
+     PUERTO_PANEL  puerto del panel de estadísticas; sin él no se abre
      TRAS_CLOUDFLARE=1  la IP de cada uno la dice el túnel de Cloudflare
    Las partidas y los bots corren aquí; a cada móvil solo le llega lo que su jugador puede ver. Sin dependencias. */
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib'), crypto = require('crypto'), { exec } = require('child_process');
-const A = require('./motor.js'), crearSala = require('./sala.js'), qrcode = require('./qrcode.js');
+const A = require('./motor.js'), crearSala = require('./sala.js'), qrcode = require('./qrcode.js'), estadisticas = require('./estadisticas.js')(process.env.DATOS || '');
 
 const numero = (n, x) => { const v = process.env[n] ? +process.env[n] : x; if (!(v >= 0)) sal(`${n} tiene que ser un número`); return v; };
 const sal = m => { console.error(m); process.exit(1); };
@@ -36,21 +38,21 @@ function ipCasa() {
 const LETRAS = 'BCDFGHJKLMNPQRSTVWXYZ'; // sin vocales: ni palabras ni confusiones con 0 y 1
 const salas = new Map(); // código -> { cod, sala, canales, adios }
 const busca = s => salas.get(String(s ?? '').toUpperCase());
-function crear() {
+function crear(deprueba) {
   if (salas.size >= MAX_SALAS) return null;
   let cod; do cod = Array.from({ length: 4 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join(''); while (salas.has(cod));
-  const x = { cod, canales: 0, sala: crearSala(A, () => crypto.randomBytes(12).toString('hex'), () => crypto.randomInt(2 ** 32)) };
+  const x = { cod, canales: 0, sala: crearSala(A, () => crypto.randomBytes(12).toString('hex'), () => crypto.randomInt(2 ** 32), estadisticas.deSala(deprueba)) };
   salas.set(cod, x); vacia(x); return x;
 }
 /* sin ningún móvil conectado empieza la cuenta atrás; al volver alguien, se para */
-function vacia(x) { clearTimeout(x.adios); x.adios = setTimeout(() => salas.delete(x.cod), CADUCA); }
+function vacia(x) { clearTimeout(x.adios); x.adios = setTimeout(() => { salas.delete(x.cod); x.sala.caduca(); }, CADUCA); }
 
 /* ---------- límite por persona: que nadie llene las salas ni pruebe códigos hasta acertar ---------- */
-const VENTANA = 600000, gastos = new Map(); // ip -> { crear, fallos, hasta }
+const VENTANA = 600000, gastos = new Map(); // ip -> { crear, fallos, tuto, hasta }
 function gasto(req) {
   let ip = process.env.TRAS_CLOUDFLARE === '1' && req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '';
   if (ip.includes(':') && !ip.includes('.')) ip = ip.split(':').slice(0, 4).join(':'); // en IPv6 cada casa tiene un bloque entero
-  let g = gastos.get(ip); if (!g || g.hasta < Date.now()) gastos.set(ip, g = { crear: 0, fallos: 0, hasta: Date.now() + VENTANA });
+  let g = gastos.get(ip); if (!g || g.hasta < Date.now()) gastos.set(ip, g = { crear: 0, fallos: 0, tuto: 0, hasta: Date.now() + VENTANA });
   return g;
 }
 setInterval(() => { for (const [ip, g] of gastos) if (g.hasta < Date.now()) gastos.delete(ip); }, VENTANA).unref();
@@ -73,7 +75,8 @@ function eventos(req, res, u) {
   x.sala.conecta(res, t, +(req.headers['last-event-id'] ?? -1));
 }
 function api(req, ruta, b) {
-  if (ruta === 'crear') { const g = gasto(req); if (g.crear >= MAX_CREAR) return { error: FRENO }; const x = crear(); if (x) g.crear++; return x ? { s: x.cod } : { error: 'Ahora mismo no caben más salas. Prueba dentro de un rato.' }; }
+  if (ruta === 'crear') { const g = gasto(req); if (g.crear >= MAX_CREAR) return { error: FRENO }; const x = crear(b.prueba === true); if (x) g.crear++; return x ? { s: x.cod } : { error: 'Ahora mismo no caben más salas. Prueba dentro de un rato.' }; }
+  if (ruta === 'tutorial') { const g = gasto(req); if (g.tuto++ < 20) estadisticas.apunta(b.acaba === true ? 'tutofin' : 'tuto'); return {}; }
   const x = prueba(req, b.s, b.t); if (x?.freno) return { ok: false, error: FRENO }; if (!x) return { ok: false, caducada: true, error: 'Esa sala ya no existe.' };
   return x.sala.api(ruta, b);
 }
@@ -120,7 +123,7 @@ const marco = cuerpo => `<!DOCTYPE html><html lang="es"><head><meta charset="utf
 <link rel="stylesheet" href="/web/web.css"><script src="/fuente.js"></script></head><body><div class="sola"><div class="sheet"><div class="tit">SALA</div><div class="cu"><h1>Alguien debe morir</h1>${cuerpo}</div></div></div></body></html>`;
 const portada = (aviso = '') => web('portada.html').replace('<!--AVISO-->', aviso && `<p class="aviso" role="alert">${aviso}</p>`);
 /* la sala la crea la página, no la visita: así no la gasta quien solo mira la dirección */
-const paginaCrear = () => marco(`<p id="m" role="status">Creando la sala…</p><p><a class="b" href="/">Volver</a></p><script>fetch('/api/crear',{method:'POST'}).then(r=>r.json()).then(r=>r.s?location.replace('/qr?s='+r.s):m.textContent=r.error).catch(()=>m.textContent='El servidor no responde.')</script>`);
+const paginaCrear = () => marco(`<p id="m" role="status">Creando la sala…</p><p><a class="b" href="/">Volver</a></p><script>fetch('/api/crear',{method:'POST',body:JSON.stringify({prueba:new URLSearchParams(location.search).has('prueba')})}).then(r=>r.json()).then(r=>r.s?location.replace('/qr?s='+r.s):m.textContent=r.error).catch(()=>m.textContent='El servidor no responde.')</script>`);
 function paginaQR(x) {
   const url = URL_RED + x.cod, q = qrcode(0, 'M'); q.addData(url); q.make();
   const svg = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }).replace('fill="white"', 'fill="#f2e7cc"').replace('fill="black"', 'fill="#231a16"');
@@ -165,6 +168,7 @@ if (fs.existsSync(path.join(DIR, 'mapas.js'))) mapa(); // tarda: mejor al arranc
 server.listen(PUERTO, LOCAL ? '127.0.0.1' : '0.0.0.0', () => {
   const p = server.address().port;
   console.log(`\n  Alguien debe morir, en red\n  Dirección: ${URL_RED}\n  Crear sala y ver su QR: http://localhost:${p}/qr\n  Hasta ${MAX_SALAS} salas; las vacías se borran a los ${CADUCA / 60000} min\n  (Ctrl+C para cerrar)\n`);
+  if (process.env.PUERTO_PANEL) estadisticas.panel(numero('PUERTO_PANEL'), LOCAL ? '127.0.0.1' : '0.0.0.0', q => { console.log(`  Estadísticas: http://localhost:${q}/\n`); process.send?.({ panel: q }); });
   process.send?.({ puerto: p });
   if (process.argv.includes('--abrir')) exec(`start "" "http://localhost:${p}/qr"`);
 });

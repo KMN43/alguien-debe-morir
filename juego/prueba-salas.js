@@ -79,7 +79,7 @@ function movil(base, S, yo, t, vuelve = false) {
 async function salas(base) {
   const antes = (await salud(base)).memoriaMB, todas = [];
   await Promise.all(Array.from({ length: N }, async (_, i) => {
-    const { s: cod, error } = (await pide(base, 'api/crear', null, 'POST', '10.1.0.' + i)).j; if (!cod) throw Error(error);
+    const { s: cod, error } = (await pide(base, 'api/crear', { prueba: true }, 'POST', '10.1.0.' + i)).j; if (!cod) throw Error(error);
     /* cada sala, distinta de sus vecinas: personas, oficios, jugadores, mapa y estilo */
     const g = 1 + i % 4, S = { cod, n: Math.max(3, g) + i % 3, of: Array.from({ length: g }, (_, k) => (i + k) % 6), mapa: ['barrio', 'el-gancho', 'actur', 'inventada'][(i >> 1) % 4], estilo: ['Original', 'Ceniza', 'Óxido', 'Enfermizo'][(i >> 2) % 4], m: [] };
     for (const [k, of] of S.of.entries()) S.m.push(await movil(base, S, k, (await pide(base, 'api/unirse', { s: cod, of })).j.t));

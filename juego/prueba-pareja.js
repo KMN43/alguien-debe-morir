@@ -2,7 +2,7 @@
    await (await import('/prueba-pareja.js')).default(4, true)   (jugadores, recargar a mitad) */
 export default async function (n = 4, recargar = false) {
   /* servidor.js lleva varias salas y se crea una; el móvil anfitrión y la app de PC solo tienen la suya */
-  const { s } = await (await fetch('/api/crear', { method: 'POST', body: '{}' })).json();
+  const { s } = await (await fetch('/api/crear', { method: 'POST', body: '{"prueba":true}' })).json();
   if (!s) await fetch('/api/terminar', { method: 'POST' });
   const movil = async p => {
     localStorage.removeItem('adm-t' + p + (s ? '-' + s : '')); localStorage.adm = JSON.stringify({ of: null, vel: 400 });

@@ -6,12 +6,16 @@ services:
     container_name: alguien-debe-morir
     restart: unless-stopped
     init: true
-    ports: ["8841:8841"]
+    # 8843 es el panel de estadísticas: solo dentro de la Pi, y Tailscale lo enseña a tus aparatos (ver LEEME.md)
+    ports: ["8841:8841", "127.0.0.1:8843:8843"]
+    volumes: ["./datos:/datos"]
     environment:
       URL_PUBLICA: ${URL_PUBLICA:?Falta la dirección para el QR en .env, por ejemplo URL_PUBLICA=http://kosmodrom.local:8841/}
       MAX_SALAS: ${MAX_SALAS:-30}
       TRAS_CLOUDFLARE: "1"
       CADUCA_MIN: ${CADUCA_MIN:-15}
+      DATOS: /datos
+      PUERTO_PANEL: "8843"
     mem_limit: 256m
     read_only: true
     cap_drop: [ALL]

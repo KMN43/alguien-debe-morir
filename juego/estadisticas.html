@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estadísticas · Alguien debe morir</title>
+<script src="fuente.js"></script><link rel="icon" href="data:,">
+<style>
+:root{--tinta:#231a16;--tinta2:#5d4a38;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e0cfa4;--rojo:#b3261e;--amarillo:#e0ae3c;--fondo:#17120f;--barra:#4a62a8;
+  --huida:#2f7f56;--robo:#c07c10;--cae:#b3261e;--muertos:#4a62a8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fondo);color:var(--crema);font:20px/28px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px}
+h1{font:400 40px/44px 'ADM Pixel',monospace;margin:0}h2{font:inherit;margin:0 0 4px}p{margin:0}
+.arriba{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.aviso{background:var(--amarillo);color:var(--tinta);padding:4px 12px}
+.filtro{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:var(--crema);background:#3b2d25;border:2px solid var(--arena);min-height:44px;padding:0 14px;cursor:pointer}button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);border-color:var(--amarillo)}
+:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
+.panel{background:var(--crema);color:var(--tinta);padding:16px;box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena)}
+.panel>p.s{color:var(--tinta2);margin-bottom:14px}
+.titular{font-size:20px}
+.cifras{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}.cifras b{display:block;font:400 40px/48px 'ADM Pixel',monospace}.cifras span{color:var(--tinta2);display:block}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:16px}.dos>.panel{align-self:stretch}
+/* columnas */
+.cols{position:relative;height:200px;display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid var(--tinta2);margin-top:26px}
+.cols .raya{position:absolute;left:0;right:0;border-top:1px solid var(--arena);pointer-events:none}.cols .raya i{position:absolute;left:0;top:-27px;font-style:normal;color:var(--tinta2);background:var(--crema);padding-right:6px}
+.col{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;background:none;border:0;padding:0;min-height:0;position:relative}.col i{display:block;width:100%;max-width:26px;background:var(--barra);position:relative}
+.col:hover,.col:focus-visible{background:var(--arena2)}.ejex{display:flex;justify-content:space-between;color:var(--tinta2);margin-top:4px}
+.col em{position:absolute;left:0;right:0;font-style:normal;text-align:center;color:var(--tinta)}
+/* barras */
+.bar{display:grid;grid-template-columns:minmax(128px,34%) 1fr;gap:10px;align-items:center;min-height:36px}.bar .t{display:flex;align-items:center;gap:8px}.bar .t i{width:12px;height:12px;flex:none}
+.bar .v{display:flex;align-items:center;gap:8px;white-space:nowrap}.bar .v i{height:18px;flex:none;min-width:2px}.bar .v span{color:var(--tinta2)}
+.nota{color:var(--tinta2);margin-top:12px}
+details{margin-top:12px}summary{cursor:pointer;min-height:32px}
+.tabla{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;font-weight:400;padding:6px 14px 6px 0;border-bottom:1px solid var(--arena);white-space:nowrap}th{color:var(--tinta2)}td.n,th.n{text-align:right}
+td i{display:inline-block;width:12px;height:12px;margin-right:8px}
+#tip{position:fixed;z-index:9;background:var(--tinta);color:var(--crema);padding:6px 10px;pointer-events:none;box-shadow:0 0 0 2px var(--amarillo);max-width:240px}
+@media(max-width:900px){.cifras{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){.dos{grid-template-columns:1fr}.cifras{grid-template-columns:1fr 1fr}.cols{height:160px}main{padding:16px 12px 40px}}
+</style></head><body><main>
+<div class="arriba"><h1>Estadísticas</h1><p class="aviso" id="aviso" role="status">Cargando…</p></div>
+<div class="filtro" id="filtro" role="group" aria-label="Periodo"><button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button><button id="prueba" aria-pressed="false" hidden>Con las de prueba</button></div>
+<section class="panel"><p class="titular" id="titular"></p></section>
+<section class="panel cifras" id="cifras"></section>
+<section class="panel"><h2 id="tdias"></h2><p class="s">Partidas empezadas con al menos una persona.</p><div class="cols" id="dias"></div><div class="ejex" id="ejex"></div><details><summary>Ver los números</summary><div class="tabla" id="tablad"></div></details></section>
+<div class="dos">
+<section class="panel"><h2>Cómo acaban</h2><p class="s">De las partidas terminadas.</p><div id="finales"></div><p class="nota" id="nfin"></p></section>
+<section class="panel"><h2>Hasta dónde llega la gente</h2><p class="s">Desde que se crea la sala.</p><div id="embudo"></div><p class="nota" id="nemb"></p></section>
+<section class="panel"><h2>Dónde lo dejan</h2><p class="s">Fase en la que se abandona la partida.</p><div id="fases"></div><p class="nota" id="nfas"></p></section>
+<section class="panel"><h2>Personas por partida</h2><p class="s">El resto de asientos son bots.</p><div class="cols" id="gente" style="height:150px"></div><div class="ejex" id="ejeg"></div></section>
+<section class="panel"><h2>Mapas elegidos</h2><p class="s">Partidas en cada uno.</p><div id="mapas"></div></section>
+<section class="panel"><h2>Tutorial</h2><p class="s">Solo se cuentan los números, no quién.</p><div id="tuto"></div></section>
+</div>
+<section class="panel"><h2>Últimas partidas</h2><div class="tabla" id="ultimas"></div></section>
+</main><div id="tip" role="status" hidden></div>
+<script>
+/* Todo sale de /datos (estadisticas.js): salas, partidas y tutoriales, solo con números */
+const DIA=864e5;let HOY,DATOS,PRUEBA=false,PERIODO=30,salas=[],partidas=[],tuto=[];
+const FIN={huida:'Escapan',robo:'Robo',cae:'Cae la base',muertos:'Mueren todos'},MAPA={barrio:'Las Fuentes','el-gancho':'El Gancho',actur:'Actur',inventada:'Inventada'},MAPAS=Object.values(MAPA);
+const FASE={amanecer:'Preparación',manana:'Preparación',voto:'Votación',aportar:'Aportar',robo:'Aportar',saqueo:'Saqueo',noche:'Noche',huida:'Huida',fin:'Huida'},FASES=['Preparación','Votación','Aportar','Saqueo','Noche','Huida'];
+/* el día se calcula con el calendario, no sumando 24 horas: hay dos días al año que no las tienen */
+const mas=(f,d)=>{const x=new Date(f);x.setDate(x.getDate()+d);return x};
+const $=i=>document.getElementById(i),pc=(a,b)=>b?Math.round(a/b*100)+' %':'—',pl=(n,a,b)=>n+' '+(n===1?a:b),dm=f=>new Date(f).toLocaleDateString('es-ES',{day:'numeric',month:'short'}).replace('.','');
+const barras=(id,filas,de)=>{const m=Math.max(1,...filas.map(x=>x[1]));$(id).innerHTML=filas.map(([t,v,c])=>`<div class="bar"><span class="t">${c?`<i style="background:${c}"></i>`:''}${t}</span><span class="v"><i style="width:calc((100% - 104px)*${v/m});background:${c||'var(--barra)'}"></i>${v}${de?` <span>${pc(v,de)}</span>`:''}</span></div>`).join('')};
+function columnas(id,xs,todas){const m=Math.max(4,...xs.map(x=>x.v)),t=Math.ceil(m/4)*4;$(id).innerHTML=(todas?'':[1,.5].map(q=>`<span class="raya" style="bottom:${q*100}%"><i>${t*q}</i></span>`).join(''))+xs.map(x=>`<button class="col" data-t="${x.t}" aria-label="${x.t}"><i style="height:${x.v/t*(todas?82:100)}%">${todas?`<em style="top:-28px">${x.v}</em>`:''}</i></button>`).join('')}
+function pinta(D){
+  document.querySelectorAll('#filtro [data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===D));
+  PERIODO=D;const ini=+mas(HOY,1-D),antes=+mas(HOY,1-2*D),S=salas.filter(x=>x.f>=ini),P=partidas.filter(x=>x.f>=ini),PA=partidas.filter(x=>x.f<ini&&x.f>=antes),T=P.filter(x=>x.fin),dif=P.length-PA.length,gente=P.reduce((a,x)=>a+x.g,0),hu=T.filter(x=>x.fin==='huida').length;
+  $('titular').textContent=`${P.length?'Sí, se juega':'No ha jugado nadie'}: ${pl(P.length,'partida','partidas')} en ${D} días, ${DATOS.desde>antes?'aún sin otro periodo con que comparar.':`${dif===0?'las mismas que':Math.abs(dif)+(dif>0?' más que':' menos que')} en los ${D} anteriores.`}`;
+  $('cifras').innerHTML=[[P.length,'partidas'],[gente,'personas (con repetidas)'],[S.length,'salas creadas'],[pc(T.length,P.length),'se terminan'],[pc(hu,T.length),'acaban en huida']].map(([v,t])=>`<div><b>${v}</b><span>${t}</span></div>`).join('');
+  const paso=D===90?7:1,xs=[];for(let i=0;i<D;i+=paso){const a=mas(ini,i),b=new Date(Math.min(+mas(a,paso),+mas(HOY,1))),v=P.filter(x=>x.f>=a&&x.f<b).length;xs.push({v,e:dm(a),t:`${paso>1?'Semana del ':''}${dm(a)}: ${pl(v,'partida','partidas')}`})}
+  $('tdias').textContent=paso>1?'Partidas por semana':'Partidas por día';columnas('dias',xs);$('ejex').innerHTML=`<span>${xs[0].e}</span><span>${xs[xs.length>>1].e}</span><span>${paso>1?xs.at(-1).e:'hoy'}</span>`;
+  $('tablad').innerHTML=`<table><tr><th>${paso>1?'Semana del':'Día'}</th><th class="n">Partidas</th></tr>${xs.slice().reverse().map(x=>`<tr><td>${x.e}</td><td class="n">${x.v}</td></tr>`).join('')}</table>`;
+  barras('finales',Object.entries(FIN).map(([k,t])=>[t,T.filter(x=>x.fin===k).length,`var(--${k})`]),T.length);$('nfin').textContent='Referencia del juego: que haya huida como mucho en el 65 % de las partidas.';
+  barras('embudo',[['Sala creada',S.length],['Entra alguien',S.filter(x=>x.entra).length],['Empieza',S.filter(x=>x.empieza).length],['Termina',S.filter(x=>x.termina).length]],S.length);
+  const ab=P.filter(x=>x.deja).length;$('nemb').textContent=ab?`${pl(ab,'partida se quedó','partidas se quedaron')} a medias.`:'Ninguna se quedó a medias.';
+  const F=P.filter(x=>FASE[x.deja]),fs=FASES.map(t=>[t,F.filter(x=>FASE[x.deja]===t).length]),top=fs.slice().sort((a,b)=>b[1]-a[1])[0];barras('fases',fs);$('nfas').textContent=F.length<10?'Pocas partidas para sacar conclusiones.':`Donde más se deja: ${top[0]}.`;
+  columnas('gente',[1,2,3,4,5,6].map(n=>{const v=P.filter(x=>x.g===n).length;return{v,t:`${pl(n,'persona','personas')}: ${pl(v,'partida','partidas')}`}}),true);$('ejeg').innerHTML=[1,2,3,4,5,6].map(n=>`<span style="flex:1;text-align:center">${n}</span>`).join('');
+  barras('mapas',MAPAS.map(t=>[t,P.filter(x=>MAPA[x.mapa]===t).length]).sort((a,b)=>b[1]-a[1]),P.length);
+  const U=tuto.filter(x=>x.f>=ini),em=U.filter(x=>!x.ok).length;barras('tuto',[['Lo empiezan',em],['Lo acaban',U.length-em]],em);
+  $('ultimas').innerHTML=`<table><tr><th>Cuándo</th><th>Resultado</th><th class="n">Personas</th><th class="n">Bots</th><th class="n">Escapan</th><th class="n">Noches</th><th class="n">Minutos</th><th>Mapa</th></tr>${P.slice(-8).reverse().map(x=>`<tr><td>${dm(x.f)}, ${new Date(x.f).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${x.fin?`<i style="background:var(--${x.fin})"></i>${FIN[x.fin]}`:x.deja==='reinicio'?'Cortada al reiniciar':x.deja?`Abandonada (${FASE[x.deja]||x.deja})`:'En marcha'}</td><td class="n">${x.g}</td><td class="n">${x.n-x.g}</td><td class="n">${x.fin?x.esc:'—'}</td><td class="n">${x.noches??'—'}</td><td class="n">${x.min??'—'}</td><td>${MAPA[x.mapa]||x.mapa}${x.prueba?' (prueba)':''}</td></tr>`).join('')}</table>`;
+}
+$('filtro').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='prueba'){PRUEBA=!PRUEBA;b.setAttribute('aria-pressed',PRUEBA);reparte()}else pinta(+b.dataset.d)};
+const tip=$('tip'),ver=e=>{const c=e.target.closest?.('.col');if(!c)return tip.hidden=true;tip.textContent=c.dataset.t;tip.hidden=false;const q=c.getBoundingClientRect(),w=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,q.x+q.width/2-w/2))+'px';tip.style.top=Math.max(8,q.y-tip.offsetHeight-6)+'px'};
+for(const t of['pointerover','focusin','click'])document.addEventListener(t,ver);addEventListener('scroll',()=>tip.hidden=true,{passive:true});
+function reparte(){const v=x=>PRUEBA||!x.prueba;salas=DATOS.salas.filter(v);partidas=DATOS.partidas.filter(v);tuto=DATOS.tuto;$('prueba').hidden=!DATOS.salas.some(x=>x.prueba);pinta(PERIODO)}
+async function carga(){try{const r=await fetch('datos');if(!r.ok)throw 0;DATOS=await r.json();HOY=new Date(DATOS.ahora);HOY.setHours(0,0,0,0);reparte();
+  $('aviso').textContent=DATOS.fallo?'No se está guardando: '+DATOS.fallo:'Desde el '+new Date(DATOS.desde||DATOS.ahora).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})}
+  catch{$('aviso').textContent='El servidor no responde'}}
+carga();setInterval(()=>{if(!document.hidden)carga()},60000);
+</script></body></html>

@@ -173,8 +173,11 @@ root.TUTORIAL = ({ EV, PIDE, mesa, enVivo, corta, pon, pinta, mapa }) => {
     poner: d => d.p.i === MEDICA && paso('Otra pieza. La médica también gana un voto.', () => $('veh')),
     grupo: () => paso('Con los focos encendidos, los zombis sacan 2 menos en la calle hoy.', () => $('voz')),
   };
+  /* solo un número para las estadísticas; con ?prueba no cuenta */
+  const cuenta = b => { if (!new URLSearchParams(location.search).has('prueba')) fetch('/api/tutorial', { method: 'POST', body: JSON.stringify(b) }).catch(() => {}); };
   const presenta = async () => {
     await paso('Vas a jugar una partida corta, siempre la misma, para aprender. Dura unos minutos. Toca lo que se ilumina.');
+    cuenta({});
     await paso('Este es el vehículo. Le faltan cuatro piezas. Sois 3 y tiene 2 plazas: siempre hay una menos que personas.', () => $('veh'));
     await paso('El refugio. Cada noche llega una oleada, y si su vida baja a cero, perdéis todos.', () => $('vida'));
     await paso('La fuerza de la oleada de esta noche: entre estos dos números, según el dado.', () => $('linea').querySelector('.horda'));
@@ -188,7 +191,7 @@ root.TUTORIAL = ({ EV, PIDE, mesa, enVivo, corta, pon, pinta, mapa }) => {
   };
   const ev = async (t, d) => {
     const sale = Promise.resolve(EV[t]?.(d));
-    if (t === 'fin') { const c = $('fin').querySelector('.cuerpo > div:last-child'); c.className = 'saltos'; c.innerHTML = '<a class="ticket r" href="/qr">Crear una sala</a><a class="ticket" href="/tutorial">Repetir la prueba</a><a class="ticket" href="/">Volver al inicio</a>'; }
+    if (t === 'fin') { cuenta({ acaba: true }); const c = $('fin').querySelector('.cuerpo > div:last-child'); c.className = 'saltos'; c.innerHTML = '<a class="ticket r" href="/qr">Crear una sala</a><a class="ticket" href="/tutorial">Repetir la prueba</a><a class="ticket" href="/">Volver al inicio</a>'; }
     /* la explicación sale cuando el aviso ya se lee (tras el dado, si lo hay), y su «Seguir» vale por los dos */
     if (TRAS[t]) { let fuera = false; sale.then(() => { fuera = true; }); while (!fuera && !boton('Seguir')()) await espera(60); if (await TRAS[t](d)) boton('Seguir')()?.click(); }
     await sale;
