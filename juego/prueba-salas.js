@@ -142,6 +142,14 @@ async function limites() {
   await pide(base, 'api/estado', { s: { a: 1 } }); if (!(await salud(base)).ok) mal('no responde');
   /* el límite es de cada uno: quien se pasa se frena, y los demás no lo notan */
   const { p: p2, base: b2 } = await levanta({ MAX_CREAR: '3', MAX_FALLOS: '5' }), malo = '10.9.9.9', d = (r, b, ip) => pide(b2, 'api/' + r, b, 'POST', ip).then(x => x.j);
+  /* manda quien creó la sala aunque entre después; sin su llave, quien entró primero */
+  { const c = await d('crear'), abre = async t => { const ac = new AbortController(), r = await fetch(b2 + `api/eventos?s=${c.s}&t=${t}`, { signal: ac.signal }), l = r.body.getReader(), tx = new TextDecoder(); const y = { sala: null, txt: '', cierra: () => ac.abort() };
+      (async () => { let b = ''; try { for (;;) { const { value, done } = await l.read(); if (done) break; b += tx.decode(value, { stream: true }); let i; while ((i = b.indexOf('\n\n')) >= 0) { const q = b.slice(0, i); b = b.slice(i + 2); y.txt += q; const m = q.split('\n').find(z => z.startsWith('data: ')); if (m) { const j = JSON.parse(m.slice(6)); if (j.k === 'sala') y.sala = j; } } } } catch {} })(); await duerme(120); return y; };
+    const t1 = (await d('unirse', { s: c.s, k: 'falsa' })).t, uno = await abre(t1); if (!uno.sala.anfitrion || uno.sala.dueno) mal('sin quien creó la sala, no manda quien entró primero');
+    const t2 = (await d('unirse', { s: c.s, k: c.k })).t, dos = await abre(t2); if (!dos.sala.anfitrion || uno.sala.anfitrion || !uno.sala.dueno) mal('no manda quien creó la sala');
+    await d('sala', { s: c.s, t: t1, n: 6 }); await d('sala', { s: c.s, t: t2, mapa: 'actur' }); await d('empezar', { s: c.s, t: t1 }); await duerme(120);
+    if (dos.sala.n === 6 || dos.sala.mapa !== 'actur' || dos.sala.estado !== 'espera') mal('otro puede cambiar o empezar la partida'); if (uno.txt.includes(c.k)) mal('la llave llega a los demás');
+    dos.cierra(); await duerme(150); if (!uno.sala.anfitrion) mal('si se va quien creó la sala, nadie manda'); uno.cierra(); await d('terminar', { s: c.s }); }
   const suya = (await d('crear', null, malo)).s, ficha = (await d('unirse', { s: suya }, malo)).t; await d('crear', null, malo); await d('crear', null, malo);
   if ((await d('crear', null, malo)).s) mal('crea salas sin límite');
   const otra = (await d('crear')).s; if (!otra) mal('el límite de uno frena a otro');

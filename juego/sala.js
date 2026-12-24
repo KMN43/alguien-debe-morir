@@ -3,14 +3,15 @@
    semilla: de dónde sale el azar de cada partida; con varias salas no vale la hora, que se puede repetir y adivinar.
    Una conexión es cualquier cosa con write(texto): un res de Node o un canal del servidor de Android. */
 (function (raiz) {
-/* apunta(suceso, números): para las estadísticas del servidor; las apps no lo pasan */
-function crearSala(A, ficha, semilla = Date.now, apunta = () => {}) {
+/* apunta(suceso, números): para las estadísticas del servidor. llave: la tiene el navegador que creó la sala, y quien entra con ella
+   manda. Las apps no pasan ninguna de las dos: allí quien crea la partida es siempre el primero en entrar */
+function crearSala(A, ficha, semilla = Date.now, apunta = () => {}, llave = null) {
   const sala = { estado: 'espera', n: 4, mapa: 'barrio', estilo: 'Original', gente: [], gid: 0, fuegos: 0 };   // fuegos: semilla visual de los incendios del mapa
   let G = null;
   const quien = t => t ? sala.gente.find(h => h.t === t) : undefined;
-  /* manda quien entró primero de los que siguen conectados */
-  const anfitrion = () => sala.gente.find(h => h.conns.size) || sala.gente[0];
-  const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, estilo: sala.estilo, fuegos: sala.fuegos, gid: sala.gid, anfitrion: anfitrion() === h, yo: sala.gente.indexOf(h),
+  /* manda quien creó la sala; mientras no esté, quien entró primero de los que siguen conectados */
+  const anfitrion = () => sala.gente.find(h => h.dueno && h.conns.size) || sala.gente.find(h => h.conns.size) || sala.gente[0];
+  const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, estilo: sala.estilo, fuegos: sala.fuegos, gid: sala.gid, anfitrion: anfitrion() === h, dueno: !!anfitrion()?.dueno, yo: sala.gente.indexOf(h),
     gente: sala.gente.map(x => ({ of: x.of, yo: x === h, conectado: x.conns.size > 0 })) });
   const avisaSala = () => { for (const h of sala.gente) escribe(h, resumen(h)); };
   function escribe(h, m) { const s = `data: ${JSON.stringify(m)}\n\n`; for (const c of h.conns) c.write(s); }
@@ -76,7 +77,7 @@ function crearSala(A, ficha, semilla = Date.now, apunta = () => {}) {
     unirse(b) {
       if (sala.estado !== 'espera') return { error: 'Hay una partida en marcha. Espera a que acabe.' };
       if (sala.gente.length >= 6) return { error: 'La sala está llena.' };
-      const h = { t: ficha(), of: libre(b.of), conns: new Set(), log: [], esperas: new Map() };
+      const h = { t: ficha(), dueno: !!llave && b.k === llave, of: libre(b.of), conns: new Set(), log: [], esperas: new Map() };
       sala.gente.push(h); sala.n = Math.max(sala.n, sala.gente.length, 3); apunta('entra'); avisaSala(); return { t: h.t };
     },
     sala(b, h) {

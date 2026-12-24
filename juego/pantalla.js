@@ -511,7 +511,7 @@ async function enRed() {
   api = (r, b = {}) => fetch('/api/' + r, { method: 'POST', body: JSON.stringify({ t, s, ...b }) }).then(x => x.json()).catch(() => ({ error: 'Sin conexión con el anfitrión.' }));
   const aviso = x => { $('sala').innerHTML = x; };
   $('salir').hidden = true; document.querySelector('#inicio .sub').textContent = 'Cada uno con su móvil. Los huecos los ocupan jugadores IA.';
-  if (!t || !(await api('hola')).ok) { const r = await api('unirse', { of: op.of }); if (r.error) { $('ofis').innerHTML = ''; $('jugar').hidden = true; return aviso(r.error + ' <a href="">Reintentar</a>'); } t = localStorage[clave] = r.t; }
+  if (!t || !(await api('hola')).ok) { const r = await api('unirse', { of: op.of, k: s ? localStorage['adm-k-' + s] : undefined }); if (r.error) { $('ofis').innerHTML = ''; $('jugar').hidden = true; return aviso(r.error + ' <a href="">Reintentar</a>'); } t = localStorage[clave] = r.t; }
   const lobby = () => {
     const yo_ = sala.gente[sala.yo], ocup = sala.gente.filter(h => !h.yo).map(h => h.of), host = sala.anfitrion, mia = yo_?.of;
     $('ofis').innerHTML = `<button class="ofi" data-v="-1" aria-pressed="${mia == null}"><span class="q">?</span><b>Al azar</b><span>Que decida la suerte.</span></button>` + OFICIOS.map((o, i) => `<button class="ofi" data-v="${i}" aria-pressed="${mia === i}" ${ocup.includes(i) ? 'disabled' : ''}>${img(cara(i))}<b>${o.n}</b><span>${ocup.includes(i) ? 'Ya lo ha cogido otra persona.' : o.x + ' Carga ' + o.carga + '.'}</span></button>`).join('');
@@ -520,7 +520,7 @@ async function enRed() {
     $('mapas').innerHTML = '<h2>Mapa</h2>' + MAPAS_MENU.map(([x, v], i) => `<button data-v="${i}" style="width:auto;padding:0 14px" aria-pressed="${sala.mapa === v}" ${host ? '' : 'disabled'}>${x}</button>`).join('');
     pintaEstilos(sala.mapa, sala.estilo || 'Original', host);
     $('vels').innerHTML = '<h2>Ritmo</h2>' + [['Tranquilo', .7], ['Normal', 1], ['Rápido', 2.5]].map(([x, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${x}</button>`).join('') + '<span>Solo en este móvil.</span>';
-    aviso(`${s ? `Sala <span style="color:#e0ae3c">${s}</span> · <a href="/qr?s=${s}" target="_blank">ver el QR</a><br>` : ''}En la sala: ${sala.gente.map(h => (h.yo ? 'tú' : 'otra persona') + ` (${h.of == null ? 'al azar' : OFICIOS[h.of].n.toLowerCase()})${h.conectado ? '' : ', desconectada'}`).join(', ')}.${host ? '' : '<br>Empieza la partida quien entró primero.'}${sala.gente.some(h => !h.conectado) ? '<br>Quien esté desconectado al empezar se queda fuera.' : ''}`);
+    aviso(`${s ? `Sala <span style="color:#e0ae3c">${s}</span> · <a href="/qr?s=${s}" target="_blank">ver el QR</a><br>` : ''}En la sala: ${sala.gente.map(h => (h.yo ? 'tú' : 'otra persona') + ` (${h.of == null ? 'al azar' : OFICIOS[h.of].n.toLowerCase()})${h.conectado ? '' : ', desconectada'}`).join(', ')}.${host ? (s ? '<br>Mandas tú: elige jugadores, mapa y modo, y empieza cuando estéis.' : '') : sala.dueno ? '<br>La prepara y la empieza quien creó la sala.' : '<br>La prepara y la empieza quien entró primero.'}${sala.gente.some(h => !h.conectado) ? '<br>Quien esté desconectado al empezar se queda fuera.' : ''}`);
     $('jugar').disabled = !host; $('jugar').textContent = host ? 'Empezar la partida' : 'Esperando a que empiece';
   };
   const cambia = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && !b.disabled && sala?.estado === 'espera') f(+b.dataset.v); }, true);

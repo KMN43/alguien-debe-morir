@@ -41,7 +41,8 @@ const busca = s => salas.get(String(s ?? '').toUpperCase());
 function crear(deprueba) {
   if (salas.size >= MAX_SALAS) return null;
   let cod; do cod = Array.from({ length: 4 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join(''); while (salas.has(cod));
-  const x = { cod, canales: 0, sala: crearSala(A, () => crypto.randomBytes(12).toString('hex'), () => crypto.randomInt(2 ** 32), estadisticas.deSala(deprueba)) };
+  const llave = crypto.randomBytes(12).toString('hex');
+  const x = { cod, llave, canales: 0, sala: crearSala(A, () => crypto.randomBytes(12).toString('hex'), () => crypto.randomInt(2 ** 32), estadisticas.deSala(deprueba), llave) };
   salas.set(cod, x); vacia(x); return x;
 }
 /* sin ningún móvil conectado empieza la cuenta atrás; al volver alguien, se para */
@@ -75,7 +76,7 @@ function eventos(req, res, u) {
   x.sala.conecta(res, t, +(req.headers['last-event-id'] ?? -1));
 }
 function api(req, ruta, b) {
-  if (ruta === 'crear') { const g = gasto(req); if (g.crear >= MAX_CREAR) return { error: FRENO }; const x = crear(b.prueba === true); if (x) g.crear++; return x ? { s: x.cod } : { error: 'Ahora mismo no caben más salas. Prueba dentro de un rato.' }; }
+  if (ruta === 'crear') { const g = gasto(req); if (g.crear >= MAX_CREAR) return { error: FRENO }; const x = crear(b.prueba === true); if (x) g.crear++; return x ? { s: x.cod, k: x.llave } : { error: 'Ahora mismo no caben más salas. Prueba dentro de un rato.' }; }
   if (ruta === 'tutorial') { const g = gasto(req); if (g.tuto++ < 20) estadisticas.apunta(b.acaba === true ? 'tutofin' : 'tuto'); return {}; }
   const x = prueba(req, b.s, b.t); if (x?.freno) return { ok: false, error: FRENO }; if (!x) return { ok: false, caducada: true, error: 'Esa sala ya no existe.' };
   return x.sala.api(ruta, b);
@@ -123,7 +124,7 @@ const marco = cuerpo => `<!DOCTYPE html><html lang="es"><head><meta charset="utf
 <link rel="stylesheet" href="/web/web.css"><script src="/fuente.js"></script></head><body><div class="sola"><div class="sheet"><div class="tit">SALA</div><div class="cu"><h1>Alguien debe morir</h1>${cuerpo}</div></div></div></body></html>`;
 const portada = (aviso = '') => web('portada.html').replace('<!--AVISO-->', aviso && `<p class="aviso" role="alert">${aviso}</p>`);
 /* la sala la crea la página, no la visita: así no la gasta quien solo mira la dirección */
-const paginaCrear = () => marco(`<p id="m" role="status">Creando la sala…</p><p><a class="b" href="/">Volver</a></p><script>fetch('/api/crear',{method:'POST',body:JSON.stringify({prueba:new URLSearchParams(location.search).has('prueba')})}).then(r=>r.json()).then(r=>r.s?location.replace('/qr?s='+r.s):m.textContent=r.error).catch(()=>m.textContent='El servidor no responde.')</script>`);
+const paginaCrear = () => marco(`<p id="m" role="status">Creando la sala…</p><p><a class="b" href="/">Volver</a></p><script>fetch('/api/crear',{method:'POST',body:JSON.stringify({prueba:new URLSearchParams(location.search).has('prueba')})}).then(r=>r.json()).then(r=>{if(!r.s)return m.textContent=r.error;try{localStorage['adm-k-'+r.s]=r.k}catch{}location.replace('/qr?s='+r.s)}).catch(()=>m.textContent='El servidor no responde.')</script>`);
 function paginaQR(x) {
   const url = URL_RED + x.cod, q = qrcode(0, 'M'); q.addData(url); q.make();
   const svg = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }).replace('fill="white"', 'fill="#f2e7cc"').replace('fill="black"', 'fill="#231a16"');
