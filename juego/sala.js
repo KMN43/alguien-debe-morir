@@ -4,12 +4,12 @@
    Una conexión es cualquier cosa con write(texto): un res de Node o un canal del servidor de Android. */
 (function (raiz) {
 function crearSala(A, ficha, semilla = Date.now) {
-  const sala = { estado: 'espera', n: 4, mapa: 'barrio', estilo: 'Original', gente: [], gid: 0 };
+  const sala = { estado: 'espera', n: 4, mapa: 'barrio', estilo: 'Original', gente: [], gid: 0, fuegos: 0 };   // fuegos: semilla visual de los incendios del mapa
   let G = null;
   const quien = t => t ? sala.gente.find(h => h.t === t) : undefined;
   /* manda quien entró primero de los que siguen conectados */
   const anfitrion = () => sala.gente.find(h => h.conns.size) || sala.gente[0];
-  const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, estilo: sala.estilo, gid: sala.gid, anfitrion: anfitrion() === h, yo: sala.gente.indexOf(h),
+  const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, estilo: sala.estilo, fuegos: sala.fuegos, gid: sala.gid, anfitrion: anfitrion() === h, yo: sala.gente.indexOf(h),
     gente: sala.gente.map(x => ({ of: x.of, yo: x === h, conectado: x.conns.size > 0 })) });
   const avisaSala = () => { for (const h of sala.gente) escribe(h, resumen(h)); };
   function escribe(h, m) { const s = `data: ${JSON.stringify(m)}\n\n`; for (const c of h.conns) c.write(s); }
@@ -39,6 +39,7 @@ function crearSala(A, ficha, semilla = Date.now) {
   }
   async function partida() {
     sala.estado = 'juego'; sala.gid++;
+    sala.fuegos = Math.floor(Math.random() * 2 ** 32);   // va a todos los móviles: nunca la semilla del motor, que delataría cartas
     const gente = sala.gente, gid = sala.gid;
     G = A.nueva({ n: sala.n, humanos: gente.map(h => h.of), semilla: semilla() }); G.suceso = A.SUCESOS[9];
     gente.forEach((h, i) => { h.asiento = i; h.log = []; h.esperas = new Map(); h.abiertas = new Map(); });

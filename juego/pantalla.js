@@ -487,8 +487,8 @@ function portada() {
 const pulsa = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { f(+b.dataset.v); portada(); } });
 pulsa('ofis', v => op.of = v < 0 ? null : v); pulsa('nums', v => op.n = v); pulsa('vels', v => op.vel = v); pulsa('mapas', v => op.mapa = MAPAS_MENU[v][1]); pulsa('estilos', v => op.estilo = ESTILOS[v]);
 $('salir').onclick = () => { if (G?.fin || confirm('¿Dejar esta partida?')) location.reload(); };
-function mesa(mapa, estilo = 'Original') {
-  $('inicio').hidden = true; $('mesa').hidden = false; scrollTo(0, 0); R.ponMapa(mapa, $('city'), estilo); $('cred').hidden = mapa === 'inventada';
+function mesa(mapa, estilo = 'Original', fuegos = null) {   // fuegos: semilla visual de los incendios, aparte de la del motor
+  $('inicio').hidden = true; $('mesa').hidden = false; scrollTo(0, 0); R.ponMapa(mapa, $('city'), estilo, fuegos); $('cred').hidden = mapa === 'inventada';
   $('map').style.setProperty('--bx', R.BASE[0] + '%'); $('map').style.setProperty('--by', R.BASE[1] + '%'); encuadra();
 }
 if (!RED) $('jugar').onclick = async () => {
@@ -496,7 +496,7 @@ if (!RED) $('jugar').onclick = async () => {
   const semilla = +new URLSearchParams(location.search).get('semilla') || Date.now();
   G = A.nueva({ n: op.n, yo: YO, oficioYo: op.of, semilla }); yo = G.jug[YO];
   G.suceso = A.SUCESOS[9]; window.PARTIDA = G;
-  mesa(op.mapa, op.estilo); await EV.inicio();
+  mesa(op.mapa, op.estilo, Math.floor(Math.random() * 2 ** 32)); await EV.inicio();
   motorUI = { ev: (t, d) => EV[t]?.(d), pide: (p, t, ...x) => { corte = false; return PIDE[t](p, ...x); }, vivo: enVivo, corta: () => { corte = true; cur?.fin(null); setTimeout(() => { corte = false; }, 0); } };
   await A.jugar(G, motorUI);
 };
@@ -541,7 +541,7 @@ async function enRed() {
       sala = m; if (m.estado === 'espera') lobby(); else if (gid == null) aviso('Hay una partida en marcha. Entrando…');
       return;
     }
-    if (gid == null) { gid = m.gid; YO = m.yo; mesa(sala?.mapa || 'barrio', sala?.estilo || 'Original'); }
+    if (gid == null) { gid = m.gid; YO = m.yo; mesa(sala?.mapa || 'barrio', sala?.estilo || 'Original', sala?.fuegos); }
     if (m.gid !== gid) return location.reload();
     G = m.v; yo = G.jug[YO]; window.PARTIDA = G; clearTimeout(quieto);
     if (!$('ops').querySelector('button')) $('ops').innerHTML = '';

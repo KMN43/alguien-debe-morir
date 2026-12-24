@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Incendios por semilla · Alguien debe morir</title><link rel="icon" href="data:,">
+<script src="../../juego/estilo.js"></script><script src="../../juego/fuente.js"></script>
+<!-- Prototipo: cada partida, otros incendios y humos. Usa el juego/mapa.js de verdad y un mapa de prueba
+     (prototipos/mapa-capas/mapas/las-fuentes/juego-luz.js, fuera de git) -->
+<style>
+:root{color-scheme:dark;--tinta:#231a16;--tinta2:#3b2d25;--crema:#f2e7cc;--arena:#c8b27a;--arena2:#9c8a64;--amarillo:#f2c14e;--rojo:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;padding:16px;max-width:1360px;background:#171210;color:var(--crema);font:20px/30px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+h1{margin:0;font-size:30px;line-height:40px;font-weight:400}h2{margin:16px 0 4px;font-size:20px;font-weight:400;color:var(--arena)}p{margin:0;color:var(--arena)}
+canvas{display:block;width:100%;image-rendering:pixelated;background:#000}
+#marco{overflow:auto}#marco.cerca canvas{width:2664px;max-width:none}
+.fila{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button{font:inherit;color:var(--crema);background:var(--tinta);border:2px solid var(--arena2);min-height:44px;padding:4px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta)}button.r{background:var(--rojo);border-color:var(--crema)}
+button:focus-visible{outline:2px solid var(--amarillo);outline-offset:3px}
+.cuatro{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.cuatro button{padding:0;text-align:left}.cuatro span{display:block;padding:4px 8px}
+@media(max-width:600px){.cuatro{grid-template-columns:1fr}}
+</style></head><body>
+<h1>Cada partida, otros incendios</h1>
+<div class="fila"><button class="r" id="otra">Otra partida</button><button id="hoy">El mapa de ahora</button><button id="luz"></button><button id="cerca" aria-pressed="false">De cerca</button></div>
+<div id="marco"><canvas id="mapa"></canvas></div><p id="info"></p>
+<h2>Cómo se mueve el fuego</h2><div class="fila" id="efectos"></div><p id="que"></p>
+<h2>Cuánto se mueve</h2><div class="fila" id="fuerzas"></div>
+<h2>Tonos de la luz</h2><div class="fila" id="tonos"></div>
+<h2>Trama</h2><div class="fila" id="tramas"></div>
+<h2>Cuánto cambia</h2><div class="fila" id="rangos"></div>
+<h2>Estilo</h2><div class="fila" id="estilos"></div>
+<h2>Cuatro partidas seguidas, de noche</h2><div class="cuatro" id="cuatro"></div>
+<script src="../mapa-capas/mapas/las-fuentes/juego-luz.js"></script>
+<script>
+const $ = i => document.getElementById(i), M = window.MAPA_LUZ;
+const RANGOS = { Poco: { min: .8, max: 1.2 }, Medio: { min: .6, max: 1.4 }, Mucho: { min: .3, max: 1.8 } };
+const TONOS = { 'Lisa, como ahora': 0, 'Seis': 6, 'Cuatro': 4, 'Tres': 3 }, TRAMAS = { 'Sin trama': 0, 'Poca': .6, 'Mucha': 1 };
+const EFECTOS = { respira: ['Respira', 'cada fuego palpita a su ritmo, los grandes más despacio'], sombras: ['Sombras', 'la llama se pasea y los rayos entre calles bailan'], rafagas: ['Ráfagas', 'el viento aviva los fuegos al cruzar el mapa'], derrumbes: ['Derrumbes', 'a veces cede un techo: fogonazo y brasas'], color: ['Color', 'más amarillo cuando sube, más rojo cuando baja'] };
+const FUERZAS = { Suave: .5, Media: .8, Fuerte: 1.2 }, puestos = new Set(Object.keys(EFECTOS)); let fuerza = 'Media';
+function fuego() {
+  for (const k in EFECTOS) principal.FUEGO[k] = puestos.has(k) ? FUERZAS[fuerza] : 0;
+  $('efectos').replaceChildren(...Object.entries(EFECTOS).map(([k, [t]]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', puestos.has(k)); b.onclick = () => { puestos.has(k) ? puestos.delete(k) : puestos.add(k); fuego(); }; return b; }));
+  $('fuerzas').replaceChildren(...Object.keys(FUERZAS).map(t => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', t === fuerza); b.onclick = () => { fuerza = t; fuego(); }; return b; }));
+  $('que').textContent = puestos.size ? [...Object.keys(EFECTOS)].filter(k => puestos.has(k)).map(k => EFECTOS[k][0] + ': ' + EFECTOS[k][1]).join('. ') + '.' : 'Sin efectos: solo late el centro de cada fuego, como ahora.';
+}
+let tonos = 'Cuatro', trama = 'Poca';
+let semilla = 1, rango = 'Medio', estilo = 'Original', noche = true, fuente, turno = 0;
+const nueva = () => new Function('window', fuente + ';return window.Mapa')({});   // cada lienzo, su propio mapa.js
+let principal, chicos;
+const cuenta = s => { const i = principal.incendios(M, s, RANGOS[rango]); return [i.fuegos.length - 2, i.humo.filter(h => !h[3]).length]; };   // el gran incendio son tres focos juntos
+const centro = () => principal.incendios(M, semilla, RANGOS[rango]).fuegos[0];
+const margen = () => { const f = M.luz.fuegos.length, h = M.humo.filter(x => !x[3]).length, r = RANGOS[rango]; return `El gran incendio cambia entre ${M.luz.gran.length} monumentos. De ${Math.round(f * r.min) + 1} a ${Math.round(f * r.max) + 1} incendios y de ${Math.round(h * r.min)} a ${Math.round(h * r.max)} ruinas que humean`; };
+function botones(caja, lista, actual, pon) { caja.replaceChildren(...lista.map(t => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', t === actual()); b.onclick = () => { pon(t); pinta(); }; return b; })); }
+async function pinta() {
+  const yo = ++turno;
+  botones($('rangos'), Object.keys(RANGOS), () => rango, t => rango = t); botones($('estilos'), Object.keys(M.estilos), () => estilo, t => estilo = t);
+  botones($('tonos'), Object.keys(TONOS), () => tonos, t => tonos = t); botones($('tramas'), Object.keys(TRAMAS), () => trama, t => trama = t);
+  for (const m of [principal, ...chicos]) Object.assign(m.LUZ, { tonos: TONOS[tonos], trama: TRAMAS[trama] });
+  $('luz').textContent = noche ? 'Ver de día' : 'Ver de noche'; $('hoy').setAttribute('aria-pressed', semilla === null);
+  const [f, h] = cuenta(semilla); $('info').textContent = `${semilla === null ? 'El mapa de ahora' : 'Partida ' + semilla}: ${f} incendios, ${h} ruinas humeando. ${margen()}.`;
+  await principal.pon(M, $('mapa'), estilo, semilla, RANGOS[rango]); principal.noche(noche);
+  const s0 = semilla ?? 0; $('cuatro').replaceChildren();
+  for (let i = 0; i < 4; i++) {
+    const s = s0 + 1 + i, m = chicos[i], c = document.createElement('canvas'); await m.pon(M, c, estilo, s, RANGOS[rango]); m.quita(); if (yo !== turno) return;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.imagenNoche), M.ancho, M.alto), 0, 0);
+    const b = document.createElement('button'), t = document.createElement('span'), [a, r] = cuenta(s); t.textContent = `Partida ${s}: ${a} incendios, ${r} humos`; b.append(c, t);
+    b.onclick = () => { semilla = s; pinta(); scrollTo(0, 0); }; $('cuatro').append(b);
+  }
+}
+$('otra').onclick = () => { semilla = (semilla ?? 0) + 1; pinta(); }; $('hoy').onclick = () => { semilla = null; pinta(); };
+$('luz').onclick = () => { noche = !noche; principal.noche(noche); $('luz').textContent = noche ? 'Ver de día' : 'Ver de noche'; };
+$('cerca').onclick = () => { const c = $('marco').classList.toggle('cerca'); $('cerca').setAttribute('aria-pressed', c); if (c) { $('marco').scrollLeft = centro()[0] * 3 - $('marco').clientWidth / 2; } $('marco').style.height = c ? '70vh' : ''; $('marco').scrollTop = c ? centro()[1] * 3 - $('marco').clientHeight / 2 : 0; };
+(async () => { fuente = await (await fetch('../../juego/mapa.js', { cache: 'no-store' })).text(); principal = nueva(); chicos = [0, 1, 2, 3].map(nueva); principal.noche(true); fuego(); pinta(); })();
+</script></body></html>

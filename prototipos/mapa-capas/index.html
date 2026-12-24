@@ -570,8 +570,8 @@ function compone() {
         }
       }
     };
-    if (ON.fuego) for (const f of fuegos) alumbra(f.x, f.y, P.luz * Math.min(1.6, f.f), [1 * P.brillo, .55 * P.brillo, .2 * P.brillo], f.k);
-    if (ON.objetos) for (const f of focos) alumbra(f.x, f.y, P.foco * (f.muro ? .8 : 1), [.95 * P.focoF, .95 * P.focoF, .88 * P.focoF], -1);
+    if (ON.fuego && !sinLuces) for (const f of fuegos) alumbra(f.x, f.y, P.luz * Math.min(1.6, f.f), [1 * P.brillo, .55 * P.brillo, .2 * P.brillo], f.k);
+    if (ON.objetos && !sinLuces) for (const f of focos) alumbra(f.x, f.y, P.foco * (f.muro ? .8 : 1), [.95 * P.focoF, .95 * P.focoF, .88 * P.focoF], -1);
     for (let p = 0; p < W * H; p++) {
       if (!LR[p] && !LB[p]) continue; const q = p * 4;
       o[q] = Math.min(255, o[q] + (dia[q] * .9 + 50) * Math.min(1.4, LR[p])); o[q + 1] = Math.min(255, o[q + 1] + (dia[q + 1] * .9 + 40) * Math.min(1.4, LG[p])); o[q + 2] = Math.min(255, o[q + 2] + (dia[q + 2] * .9 + 30) * Math.min(1.4, LB[p]));
@@ -580,8 +580,8 @@ function compone() {
     if (P.halo > 0 && P.haloF > 0) {
       const ER = new Float32Array(W * H), EG = new Float32Array(W * H), EB = new Float32Array(W * H);
       const emite = (x, y, k, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const p = y * W + x; ER[p] += c[0] * k; EG[p] += c[1] * k; EB[p] += c[2] * k; };
-      if (ON.fuego) for (const f of fuegos) emite(f.x, f.y, 60 * Math.min(2.4, f.f) * P.brillo, [1, .5, .16]);
-      if (ON.objetos) for (const f of focos) emite(f.x, f.y, 45 * P.focoF, [.85, .9, 1]);
+      if (ON.fuego && !sinLuces) for (const f of fuegos) emite(f.x, f.y, 60 * Math.min(2.4, f.f) * P.brillo, [1, .5, .16]);
+      if (ON.objetos && !sinLuces) for (const f of focos) emite(f.x, f.y, 45 * P.focoF, [.85, .9, 1]);
       for (const p of ventanas) emite(p % W, p / W | 0, 2.2, [1, .7, .3]);
       const r = Math.max(1, Math.round(P.halo / 2));
       for (const E of [ER, EG, EB]) { borrosa(E, r); borrosa(E, r); borrosa(E, r); }
@@ -592,7 +592,7 @@ function compone() {
   base = o;
 }
 /* ---------- invierno ---------- */
-let NV = null, RUIDO_INV = null, forzarNieve = false;
+let NV = null, RUIDO_INV = null, forzarNieve = false, sinLuces = false;
 function invierno(o) {
   const clave = P.nGrano + ',' + semilla + ',' + W;
   if (RUIDO_INV?.clave !== clave) {   // dos ruidos de nubes: manchas grandes de nieve y grano fino del blanco
@@ -746,27 +746,75 @@ function texNiebla(esc) {
   return { esc, T, v: out };
 }
 /* para el juego: el mapa ya compuesto de día y de noche (sin lo animado) y dónde va lo animado.
+   La noche va sin la luz de fuegos ni focos: la suma juego/mapa.js al cargar, porque cada partida enciende fuegos distintos.
+   Para eso lleva el plano de luz (luz.plano, rojo + 256 · verde: 0 suelo, 1 tejado, 2 fachada, 3 + i tejado del edificio luz.arde[i]),
+   los edificios que pueden arder y las ruinas que pueden humear. El halo (0 por defecto) no se exporta.
    Lo guarda visor.py en mapas/<id>/juego.json; mapa-barrio/para-juego.py lo mete en juego/mapas.js */
+/* el gran incendio también cambia: hasta siete edificios señalados, los mayores y separados entre sí. El primero es el de siempre.
+   El mapa se exporta con todos en su estado natural y, de cada uno, un parche con su versión quemada (de día y de noche) */
+const GRANDES_JUEGO = 7, SEPARA = 90;
+function candidatosGran() {
+  const hoy = D.porK.get(fuegos.find(f => f.gran).k), n0 = b => b.d > P.uRuina ? 3 : b.d > P.uQuemado ? 2 : b.d > P.uRoto ? 1 : 0;
+  const focosDe = b => { const e = Math.max(2, n0(b)), rad = Math.min(7, Math.sqrt(b.a) / 9), y0 = b.y - (e === 2 ? b.n : 0); return [[0, 0, 1], [-rad, rad * .4, .7], [rad, -rad * .3, .7]].map(([dx, dy, s]) => ({ x: b.x + dx, y: y0 + dy, f: 2.3 * P.fTam * s, k: b.k, gran: true })); };
+  const vale = b => b.x > 24 && b.x < W - 24 && b.y > 24 && b.y < H - 24 && !refugios.some(r => r.b === b) && !fuegos.some(f => f.k === b.k)
+    && focosDe(b).every(f => zombis.every(([x, y]) => Math.hypot(f.x - x, f.y - y) > P.miedo));
+  const l = [hoy], cand = D.ed.filter(b => b.i && vale(b)).sort((a, b) => b.a - a.a).slice(0, 30);
+  for (const b of cand) if (l.length < GRANDES_JUEGO && l.every(o => Math.hypot(o.x - b.x, o.y - b.y) > SEPARA)) l.push(b);
+  return l.map(b => ({ b, antes: n0(b), quemado: Math.max(2, n0(b)), focos: focosDe(b), caja: null }));
+}
+function planoLuz(gran, otros) {
+  const r3 = v => Math.round(v * 1000) / 1000, dentro = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  const alto = b => b.y - (EST[b.k] === 2 ? b.n : 0), esGran = new Set(gran.map(g => g.b.k)), hoy = new Set(otros.map(f => f.k));
+  // pueden arder los quemados y las ruinas (en estos mapas casi todo lo dañado es ruina), sin hordas demasiado cerca: huyen del fuego
+  const arde = D.ed.filter(b => esGran.has(b.k) || hoy.has(b.k) || (EST[b.k] >= 2 && dentro(b.x, alto(b)) && zombis.every(([x, y]) => Math.hypot(b.x - x, alto(b) - y) > P.miedo)));
+  const n = new Map(arde.map((b, i) => [b.k, i])), a = new Uint8ClampedArray(W * H * 4);
+  for (let p = 0; p < W * H; p++) { const t = TS[p], i = n.get(KS[p]), v = t === 1 ? (i === undefined ? 1 : 3 + i) : t === 2 ? 2 : 0; a[p * 4] = v & 255; a[p * 4 + 1] = v >> 8; }
+  const fuego = f => [f.x, f.y, f.f, n.get(f.k)];
+  return { img: a, luz: { alcance: P.luz, brillo: P.brillo, fachada: P.fachada, foco: P.foco, focoF: P.focoF,
+    arde: arde.map(b => [r3(b.x), r3(alto(b))]), gran: gran.map(g => ({ fuegos: g.focos.map(fuego), caja: g.caja, apaga: g.apaga })),
+    fuegos: otros.map(fuego), focos: focos.map(f => [f.x, f.y, f.muro ? .8 : 1]),
+    ruinas: D.ed.filter(b => EST[b.k] === 3 && !hoy.has(b.k) && !esGran.has(b.k) && dentro(b.x, b.y)).map(b => [r3(b.x), r3(b.y)]) } };
+}
 function paraJuego() {
-  const png = a => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); im.data.set(a); for (let i = 3; i < a.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); return c.toDataURL('image/png'); };
+  const png = (a, w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h); im.data.set(a); for (let i = 3; i < a.length; i += 4) im.data[i] = 255; x.putImageData(im, 0, 0); return c.toDataURL('image/png'); };
   // de día el etalonaje es lo último que se pinta, así que basta el día sin etalonar (y el del atardecer de Óxido)
   // y el juego le aplica el color de cada paleta al cargar; de noche la luz va después del etalonaje: una imagen por paleta
   const n0 = noche, antes = { ...P }, estilos = {}, TONO = ['desat', 'contraste', 'oscurecer', 'tR', 'tG', 'tB', 'vineta', 'rojos']; let velas = [];
   const neutro = () => Object.assign(P, { desat: 0, contraste: 1, oscurecer: 0, tR: 1, tG: 1, tB: 1, vineta: 0, rojos: 0 });
-  Object.assign(P, PALETAS.Original); noche = false; compone(); dia = base; const diaBase = png(base);
-  Object.assign(P, PALETAS['Óxido']); neutro(); noche = false; compone(); const diaSol = png(base);
-  forzarNieve = true; Object.assign(P, PALETAS.Ceniza); neutro(); noche = false; compone(); const diaNieve = png(base); forzarNieve = false;
+  const fuegosHoy = fuegos, estHoy = EST.slice(), gran = candidatosGran(), otros = fuegos.filter(f => !f.gran), parches = {};
+  const pon = g => { for (const o of gran) EST[o.b.k] = o === g ? o.quemado : o.antes; fuegos = g ? g.focos.concat(otros) : otros; };
+  // compone una imagen sin gran incendio y las de cada candidato, y guarda dónde cambian
+  const imagen = nombre => {
+    pon(null); compone(); const limpia = base, v = ventanas; parches[nombre] = [];
+    for (const g of gran) {
+      pon(g); compone(); parches[nombre].push(base); let [x0, y0, x1, y1] = g.caja || [W, H, -1, -1];
+      for (let p = 0; p < W * H; p++) { const q = p * 4; if (base[q] !== limpia[q] || base[q + 1] !== limpia[q + 1] || base[q + 2] !== limpia[q + 2]) { const x = p % W, y = p / W | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+      g.caja = [x0, y0, x1, y1];
+      if (noche) { const s = new Set(ventanas); g.apaga = v.flatMap((p, i) => s.has(p) ? [] : [i]); }
+    }
+    pon(null); base = limpia; ventanas = v; return png(limpia);
+  };
+  Object.assign(P, PALETAS.Original); noche = false; const diaBase = imagen('dia');
+  Object.assign(P, PALETAS['Óxido']); neutro(); const diaSol = imagen('diaSol');
+  forzarNieve = true; Object.assign(P, PALETAS.Ceniza); neutro(); const diaNieve = imagen('diaNieve'); forzarNieve = false;
   for (const [nombre, pal] of Object.entries(PALETAS)) {
     Object.assign(P, pal);
-    noche = false; compone(); dia = base;
-    noche = true; compone(); const n = png(base); velas = ventanas.map(p => [p % W, p / W | 0]);
+    noche = sinLuces = true; const n = imagen(nombre); noche = sinLuces = false; velas = ventanas.map(p => [p % W, p / W | 0]);
     const tonoP = {}; for (const k of TONO) tonoP[k] = P[k];
     const nieva = nombre === 'Ceniza' && P.nieve > 0;
     estilos[nombre] = { sol: P.sol > 0 ? 1 : 0, nieve: nieva ? 1 : 0, nevada: nieva ? P.nevada : 0, nVel: P.nVel, nViento: P.nViento, noche: n, tono: tonoP, niebla: P.niebla, nieblaEsc: P.nieblaEsc, nieblaVel: P.nieblaVel, nieblaTono: P.nieblaTono };
   }
-  Object.assign(P, antes); noche = n0; recompone();
+  // los parches, en una tira por imagen: caja = [x, y, ancho, alto, x en la tira]
+  let ancho = 0, alto = 1; for (const g of gran) { const [x0, y0, x1, y1] = g.caja, w = Math.max(0, x1 - x0 + 1), h = Math.max(0, y1 - y0 + 1); g.caja = [x0, y0, w, h, ancho]; ancho += w; alto = Math.max(alto, h); }
+  for (const [nombre, l] of Object.entries(parches)) {
+    const t = new Uint8ClampedArray(ancho * alto * 4);
+    gran.forEach((g, i) => { const [x, y, w, h, tx] = g.caja; for (let j = 0; j < h; j++) t.set(l[i].subarray(((y + j) * W + x) * 4, ((y + j) * W + x + w) * 4), (j * ancho + tx) * 4); });
+    parches[nombre] = png(t, ancho, alto);
+  }
+  const { img, luz } = planoLuz(gran, otros); luz.plano = png(img); luz.parches = { ancho, alto, ...parches };
+  EST.set(estHoy); fuegos = fuegosHoy; Object.assign(P, antes); noche = n0; recompone();
   const r1 = v => Math.round(v * 10) / 10;
-  return { mapa, w: W, h: H, dia: diaBase, diaSol, diaNieve, estilos, humo: fuentes.map(f => [r1(f.x), r1(f.y), r1(f.f), f.fuego ? 1 : 0]), fuegos: fuegos.map(f => [r1(f.x), r1(f.y), r1(f.f)]), velas, focos: focos.map(f => [r1(f.x), r1(f.y)]) };
+  return { mapa, w: W, h: H, luz, dia: diaBase, diaSol, diaNieve, estilos, humo: fuentes.map(f => [r1(f.x), r1(f.y), r1(f.f), f.fuego ? 1 : 0]), fuegos: fuegos.map(f => [r1(f.x), r1(f.y), r1(f.f)]), velas, focos: focos.map(f => [r1(f.x), r1(f.y)]) };
 }
 let dia = null;
 function recompone() { const n = noche; noche = false; compone(); dia = base; noche = n; if (noche) compone(); }
