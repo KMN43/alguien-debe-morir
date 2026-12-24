@@ -15,3 +15,17 @@ Para jugar, abre `http://kosmodrom.local:8841/`. Si algún móvil no entiende lo
 - **Uptime Kuma**: vigila `http://kosmodrom.local:8841/salud` (o la IP).
 - **Límite de memoria**: si `docker compose up` avisa de que el kernel no admite límites de memoria, manda el de Node (128 MB), que va en el Dockerfile. No hace falta tocar nada.
 - **Parar**: `docker compose down`.
+
+## Abrirlo a internet: alguiendebemorir.com
+
+1. **Cloudflare**: crea un túnel (tipo Cloudflared) llamado `kosmodrom` y copia solo la clave larga que empieza por `eyJ` del comando que enseña. No ejecutes ese comando.
+2. **Cloudflare**, en el mismo túnel, nombre público: dominio `alguiendebemorir.com`, sin subdominio ni ruta; servicio `HTTP`, `juego:8841`.
+3. **PC**: `scp pi/poner-clave.sh jorge@kosmodrom.local:servicios/alguien-debe-morir/`.
+4. **PC**: copia en Cloudflare el comando de instalar (sin ejecutarlo) y lanza en PowerShell, que pasa la clave a la Pi sin enseñarla y enciende el túnel:
+
+       Get-Clipboard -Raw | ssh jorge@kosmodrom.local "sh servicios/alguien-debe-morir/poner-clave.sh"
+
+5. Prueba con un móvil sin wifi.
+
+- **Cerrarlo**: `docker compose stop tunel`. En casa sigue funcionando por la IP.
+- La clave es como una contraseña: ni en git ni en un chat. Si se escapa, se cambia en Cloudflare.

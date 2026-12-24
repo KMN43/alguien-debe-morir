@@ -23,6 +23,20 @@ Estado a 19-12-2026. Última versión publicada: **0.1.7**.
 
 Orden recomendado: **4 y 6 juntas** (las dos tocan las marcas de «listo» y la pantalla de cada fase), luego 3.
 
+## Plan: jugar en local o en red (24-12-2026)
+
+Al crear partida se podrá elegir: **en local** (la sala en tu móvil o PC, por el mismo wifi, como ahora) o **en red** (la sala en la Pi, con código de 4 letras y QR, cada uno desde donde esté). Quien se une no elige: escanea el QR o escribe el código.
+
+| Paso | Qué | Estado |
+|---|---|---|
+| 1 | Instalar el servidor en la Pi kosmodrom siguiendo `pi/LEEME.md` y jugar una partida en casa con móviles reales | **Instalado el 24-12-2026** en `http://192.168.1.85:8841/`; 30 salas de prueba a la vez, 118 MB. Falta la partida en casa con móviles reales |
+| 2 | Jugar desde fuera: dominio `alguiendebemorir.com` (comprado el 24-12-2026 en Hostinger; ya gestionado por Cloudflare), túnel de Cloudflare con `cloudflared` en `pi/compose.yml`, `URL_PUBLICA` con el dominio, límite de intentos por persona (crear salas y probar códigos) y prueba con datos móviles | **En marcha desde el 24-12-2026** en `https://alguiendebemorir.com` (túnel `kosmodrom`, límite de intentos). Falta la partida con datos móviles |
+| 3 | Los dos modos en la portada de las apps de Android y Windows, con hueco para el código y aviso si el servidor no responde. Antes, variantes de la portada para elegir | Pendiente, necesita la dirección del 2 |
+| 4 | Probar las apps en móviles reales y publicarlas, solo cuando Jorge lo confirme | Pendiente, después del 3 |
+
+- La clave del túnel va solo en el `.env` de la Pi, nunca en git.
+- Las apps comparten `sala.js`, `pantalla.js` y `motor.js` con el servidor y no se han probado desde el commit `d57a5f9`.
+
 ## Hecho sin publicar todavía
 
 - **Animaciones finales**: huida B y caída A en la pantalla final.

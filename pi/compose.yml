@@ -10,8 +10,24 @@ services:
     environment:
       URL_PUBLICA: ${URL_PUBLICA:?Falta la dirección para el QR en .env, por ejemplo URL_PUBLICA=http://kosmodrom.local:8841/}
       MAX_SALAS: ${MAX_SALAS:-30}
+      TRAS_CLOUDFLARE: "1"
       CADUCA_MIN: ${CADUCA_MIN:-15}
     mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: { driver: json-file, options: { max-size: 1m, max-file: "2" } }
+
+  # El túnel solo arranca con COMPOSE_PROFILES=tunel en .env. En Cloudflare, el servicio es http://juego:8841
+  tunel:
+    profiles: [tunel]
+    image: cloudflare/cloudflared:latest
+    container_name: alguien-debe-morir-tunel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [juego]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

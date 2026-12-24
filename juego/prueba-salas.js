@@ -35,13 +35,13 @@ async function motor() {
 
 /* ---------- 2. salas ---------- */
 const agente = new http.Agent({ keepAlive: true, maxSockets: 100 });
-const pide = (base, ruta, b, metodo = 'POST') => new Promise((ok, no) => {
-  const q = http.request(base + ruta, { method: metodo, agent: agente }, r => { let s = ''; r.setEncoding('utf8').on('data', c => s += c).on('end', () => { let j = null; try { j = JSON.parse(s); } catch {} ok({ estado: r.statusCode, j }); }); });
+const pide = (base, ruta, b, metodo = 'POST', ip = '10.0.0.1') => new Promise((ok, no) => {
+  const q = http.request(base + ruta, { method: metodo, agent: agente, headers: { 'cf-connecting-ip': ip } }, r => { let s = ''; r.setEncoding('utf8').on('data', c => s += c).on('end', () => { let j = null; try { j = JSON.parse(s); } catch {} ok({ estado: r.statusCode, j }); }); });
   q.on('error', no); q.end(metodo === 'POST' ? JSON.stringify(b ?? {}) : undefined);
 });
 const salud = async base => (await pide(base, 'salud', null, 'GET')).j;
 const levanta = env => new Promise((ok, no) => {
-  const p = fork(__dirname + '/servidor.js', ['--local'], { env: { ...process.env, URL_PUBLICA: '', PUERTO: '0', ...env }, execArgv: ['--max-old-space-size=128'], silent: true });
+  const p = fork(__dirname + '/servidor.js', ['--local'], { env: { ...process.env, URL_PUBLICA: '', PUERTO: '0', TRAS_CLOUDFLARE: '1', ...env }, execArgv: ['--max-old-space-size=128'], silent: true });
   p.stderr.on('data', d => mal('servidor: ' + String(d).trim().slice(0, 300))); p.on('exit', c => { if (c) mal('el servidor se ha caído'); });
   p.on('message', m => ok({ p, base: `http://127.0.0.1:${m.puerto}/` })); p.on('error', no);
 });
@@ -79,7 +79,7 @@ function movil(base, S, yo, t, vuelve = false) {
 async function salas(base) {
   const antes = (await salud(base)).memoriaMB, todas = [];
   await Promise.all(Array.from({ length: N }, async (_, i) => {
-    const { s: cod, error } = (await pide(base, 'api/crear')).j; if (!cod) throw Error(error);
+    const { s: cod, error } = (await pide(base, 'api/crear', null, 'POST', '10.1.0.' + i)).j; if (!cod) throw Error(error);
     /* cada sala, distinta de sus vecinas: personas, oficios, jugadores, mapa y estilo */
     const g = 1 + i % 4, S = { cod, n: Math.max(3, g) + i % 3, of: Array.from({ length: g }, (_, k) => (i + k) % 6), mapa: ['barrio', 'el-gancho', 'actur', 'inventada'][(i >> 1) % 4], estilo: ['Original', 'Ceniza', 'Óxido', 'Enfermizo'][(i >> 2) % 4], m: [] };
     for (const [k, of] of S.of.entries()) S.m.push(await movil(base, S, k, (await pide(base, 'api/unirse', { s: cod, of })).j.t));
@@ -131,7 +131,17 @@ async function limites() {
   await crudo('GET // HTTP/1.1\r\nHost: x\r\n\r\n'); await crudo('GET /%zz HTTP/1.1\r\nHost: x\r\n\r\n');
   for (const r of ['__proto__', 'constructor', 'hola', 'resp']) await pide(base, 'api/' + r, null);
   await pide(base, 'api/estado', { s: { a: 1 } }); if (!(await salud(base)).ok) mal('no responde');
-  p.kill(); console.log('Límites: máximo, caducidad, dirección pública y peticiones rotas');
+  /* el límite es de cada uno: quien se pasa se frena, y los demás no lo notan */
+  const { p: p2, base: b2 } = await levanta({ MAX_CREAR: '3', MAX_FALLOS: '5' }), malo = '10.9.9.9', d = (r, b, ip) => pide(b2, 'api/' + r, b, 'POST', ip).then(x => x.j);
+  const suya = (await d('crear', null, malo)).s, ficha = (await d('unirse', { s: suya }, malo)).t; await d('crear', null, malo); await d('crear', null, malo);
+  if ((await d('crear', null, malo)).s) mal('crea salas sin límite');
+  const otra = (await d('crear')).s; if (!otra) mal('el límite de uno frena a otro');
+  for (let i = 0; i < 5; i++) await d('estado', { s: 'AAA' + i }, malo);
+  if ((await d('estado', { s: otra }, malo)).gente || (await pide(b2, otra, null, 'GET', malo)).estado !== 429) mal('se pueden probar códigos sin límite');
+  if (!(await d('hola', { s: suya, t: ficha }, malo)).ok) mal('se frena a quien ya está jugando');
+  if (!(await d('estado', { s: otra })).gente) mal('los fallos de uno frenan a otro');
+  p2.kill();
+  p.kill(); console.log('Límites: máximo, intentos por persona, caducidad, dirección pública y peticiones rotas');
 }
 
 (async () => {

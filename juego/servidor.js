@@ -7,6 +7,9 @@
      PUERTO        8841
      MAX_SALAS     30 salas a la vez
      CADUCA_MIN    15 minutos sin nadie conectado y la sala se borra
+     MAX_CREAR     10 salas nuevas por persona (por IP) cada 10 minutos
+     MAX_FALLOS    30 códigos equivocados por persona cada 10 minutos
+     TRAS_CLOUDFLARE=1  la IP de cada uno la dice el túnel de Cloudflare
    Las partidas y los bots corren aquí; a cada móvil solo le llega lo que su jugador puede ver. Sin dependencias. */
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib'), crypto = require('crypto'), { exec } = require('child_process');
 const A = require('./motor.js'), crearSala = require('./sala.js'), qrcode = require('./qrcode.js');
@@ -14,6 +17,7 @@ const A = require('./motor.js'), crearSala = require('./sala.js'), qrcode = requ
 const numero = (n, x) => { const v = process.env[n] ? +process.env[n] : x; if (!(v >= 0)) sal(`${n} tiene que ser un número`); return v; };
 const sal = m => { console.error(m); process.exit(1); };
 const PUERTO = numero('PUERTO', 8841), MAX_SALAS = numero('MAX_SALAS', 30), CADUCA = numero('CADUCA_MIN', 15) * 60000;
+const MAX_CREAR = numero('MAX_CREAR', 10), MAX_FALLOS = numero('MAX_FALLOS', 30), MAX_CANALES = 30;
 const LOCAL = process.argv.includes('--local'), DIR = __dirname;
 const PUBLICA = process.argv.find(a => a.startsWith('--url='))?.slice(6) || process.env.URL_PUBLICA || '';
 const URL_RED = PUBLICA ? direccion(PUBLICA) : `http://${LOCAL ? 'localhost' : ipCasa()}:${PUERTO}/`;
@@ -41,9 +45,26 @@ function crear() {
 /* sin ningún móvil conectado empieza la cuenta atrás; al volver alguien, se para */
 function vacia(x) { clearTimeout(x.adios); x.adios = setTimeout(() => salas.delete(x.cod), CADUCA); }
 
+/* ---------- límite por persona: que nadie llene las salas ni pruebe códigos hasta acertar ---------- */
+const VENTANA = 600000, gastos = new Map(); // ip -> { crear, fallos, hasta }
+function gasto(req) {
+  let ip = process.env.TRAS_CLOUDFLARE === '1' && req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '';
+  if (ip.includes(':') && !ip.includes('.')) ip = ip.split(':').slice(0, 4).join(':'); // en IPv6 cada casa tiene un bloque entero
+  let g = gastos.get(ip); if (!g || g.hasta < Date.now()) gastos.set(ip, g = { crear: 0, fallos: 0, hasta: Date.now() + VENTANA });
+  return g;
+}
+setInterval(() => { for (const [ip, g] of gastos) if (g.hasta < Date.now()) gastos.delete(ip); }, VENTANA).unref();
+const FRENO = 'Demasiados intentos seguidos. Espera diez minutos y vuelve a probar.';
+/* la sala de ese código, o { freno } si esa persona ha fallado demasiado: ni acertando se le dice. Quien ya está dentro (su ficha vale) no se frena */
+function prueba(req, cod, t) {
+  const g = gasto(req), x = busca(cod); if (x && t && x.sala.api('hola', { t }).ok) return x;
+  if (g.fallos >= MAX_FALLOS) return { freno: true };
+  if (!x) g.fallos++; return x;
+}
+
 function eventos(req, res, u) {
-  const x = busca(u.searchParams.get('s')), t = u.searchParams.get('t');
-  if (!x || !x.sala.api('hola', { t }).ok) { res.writeHead(404); return res.end(); }
+  const t = u.searchParams.get('t'), x = prueba(req, u.searchParams.get('s'), t);
+  if (!x || x.freno || x.canales >= MAX_CANALES || !x.sala.api('hola', { t }).ok) { res.writeHead(404); return res.end(); }
   /* x-accel-buffering: que un proxy inverso no retenga los avisos */
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
   x.canales++; clearTimeout(x.adios);
@@ -51,9 +72,9 @@ function eventos(req, res, u) {
   res.on('close', () => { clearInterval(latido); x.sala.cierra(res); if (!--x.canales) vacia(x); });
   x.sala.conecta(res, t, +(req.headers['last-event-id'] ?? -1));
 }
-function api(ruta, b) {
-  if (ruta === 'crear') { const x = crear(); return x ? { s: x.cod } : { error: 'Ahora mismo no caben más salas. Prueba dentro de un rato.' }; }
-  const x = busca(b.s); if (!x) return { ok: false, caducada: true, error: 'Esa sala ya no existe.' };
+function api(req, ruta, b) {
+  if (ruta === 'crear') { const g = gasto(req); if (g.crear >= MAX_CREAR) return { error: FRENO }; const x = crear(); if (x) g.crear++; return x ? { s: x.cod } : { error: 'Ahora mismo no caben más salas. Prueba dentro de un rato.' }; }
+  const x = prueba(req, b.s, b.t); if (x?.freno) return { ok: false, error: FRENO }; if (!x) return { ok: false, caducada: true, error: 'Esa sala ya no existe.' };
   return x.sala.api(ruta, b);
 }
 
@@ -105,7 +126,7 @@ function atiende(req, res) {
     let cuerpo = ''; req.on('data', c => { cuerpo += c; if (cuerpo.length > 1e5) req.destroy(); });
     return req.on('end', () => {
       let b = null, r; try { b = JSON.parse(cuerpo || '{}'); } catch {}
-      try { r = api(ruta.slice(5), b && typeof b === 'object' ? b : {}); } catch (e) { console.error(e); r = { error: 'fallo' }; }
+      try { r = api(req, ruta.slice(5), b && typeof b === 'object' ? b : {}); } catch (e) { console.error(e); r = { error: 'fallo' }; }
       res.writeHead(r == null ? 404 : 200, { 'content-type': 'application/json' }); res.end(JSON.stringify(r ?? { error: 'no existe' }));
     });
   }
@@ -114,7 +135,7 @@ function atiende(req, res) {
   if (ruta === '/') return pagina(res, portada());
   if (ruta === '/qr' && !u.searchParams.has('s')) return pagina(res, paginaCrear());
   const cod = ruta === '/qr' ? u.searchParams.get('s') : /^\/([a-z]{4})$/i.exec(ruta)?.[1];
-  if (cod != null) { const x = busca(cod); return x ? pagina(res, ruta === '/qr' ? paginaQR(x) : juego(x)) : pagina(res, portada('Esa sala no existe o ha caducado.'), 404); }
+  if (cod != null) { const x = prueba(req, cod); if (x?.freno) return pagina(res, portada(FRENO), 429); return x ? pagina(res, ruta === '/qr' ? paginaQR(x) : juego(x)) : pagina(res, portada('Esa sala no existe o ha caducado.'), 404); }
   if (ARCHIVOS.includes(ruta.slice(1))) return archivo(req, res, ruta.slice(1));
   res.writeHead(404); res.end('No existe');
 }
