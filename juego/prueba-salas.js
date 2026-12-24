@@ -121,7 +121,9 @@ async function limites() {
   const po = await w(''), no = await w('ZZZZ'), tu = await w('tutorial'), im = await w('web/jorge.png'), ma = await w('mapa/actur-ceniza.json');
   if (po.e !== 200 || !po.c.includes('id="mapas"') || po.c.includes('role="alert"')) mal('la portada no sale bien');
   if (no.e !== 404 || !no.c.includes('role="alert"')) mal('una sala que no existe no avisa en la portada');
-  if (!tu.c.includes('tutorial.js') || tu.c.includes('src="mapas.js"')) mal('el tutorial no se sirve bien');
+  if (!tu.c.includes('tutorial.js') || /src="[^"]*mapas\.js/.test(tu.c)) mal('el tutorial no se sirve bien');
+  /* todo archivo propio va con su versión: Cloudflare hace guardar los demás 4 horas */
+  const ju = await w(a.s); for (const [n, x] of Object.entries({ portada: po, tutorial: tu, juego: ju, crear: await w('qr') })) { const sin = x.c.match(/(src|href)="[^"]+\.(js|css|png|webp|svg)"/g); if (sin || !/\?v=\w+/.test(x.c)) mal(`${n}: archivos sin versión ${sin}`); }
   if (im.t !== 'image/png') mal('las imágenes no llevan su tipo');
   if (ma.e !== 200 || Object.keys(JSON.parse(ma.c).estilos).join() !== 'Ceniza' || !JSON.parse(ma.c).diaNieve) mal('el mapa suelto no trae su modo');
   if ((await w('mapa/nada.json')).e !== 404 || (await w('web/..%2fservidor.js')).e === 200) mal('se sirve lo que no se debe');

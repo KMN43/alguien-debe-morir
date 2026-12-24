@@ -18,7 +18,7 @@
     $('oe').innerHTML = MODOS.map(([, n], i) => `<button class="b" data-i="${i}" aria-pressed="${i === e}">${n}</button>`).join('');
     $('lienzo').setAttribute('aria-label', `Mapa de ${MAPAS[m][1]}, modo ${MODOS[e][1]}`);
   };
-  const carga = () => motor ||= new Promise((ok, mal) => { const s = document.createElement('script'); s.src = '/mapa.js'; s.onload = ok; s.onerror = () => { motor = null; s.remove(); mal(); }; document.head.append(s); });
+  const carga = () => motor ||= new Promise((ok, mal) => { const s = document.createElement('script'); s.src = window.VERSION['mapa.js']; s.onload = ok; s.onerror = () => { motor = null; s.remove(); mal(); }; document.head.append(s); });
   async function pon() {
     const mio = ++turno, k = MAPAS[m][0] + '-' + MODOS[e][0], aviso = $('carga');
     const t = setTimeout(() => { if (mio === turno) { aviso.textContent = 'Cargando el mapa…'; aviso.hidden = false; } }, 250);

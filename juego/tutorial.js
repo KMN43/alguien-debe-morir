@@ -201,6 +201,6 @@ root.TUTORIAL = ({ EV, PIDE, mesa, enVivo, corta, pon, pinta, mapa }) => {
     await juega(G, { jugador, ev, vivo: enVivo, corta });
   })();
   /* el sonido pesa: llega mientras se lee la presentación */
-  const mete = (f, luego) => { const s = document.createElement('script'); s.src = f; if (luego) s.onload = luego; document.head.append(s); }; mete('sonido-datos.js', () => mete('sonido.js'));
+  const mete = (f, luego) => { const s = document.createElement('script'); s.src = window.VERSION?.[f] || f; if (luego) s.onload = luego; document.head.append(s); }; mete('sonido-datos.js', () => mete('sonido.js'));
 };
 })(typeof window !== 'undefined' ? window : globalThis);

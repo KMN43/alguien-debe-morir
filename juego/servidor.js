@@ -115,7 +115,12 @@ function mapa(nombre) {
 }
 
 /* ---------- páginas ---------- */
-const pagina = (res, html, estado = 200) => { res.writeHead(estado, { 'content-type': HTML, 'cache-control': 'no-store' }); res.end(html); };
+/* Cloudflare hace que los navegadores guarden los archivos 4 horas sin preguntar, diga lo que diga cache-control. Por eso cada
+   página los pide con su versión (?v=): si uno cambia, cambia su dirección. VERSION es para los que se cargan desde un script */
+const conVersion = f => `/${f}?v=${comprimido(f).etag.replace(/\W/g, '')}`;
+const versiones = html => html.replace(/\b(src|href)="\/?((?:web\/)?[\w-]+\.\w+)"/g, (m, a, f) => ARCHIVOS.includes(f) ? `${a}="${conVersion(f)}"` : m)
+  .replace('</title>', () => `</title><script>window.VERSION=${JSON.stringify(Object.fromEntries(['mapa.js', 'sonido.js', 'sonido-datos.js'].map(f => [f, conVersion(f)])))}</script>`);
+const pagina = (res, html, estado = 200) => { html = versiones(html); res.writeHead(estado, { 'content-type': HTML, 'cache-control': 'no-store' }); res.end(html); };
 const juego = x => fs.readFileSync(path.join(DIR, 'index.html'), 'utf8').replace('<script src="mapas.js"></script>', `<script>window.RED = true; window.SALA = '${x.cod}'</script>\n<script src="mapas.js"></script>`);
 const web = f => fs.readFileSync(path.join(DIR, 'web', f), 'utf8');
 /* el tutorial es el mismo juego con un guion: un solo mapa y el sonido después de empezar, para que cargue pronto */
