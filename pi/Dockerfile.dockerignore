@@ -1,0 +1,6 @@
+*
+!juego/*.js
+!juego/index.html
+juego/prueba*.js
+juego/barrio.js
+!juego/prueba-pareja.js

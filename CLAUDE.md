@@ -4,7 +4,9 @@ Juego de zombis con N-1 plazas: versión física y versión digital de prueba (s
 
 ## Comprobar los cambios
 - `node prueba.js 300`, `node prueba-red.js 300` y `node prueba-muertos.js` en `juego/`: reglas, que en pareja no se filtre nada privado y que un muerto que deja el móvil no atasque la partida.
-- En pantalla: servidor `alguien-debe-morir` del navegador integrado (puerto 8840) y, en la consola de `juego/index.html`, `await (await import('./prueba-pantalla.js')).default(semilla)`. Pareja: `node servidor.js --local` y `prueba-pareja.js` desde `http://localhost:8841/qr`.
+- En pantalla: servidor `alguien-debe-morir` del navegador integrado (puerto 8840) y, en la consola de `juego/index.html`, `await (await import('./prueba-pantalla.js')).default(semilla)`. Pareja: `node servidor.js --local` y `prueba-pareja.js` desde `http://localhost:8841/` (crea su sala).
+- Varias salas: `node prueba-salas.js 30` en `juego/` (que no se mezclen, memoria, máximo y caducidad); con una dirección detrás, contra ese servidor.
+- Docker para la Pi: `pi/` (pasos en `pi/LEEME.md`). En el PC: `docker build -f pi/Dockerfile -t alguien-debe-morir .`
 - Mirar cada cambio visual en móvil: `Ver como en el móvil.html` (o `?tactil` en la dirección para jugar a toques).
 - Después, `python empaquetar.py` regenera `Alguien debe morir.html`.
 - Terreno del juego bélico (`prototipos/belico/terreno/`, ver `sistema.md`): `python terreno.py [mapa]` y `node prueba.mjs [mapa]` (Pastriz por defecto, `las-fuentes`...); visor en `visor.html?mapa=<id>` (8840).
@@ -14,7 +16,7 @@ Juego de zombis con N-1 plazas: versión física y versión digital de prueba (s
 ## Lo que no se ve a simple vista
 - Pantalla del móvil: `medir()` en `pantalla.js` calcula el alto libre (ventana menos barras del sistema) y pone `compacto`/`mini` en la raíz; `cabePanel()` añade `lleno` y `votando` si el panel no cabe. Los estilos de esas clases están en `index.html`. Las medidas se ven al final de «Cómo se juega».
 - Un archivo nuevo en `juego/` hay que añadirlo a la lista de `servidor.js`, a `empaquetar.py`, a `app/build-www.mjs` y a `pc/build-www.mjs`.
-- La sala de red está en `juego/sala.js` y la usan los dos servidores: `servidor.js` (PC) y la app (`anfitrion.html` + `puente.js` + `ServidorSala.java`). Un cambio en la sala va ahí, no en los servidores.
+- La sala de red está en `juego/sala.js` y la usan los dos servidores: `servidor.js` (PC) y la app (`anfitrion.html` + `puente.js` + `ServidorSala.java`). Un cambio en la sala va ahí, no en los servidores. Solo `servidor.js` lleva varias salas (código de 4 letras, `window.SALA`); la app y el PC siguen con una.
 - Repositorio propio y local (`git init` aquí); el de BiblioScan, que es público, ignora esta carpeta. Ni claves en git.
 - Mapas del juego (`juego/mapas.js`, lo anima `juego/mapa.js`): Las Fuentes ('barrio'), El Gancho y Actur, cada uno en los cuatro estilos de paleta del visualizador (los elige quien crea la partida). Para rehacerlos: `python mapa-barrio/regenerar.py <id>` (capas y `sitios.json`, los ocho lugares), en el visualizador servido por `visor.py` (8850) `paraJuego()` y `fetch('/api/juego', {method:'POST', body: JSON.stringify(paraJuego())})` por cada mapa con los ajustes por defecto, y `python mapa-barrio/para-juego.py`. Con el panel del navegador oculto el mapa no se anima.
 - Mapa por capas de cualquier sitio: `python mapa-barrio/visor.py` (http://localhost:8850, servidor `mapa-visor`) busca en OpenStreetMap y genera con `mapa-barrio/generar.py`; reglas de capas en `mapa-barrio/capas.md`. Los mapas generados quedan en `prototipos/mapa-capas/mapas/`, fuera de git.

@@ -1,10 +1,12 @@
-/* Dos «móviles» juegan una partida en pareja pulsando al azar. Con servidor.js --local, en la consola de http://localhost:8841/qr:
+/* Dos «móviles» juegan una partida en pareja pulsando al azar. Con servidor.js --local, en la consola de http://localhost:8841/ (crea su propia sala):
    await (await import('/prueba-pareja.js')).default(4, true)   (jugadores, recargar a mitad) */
 export default async function (n = 4, recargar = false) {
-  await fetch('/api/terminar', { method: 'POST' });
+  /* servidor.js lleva varias salas y se crea una; el móvil anfitrión y la app de PC solo tienen la suya */
+  const { s } = await (await fetch('/api/crear', { method: 'POST', body: '{}' })).json();
+  if (!s) await fetch('/api/terminar', { method: 'POST' });
   const movil = async p => {
-    localStorage.removeItem('adm-t' + p); localStorage.adm = JSON.stringify({ of: null, vel: 400 });
-    const f = document.createElement('iframe'); f.style.cssText = 'width:420px;height:800px;border:2px solid'; f.src = '/?p=' + p; document.body.append(f);
+    localStorage.removeItem('adm-t' + p + (s ? '-' + s : '')); localStorage.adm = JSON.stringify({ of: null, vel: 400 });
+    const f = document.createElement('iframe'); f.style.cssText = 'width:420px;height:800px;border:2px solid'; f.src = '/' + (s || '') + '?p=' + p; document.body.append(f);
     await new Promise(r => f.onload = r); return f;
   };
   const espera = ms => new Promise(r => setTimeout(r, ms)), err = [];

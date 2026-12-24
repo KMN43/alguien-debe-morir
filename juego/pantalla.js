@@ -506,9 +506,9 @@ $('ayuda').innerHTML = `<div><h2>Cada ronda</h2><ol><li>De día usas cartas, acu
 /* ---------- en pareja: la partida corre en servidor.js; aquí solo se ve y se responde ---------- */
 let api;
 async function enRed() {
-  const clave = 'adm-t' + (new URLSearchParams(location.search).get('p') || '');
+  const s = window.SALA, clave = 'adm-t' + (new URLSearchParams(location.search).get('p') || '') + (s ? '-' + s : ''); // s: código de la sala, si el servidor lleva varias
   let t = localStorage[clave], sala = null, gid = null;
-  api = (r, b = {}) => fetch('/api/' + r, { method: 'POST', body: JSON.stringify({ t, ...b }) }).then(x => x.json()).catch(() => ({ error: 'Sin conexión con el anfitrión.' }));
+  api = (r, b = {}) => fetch('/api/' + r, { method: 'POST', body: JSON.stringify({ t, s, ...b }) }).then(x => x.json()).catch(() => ({ error: 'Sin conexión con el anfitrión.' }));
   const aviso = x => { $('sala').innerHTML = x; };
   $('salir').hidden = true; document.querySelector('#inicio .sub').textContent = 'Cada uno con su móvil. Los huecos los ocupan jugadores IA.';
   if (!t || !(await api('hola')).ok) { const r = await api('unirse', { of: op.of }); if (r.error) { $('ofis').innerHTML = ''; $('jugar').hidden = true; return aviso(r.error + ' <a href="">Reintentar</a>'); } t = localStorage[clave] = r.t; }
@@ -520,7 +520,7 @@ async function enRed() {
     $('mapas').innerHTML = '<h2>Mapa</h2>' + MAPAS_MENU.map(([x, v], i) => `<button data-v="${i}" style="width:auto;padding:0 14px" aria-pressed="${sala.mapa === v}" ${host ? '' : 'disabled'}>${x}</button>`).join('');
     pintaEstilos(sala.mapa, sala.estilo || 'Original', host);
     $('vels').innerHTML = '<h2>Ritmo</h2>' + [['Tranquilo', .7], ['Normal', 1], ['Rápido', 2.5]].map(([x, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${x}</button>`).join('') + '<span>Solo en este móvil.</span>';
-    aviso(`En la sala: ${sala.gente.map(h => (h.yo ? 'tú' : 'otra persona') + ` (${h.of == null ? 'al azar' : OFICIOS[h.of].n.toLowerCase()})${h.conectado ? '' : ', desconectada'}`).join(', ')}.${host ? '' : '<br>Empieza la partida quien entró primero.'}${sala.gente.some(h => !h.conectado) ? '<br>Quien esté desconectado al empezar se queda fuera.' : ''}`);
+    aviso(`${s ? `Sala <span style="color:#e0ae3c">${s}</span> · <a href="/qr?s=${s}" target="_blank">ver el QR</a><br>` : ''}En la sala: ${sala.gente.map(h => (h.yo ? 'tú' : 'otra persona') + ` (${h.of == null ? 'al azar' : OFICIOS[h.of].n.toLowerCase()})${h.conectado ? '' : ', desconectada'}`).join(', ')}.${host ? '' : '<br>Empieza la partida quien entró primero.'}${sala.gente.some(h => !h.conectado) ? '<br>Quien esté desconectado al empezar se queda fuera.' : ''}`);
     $('jugar').disabled = !host; $('jugar').textContent = host ? 'Empezar la partida' : 'Esperando a que empiece';
   };
   const cambia = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && !b.disabled && sala?.estado === 'espera') f(+b.dataset.v); }, true);
@@ -563,13 +563,13 @@ async function enRed() {
     if (cur) botones(); pinta();
   }
   async function bucle() { if (ocupado) return; ocupado = true; try { while (cola.length) await atiende(cola.shift()); } catch (e) { console.error(e); aviso('Algo ha fallado: ' + e.message); } ocupado = false; }
-  const es = new EventSource('/api/eventos?t=' + t);
+  const es = new EventSource('/api/eventos?t=' + t + (s ? '&s=' + s : ''));
   es.onmessage = e => { const m = JSON.parse(e.data);
     if (m.k === 'vivo') { if (m.gid === gid) enVivo(m.t, m.d); return; }
     if (m.k === 'cierra') { if (abierta?.seq === m.seq) { corte = true; cur?.fin(null); setTimeout(() => { corte = false; }, 0); } return; }
     if (m.lado && abierta) { lado(m); return; }
     cola.push(m); bucle(); };
-  es.onerror = () => { if (gid == null && !sala) aviso('Sin conexión con el anfitrión. Reintentando…'); };
+  es.onerror = () => { if (s && es.readyState === 2) return void setTimeout(() => location.reload(), 1500); /* la sala ya no está: al recargar, el servidor lo cuenta */ if (gid == null && !sala) aviso('Sin conexión con el anfitrión. Reintentando…'); };
 }
 window.SONIDO?.musica('menu'); // la otra versión de la música de día, hasta que empieza la partida
 if (RED) enRed(); else portada();

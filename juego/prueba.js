@@ -36,6 +36,14 @@ let fallos = 0, votos = 0, vacios = 0; const falla = (s, t) => { if (fallos++ < 
     const pc = x => Math.round(x / N * 100) + '%';
     console.log(`${n} jug. | ${Object.entries(fin).map(([k, v]) => k + ' ' + pc(v)).join(', ')} | noches ${(noches / N).toFixed(1)} (máx ${max}) | muertes ${(muertos / N).toFixed(1)} | correa hallada ${pc(correa)} | ganan: ${Object.entries(metas).map(([k, [a, b]]) => k + ' ' + Math.round(a / b * 100) + '%').join(', ')}`);
   }
+  /* quien pide gastar en la pelea más cartas de las que tiene solo ataca con las suyas, y se gastan */
+  for (let s = 1; s <= 200; s++) {
+    const G = A.nueva({ n: 3 + s % 4, humanos: [null, null], semilla: s }), debe = {}, gasto = p => p.mano.filter(c => A.CARTAS[c].t === 'gasto');
+    await A.jugar(G, {
+      pide(p, t, ...a) { if (t !== 'pelea') return A.IA[t](G, p, ...a); debe[p.i] = A.ataque(p, gasto(p)); return Array(5).fill(['molotov', 'adrenalina']).flat(); },
+      ev(t, d) { if (t !== 'pelea' || d.p.bot) return; if (d.at !== debe[d.p.i]) falla(s, `ataca con ${d.at} y sus cartas dan ${debe[d.p.i]}`); if (gasto(d.p).length) falla(s, 'no gasta lo que usa'); },
+    });
+  }
   if (vacios / votos > 0.05) falla('IA', `vota en grupo a lugares casi vacíos en el ${(vacios / votos * 100).toFixed(0)} % de las rondas`);
   console.log(fallos ? fallos + ' FALLOS' : 'Reglas: todo bien'); process.exit(fallos ? 1 : 0);
 })();

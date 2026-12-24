@@ -410,7 +410,7 @@ async function jugar(G, ui) {
     G.fase = 'saqueo';
     for (const i of G.fuera) {
       const p = G.jug[i]; if (!p.vivo) continue;
-      const gasto = (await pide(p, 'pelea')).filter(c => CARTAS[c].t === 'gasto'), at = ataque(p, gasto); gasto.forEach(c => quita(p, c));
+      /* solo cuentan las cartas que de verdad salen de su mano */ const gasto = (await pide(p, 'pelea')).filter(c => CARTAS[c].t === 'gasto' && quita(p, c)), at = ataque(p, gasto);
       const d = d6(G), z = Math.max(1, d + LUGARES[G.lugar].peligro + AJUSTES.extraZombie(G.noche) + calle(G) - (p.mano.includes('linterna') ? 1 : 0));
       await ev('pelea', { p, d, z, at });
       if (z > at) await herir(p, 'calle');

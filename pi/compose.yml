@@ -1,0 +1,18 @@
+# ~/servicios/alguien-debe-morir/compose.yml en kosmodrom. La dirección va en el archivo .env (ver LEEME.md)
+services:
+  juego:
+    build: .
+    image: alguien-debe-morir
+    container_name: alguien-debe-morir
+    restart: unless-stopped
+    init: true
+    ports: ["8841:8841"]
+    environment:
+      URL_PUBLICA: ${URL_PUBLICA:?Falta la dirección para el QR en .env, por ejemplo URL_PUBLICA=http://kosmodrom.local:8841/}
+      MAX_SALAS: ${MAX_SALAS:-30}
+      CADUCA_MIN: ${CADUCA_MIN:-15}
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: { driver: json-file, options: { max-size: 1m, max-file: "2" } }

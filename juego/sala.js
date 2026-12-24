@@ -1,8 +1,9 @@
 /* La sala de una partida en red: quién está, la partida y los bots, y qué le llega a cada móvil.
    La usan servidor.js (el ordenador, con Node) y anfitrion.html (el móvil anfitrión, dentro de la app).
+   semilla: de dónde sale el azar de cada partida; con varias salas no vale la hora, que se puede repetir y adivinar.
    Una conexión es cualquier cosa con write(texto): un res de Node o un canal del servidor de Android. */
 (function (raiz) {
-function crearSala(A, ficha) {
+function crearSala(A, ficha, semilla = Date.now) {
   const sala = { estado: 'espera', n: 4, mapa: 'barrio', estilo: 'Original', gente: [], gid: 0 };
   let G = null;
   const quien = t => t ? sala.gente.find(h => h.t === t) : undefined;
@@ -11,9 +12,11 @@ function crearSala(A, ficha) {
   const resumen = h => ({ k: 'sala', estado: sala.estado, n: sala.n, mapa: sala.mapa, estilo: sala.estilo, gid: sala.gid, anfitrion: anfitrion() === h, yo: sala.gente.indexOf(h),
     gente: sala.gente.map(x => ({ of: x.of, yo: x === h, conectado: x.conns.size > 0 })) });
   const avisaSala = () => { for (const h of sala.gente) escribe(h, resumen(h)); };
-  function escribe(h, m, id) { const s = (id != null ? `id: ${id}\n` : '') + `data: ${JSON.stringify(m)}\n\n`; for (const c of h.conns) c.write(s); }
-  function manda(h, m) { m.seq = h.log.length; m.gid = sala.gid; m.yo = h.asiento; h.log.push(m); escribe(h, m, m.seq); }
-  const espera = (h, m) => new Promise(res => { manda(h, m); h.esperas.set(m.seq, v => { m.hecho = true; res(v); }); });
+  function escribe(h, m) { const s = `data: ${JSON.stringify(m)}\n\n`; for (const c of h.conns) c.write(s); }
+  /* para quien se reconecte se guarda el texto, no el objeto: ocupa varias veces menos. Devuelve lo guardado */
+  function manda(h, m) { m.seq = h.log.length; m.gid = sala.gid; m.yo = h.asiento; const x = { seq: m.seq, hecho: !!m.hecho, txt: JSON.stringify(m) }; h.log.push(x); for (const c of h.conns) c.write(`id: ${x.seq}\ndata: ${x.txt}\n\n`); return x; }
+  const repite = (c, x) => c.write(`id: ${x.seq}\ndata: ${x.hecho ? x.txt.slice(0, -1) + ',"hecho":true}' : x.txt}\n\n`);
+  const espera = (h, m) => new Promise(res => { const x = manda(h, m); h.esperas.set(x.seq, v => { x.hecho = true; res(v); }); });
   /* lo que llega en directo (recuentos, listos): no se espera a nadie ni se guarda para repetir */
   const enDirecto = (h, m) => escribe(h, { ...m, gid: sala.gid });
 
@@ -37,7 +40,7 @@ function crearSala(A, ficha) {
   async function partida() {
     sala.estado = 'juego'; sala.gid++;
     const gente = sala.gente, gid = sala.gid;
-    G = A.nueva({ n: sala.n, humanos: gente.map(h => h.of), semilla: Date.now() }); G.suceso = A.SUCESOS[9];
+    G = A.nueva({ n: sala.n, humanos: gente.map(h => h.of), semilla: semilla() }); G.suceso = A.SUCESOS[9];
     gente.forEach((h, i) => { h.asiento = i; h.log = []; h.esperas = new Map(); h.abiertas = new Map(); });
     avisaSala();
     const sigue = () => { if (sala.gid !== gid) throw Error('partida terminada'); };
@@ -98,7 +101,7 @@ function crearSala(A, ficha) {
       const h = quien(t); if (!h) return false;
       h.conns.add(c); c.h = h; clearTimeout(h.adios);
       escribe(h, resumen(h)); avisaSala();
-      for (const m of h.log) if (m.seq > desde) escribe(h, m, m.seq);
+      for (const m of h.log) if (m.seq > desde) repite(c, m);
       return true;
     },
     cierra(c) {

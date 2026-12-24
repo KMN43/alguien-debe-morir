@@ -1,0 +1,148 @@
+/* node prueba-salas.js [salas] [http://servidor]: muchas salas a la vez, por HTTP y con el servidor de verdad.
+   1. El motor: sus tablas no cambian al jugar (sin estado global) y la misma semilla da la misma partida, sola o mezclada con otras.
+   2. Las salas: todas en marcha a la vez, y a cada móvil solo le llega lo de la suya. Mide la memoria.
+   3. El máximo, la caducidad y que una petición rota no tumbe el servidor (solo en local).
+   Con una dirección, hace el punto 2 contra ese servidor (por ejemplo, el contenedor de Docker). */
+const A = require('./motor.js'), http = require('http'), crypto = require('crypto'), { fork } = require('child_process');
+const N = +process.argv[2] || 30, FUERA = process.argv[3], fallos = [];
+const mal = m => { if (fallos.length < 20) fallos.push(m); };
+const duerme = ms => new Promise(r => setTimeout(r, ms));
+const hasta = async (f, que, ms = 40000) => { const t = Date.now(); while (!await f()) { if (Date.now() - t > ms) throw Error('no llega: ' + que); await duerme(20); } };
+
+/* ---------- 1. motor ---------- */
+function congela(x) { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(congela); } }
+/* la huella de una partida: todo lo que pasa en ella, en orden. humanos: los contesta la IA, cada uno con su demora */
+async function huella(semilla, humanos = [], demora = () => 0) {
+  const G = A.nueva({ n: 3 + semilla % 4, humanos, semilla }), h = crypto.createHash('sha1');
+  const respira = async k => { do await new Promise(r => setImmediate(r)); while (k-- > 0); };
+  await A.jugar(G, {
+    async ev(t, d) { h.update(t + JSON.stringify([A.ser(G, d), A.vista(G, 0, true)])); await respira(0); },
+    async pide(p, t, ...a) { await respira(demora(p.i)); return A.IA[t](G, p, ...a); },
+  });
+  return h.digest('hex');
+}
+async function motor() {
+  congela(A);
+  const S = Array.from({ length: 200 }, (_, i) => i + 1), solas = [];
+  for (const s of S) solas.push(await huella(s, [null, null]));
+  const juntas = await Promise.all(S.map(s => huella(s, [null, null])));
+  if (S.some((_, i) => solas[i] !== juntas[i])) mal('motor: una partida cambia al jugarse a la vez que otras');
+  if (new Set(solas).size !== S.length) mal('motor: dos semillas dan la misma partida');
+  const lentas = await Promise.all(S.map(s => huella(s, [null, null], i => i ? 0 : 3)));
+  const otras = S.filter((_, i) => solas[i] !== lentas[i]).length;
+  console.log(`Motor: sin estado global; ${S.length} semillas repiten su partida, solas y a la vez. Si contestan en otro orden, cambian ${otras}`);
+}
+
+/* ---------- 2. salas ---------- */
+const agente = new http.Agent({ keepAlive: true, maxSockets: 100 });
+const pide = (base, ruta, b, metodo = 'POST') => new Promise((ok, no) => {
+  const q = http.request(base + ruta, { method: metodo, agent: agente }, r => { let s = ''; r.setEncoding('utf8').on('data', c => s += c).on('end', () => { let j = null; try { j = JSON.parse(s); } catch {} ok({ estado: r.statusCode, j }); }); });
+  q.on('error', no); q.end(metodo === 'POST' ? JSON.stringify(b ?? {}) : undefined);
+});
+const salud = async base => (await pide(base, 'salud', null, 'GET')).j;
+const levanta = env => new Promise((ok, no) => {
+  const p = fork(__dirname + '/servidor.js', ['--local'], { env: { ...process.env, URL_PUBLICA: '', PUERTO: '0', ...env }, execArgv: ['--max-old-space-size=128'], silent: true });
+  p.stderr.on('data', d => mal('servidor: ' + String(d).trim().slice(0, 300))); p.on('exit', c => { if (c) mal('el servidor se ha caído'); });
+  p.on('message', m => ok({ p, base: `http://127.0.0.1:${m.puerto}/` })); p.on('error', no);
+});
+/* un móvil: escucha su canal, comprueba cada mensaje y contesta */
+function movil(base, S, yo, t, vuelve = false) {
+  const m = { t, seq: -1, estado: null, frenada: [] };
+  const contesta = x => {
+    /* casi todo se deja a la sala (null); de vez en cuando se acusa a alguien, para que haya más avisos */
+    const v = x.t === 'dia' && Math.random() < .3 ? { a: 'acusar', j: (yo + 1) % S.n } : null;
+    pide(base, 'api/resp', { t, s: S.cod, seq: x.seq, v }).catch(e => mal(e.message));
+  };
+  const mira = x => {
+    const donde = `sala ${S.cod}, persona ${yo}`;
+    if (x.k === 'sala') {
+      m.estado = x.estado; if (x.estado === 'espera') return;
+      if (x.yo !== yo || x.n !== S.n || x.mapa !== S.mapa || x.estilo !== S.estilo || x.gente.map(g => g.of).join() !== S.of.join()) mal(`${donde}: le llega el resumen de otra sala`);
+      return;
+    }
+    if (x.k === 'vivo' || x.k === 'cierra') return;
+    if (x.seq !== m.seq + 1) mal(`${donde}: mensaje ${x.seq} después del ${m.seq}`); m.seq = x.seq;
+    if (x.yo !== yo || x.v.n !== S.n || S.of.some((of, i) => x.v.jug[i].of !== of || !x.v.jug[i].humano) || x.v.jug.filter(q => q.humano).length !== S.of.length) mal(`${donde}: le llega la partida de otra sala`);
+    if (x.k === 'ev' && x.t === 'fin') m.fin = JSON.stringify(x.v);
+    if (x.hecho || x.mira || x.k === 'espera' || (x.k === 'ev' && x.lado)) return;
+    if (vuelve) m.sin = true; else if (S.suelta) contesta(x); else m.frenada.push(x);
+  };
+  m.sigue = () => m.frenada.splice(0).forEach(contesta);
+  return new Promise((ok, no) => {
+    m.q = http.get(`${base}api/eventos?s=${S.cod}&t=${t}`, { agent: false }, r => {
+      if (r.statusCode !== 200) return no(Error('canal ' + r.statusCode));
+      let s = ''; r.setEncoding('utf8').on('data', c => { s += c; let k; while ((k = s.indexOf('\n\n')) >= 0) { const d = s.slice(0, k).split('\n').find(l => l.startsWith('data: ')); s = s.slice(k + 2); if (d) mira(JSON.parse(d.slice(6))); } });
+      r.on('error', () => {}); ok(m);
+    }); m.q.on('error', e => { if (!m.q.destroyed) no(e); });
+  });
+}
+async function salas(base) {
+  const antes = (await salud(base)).memoriaMB, todas = [];
+  await Promise.all(Array.from({ length: N }, async (_, i) => {
+    const { s: cod, error } = (await pide(base, 'api/crear')).j; if (!cod) throw Error(error);
+    /* cada sala, distinta de sus vecinas: personas, oficios, jugadores, mapa y estilo */
+    const g = 1 + i % 4, S = { cod, n: Math.max(3, g) + i % 3, of: Array.from({ length: g }, (_, k) => (i + k) % 6), mapa: ['barrio', 'el-gancho', 'actur', 'inventada'][(i >> 1) % 4], estilo: ['Original', 'Ceniza', 'Óxido', 'Enfermizo'][(i >> 2) % 4], m: [] };
+    for (const [k, of] of S.of.entries()) S.m.push(await movil(base, S, k, (await pide(base, 'api/unirse', { s: cod, of })).j.t));
+    await pide(base, 'api/sala', { s: cod, t: S.m[0].t, n: S.n, mapa: S.mapa, estilo: S.estilo }); todas.push(S);
+  }));
+  if (new Set(todas.map(S => S.cod)).size !== N) mal('códigos repetidos');
+  /* la ficha de una sala no vale en otra */
+  for (const [i, S] of todas.entries()) {
+    const otra = todas[(i + 1) % N], t = S.m[0].t; if (otra === S) break;
+    if ((await pide(base, 'api/hola', { s: otra.cod, t })).j.ok) mal(`la ficha de ${S.cod} vale en ${otra.cod}`);
+    if ((await pide(base, `api/eventos?s=${otra.cod}&t=${t}`, null, 'GET')).estado !== 404) mal(`el canal de ${otra.cod} se abre con la ficha de ${S.cod}`);
+  }
+  const estan = e => todas.every(S => S.m.every(m => m.estado === e));
+  await Promise.all(todas.map(S => pide(base, 'api/empezar', { s: S.cod, t: S.m[0].t })));
+  /* nadie contesta hasta que todas han empezado: así están de verdad a la vez */
+  await hasta(() => estan('juego'), 'que empiecen todas');
+  const t0 = Date.now(); let pico = 0; for (const S of todas) { S.suelta = true; S.m.forEach(m => m.sigue()); }
+  await hasta(async () => { pico = Math.max(pico, (await salud(base)).memoriaMB); return estan('fin') || fallos.length; }, 'que acaben todas');
+  const seg = (Date.now() - t0) / 1000, final = (await salud(base)).memoriaMB;
+  /* al acabar se enseña todo: tiene que ser igual en los móviles de una sala y distinto entre salas */
+  for (const S of todas) if (new Set(S.m.map(m => m.fin)).size !== 1 || !S.m[0].fin) mal(`sala ${S.cod}: sus móviles no acaban igual`);
+  if (new Set(todas.map(S => S.m[0].fin)).size !== N) mal('dos salas acaban con la misma partida');
+  /* quien vuelve a entrar desde cero recibe su partida entera, ya contestada */
+  await Promise.all(todas.map(async S => { const k = S.m.length - 1, v = await movil(base, S, k, S.m[k].t, true); await hasta(() => v.fin, 'que se repita la partida', 20000); if (v.seq !== S.m[k].seq || v.fin !== S.m[k].fin) mal(`sala ${S.cod}: la reconexión no repite la partida`); if (v.sin) mal(`sala ${S.cod}: al volver se pregunta otra vez`); v.q.destroy(); }));
+  const gente = todas.reduce((a, S) => a + S.m.length, 0), men = todas.reduce((a, S) => a + S.m.reduce((b, m) => b + m.seq + 1, 0), 0);
+  console.log(`Salas: ${N} a la vez, ${gente} móviles, ${men} mensajes en ${seg.toFixed(1)} s, ${fallos.length ? 'CON FALLOS' : 'nada se mezcla'}`);
+  console.log(`Memoria del servidor: ${antes} MB sin salas, ${pico} MB de pico, ${final} MB al acabar (${((pico - antes) / N).toFixed(2)} MB por sala)`);
+  return todas;
+}
+
+/* ---------- 3. límites ---------- */
+async function limites() {
+  const { p, base } = await levanta({ MAX_SALAS: '3', CADUCA_MIN: '0.02', URL_PUBLICA: 'https://juego.ejemplo' }); // 1,2 s
+  const crea = async () => (await pide(base, 'api/crear')).j, existe = async s => !(await pide(base, 'api/estado', { s })).j.caducada;
+  const [a, b, c] = [await crea(), await crea(), await crea()], S = { cod: a.s, n: 4, of: [0] };
+  if (!c.s || !(await crea()).error) mal('el máximo de salas no se respeta');
+  const m = await movil(base, S, 0, (await pide(base, 'api/unirse', { s: a.s.toLowerCase(), of: 0 })).j.t);
+  const qr = await (await fetch(base + 'qr?s=' + a.s)).text(); if (!qr.includes('https://juego.ejemplo/' + a.s) || !qr.includes('<svg')) mal('el QR no lleva la dirección pública');
+  await duerme(1800);
+  if (await existe(b.s) || await existe(c.s)) mal('una sala vacía no caduca');
+  if (!await existe(a.s)) mal('caduca una sala con gente');
+  if (!(await crea()).s) mal('al caducar no queda sitio');
+  m.q.destroy(); await duerme(600);
+  /* quien vuelve a tiempo la mantiene viva */
+  const m2 = await movil(base, S, 0, m.t); await duerme(1500); if (!await existe(a.s)) mal('caduca aunque hayan vuelto');
+  m2.q.destroy(); await duerme(1800); if (await existe(a.s)) mal('no caduca al irse todos');
+  /* peticiones rotas */
+  const crudo = x => new Promise(r => { const s = require('net').connect(new URL(base).port, '127.0.0.1', () => s.write(x)); s.on('error', r); s.on('close', r); s.setTimeout(500, () => s.destroy()); });
+  await crudo('GET // HTTP/1.1\r\nHost: x\r\n\r\n'); await crudo('GET /%zz HTTP/1.1\r\nHost: x\r\n\r\n');
+  for (const r of ['__proto__', 'constructor', 'hola', 'resp']) await pide(base, 'api/' + r, null);
+  await pide(base, 'api/estado', { s: { a: 1 } }); if (!(await salud(base)).ok) mal('no responde');
+  p.kill(); console.log('Límites: máximo, caducidad, dirección pública y peticiones rotas');
+}
+
+(async () => {
+  try {
+    if (FUERA) (await salas(FUERA.replace(/\/?$/, '/'))).forEach(S => S.m.forEach(m => m.q.destroy()));
+    else {
+      await motor();
+      const { p, base } = await levanta({ MAX_SALAS: String(N) }); await salas(base); p.kill();
+      await limites();
+    }
+  } catch (e) { mal(e.stack); }
+  console.log(fallos.length ? 'FALLOS:\n' + fallos.join('\n') : 'Varias salas: todo bien');
+  process.exit(fallos.length ? 1 : 0);
+})();
