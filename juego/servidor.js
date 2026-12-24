@@ -84,7 +84,7 @@ function api(req, ruta, b) {
 /* ---------- archivos: comprimidos una vez y en memoria (sin comprimir son 10 MB por móvil) ---------- */
 const ARCHIVOS = ['estilo.js', 'fuente.js', 'caras.js', 'mapas.js', 'mapa.js', 'arte.js', 'motor.js', 'pantalla.js', 'sonido.js', 'sonido-datos.js', 'tutorial.js', 'prueba-pareja.js',
   ...fs.readdirSync(path.join(DIR, 'web')).filter(f => f !== 'portada.html').map(f => 'web/' + f)];
-const HTML = 'text/html; charset=utf-8', TIPO = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png' }, guardados = new Map();
+const HTML = 'text/html; charset=utf-8', TIPO = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml' }, guardados = new Map();
 function comprimido(f) {
   const r = path.join(DIR, f), { mtimeMs, size } = fs.statSync(r), etag = `"${mtimeMs.toString(36)}-${size.toString(36)}"`;
   if (guardados.get(f)?.etag !== etag) guardados.set(f, { etag, gz: zlib.gzipSync(fs.readFileSync(r)) });

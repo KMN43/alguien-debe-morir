@@ -18,10 +18,10 @@
 .sw img{position:absolute;z-index:1;top:2px;width:32px;filter:brightness(.18)}.sw .i1{left:2px}.sw .i2{left:46px}.sw[aria-checked=true] .i1,.sw[aria-checked=false] .i2{visibility:hidden}
 .sw span{color:var(--metal)}.sw[aria-checked=false] .d,.sw[aria-checked=true] .n{color:var(--amarillo)}
 .vista.grande{position:fixed;inset:0;z-index:20;aspect-ratio:auto;overflow:auto;box-shadow:none}.vista.grande canvas{width:auto;max-width:none;height:max(100vh,994px)}.vista.grande .cerrar{display:block;position:fixed;z-index:21;top:max(12px,env(safe-area-inset-top));right:12px}.fija{overflow:hidden}
-.yo{display:grid;gap:18px}.yo img{width:160px;height:160px;box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2)}
+.yo{display:grid;gap:18px}.yo .b{margin-top:16px}.yo .qr{display:none}.yo img{width:160px;height:160px;box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2)}
 .pie{padding:40px 20px;color:var(--metal);text-align:center}.pie a{color:inherit}
 @media(min-width:600px){.caras{grid-template-columns:repeat(3,1fr)}}
-@media(min-width:760px){h1{font-size:80px;line-height:74px;text-shadow:6px 6px 0 var(--tinta)}.h .w{grid-template-columns:1fr 380px;align-items:end;padding-bottom:64px}.fases{grid-template-columns:repeat(2,1fr);gap:34px 28px}.dos{grid-template-columns:1fr 1fr}.yo{grid-template-columns:160px 1fr;align-items:center}}
+@media(min-width:760px){h1{font-size:80px;line-height:74px;text-shadow:6px 6px 0 var(--tinta)}.h .w{grid-template-columns:1fr 380px;align-items:end;padding-bottom:64px}.fases{grid-template-columns:repeat(2,1fr);gap:34px 28px}.dos{grid-template-columns:1fr 1fr}.yo{grid-template-columns:160px 1fr 185px;gap:28px;align-items:center}.yo .qr{display:block;width:185px;height:185px}}
 @media(min-width:1100px){h1{font-size:100px;line-height:90px}.caras{grid-template-columns:repeat(6,1fr)}.fases{grid-template-columns:repeat(3,1fr)}.mapas{grid-template-columns:minmax(0,1fr) 380px;gap:30px}}
 @media(prefers-reduced-motion:reduce){.h .dia{animation:none}}
 </style></head><body>
@@ -45,6 +45,6 @@
 <div class="ctl"><fieldset><legend>Mapa</legend><div class="op" id="om"></div></fieldset><fieldset><legend>Modo</legend><div class="op" id="oe"></div></fieldset>
 <button class="sw" id="sw" role="switch" aria-checked="false" aria-label="Noche"><span class="d">Día</span><i><img class="i1" src="/web/fase-amanecer.png" alt=""><img class="i2" src="/web/fase-noche.png" alt=""></i><span class="n">Noche</span></button>
 <div class="op"><button class="b" id="otros">Otros incendios</button><button class="b" id="grande">Ver en grande</button></div></div></div></section>
-<section class="w"><div class="yo"><img src="/web/jorge.png" width="160" height="160" alt="Retrato de Jorge, con sombrero de paja"><div><h3>Quién lo ha hecho</h3><p><!--PRESENTACION-->Jorge.</p></div></div></section>
+<section class="w"><div class="yo"><img src="/web/jorge.png" width="160" height="160" alt="Retrato de Jorge, con sombrero de paja"><div><h3>Quién lo ha hecho</h3><p>Hago muchas cosas pero me obligan a trabajar.</p><a class="b" href="https://buymeacoffee.com/giorgos_v" target="_blank" rel="noopener">Invítame a un café</a></div><img class="qr" src="/web/cafe.svg" width="185" height="185" alt="Código QR para invitarme a un café en Buy Me a Coffee"></div></section>
 </main><footer class="pie">Mapas: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></footer>
 <script src="/caras.js" defer></script><script src="/web/portada.js" defer></script></body></html>
