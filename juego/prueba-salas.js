@@ -116,6 +116,15 @@ async function limites() {
   const crea = async () => (await pide(base, 'api/crear')).j, existe = async s => !(await pide(base, 'api/estado', { s })).j.caducada;
   const [a, b, c] = [await crea(), await crea(), await crea()], S = { cod: a.s, n: 4, of: [0] };
   if (!c.s || !(await crea()).error) mal('el máximo de salas no se respeta');
+  /* la web: portada con su aviso, imágenes con su tipo, un mapa por modo y el tutorial sin los mapas enteros */
+  const w = async r => { const x = await fetch(base + r); return { e: x.status, t: x.headers.get('content-type'), c: await x.text() }; };
+  const po = await w(''), no = await w('ZZZZ'), tu = await w('tutorial'), im = await w('web/jorge.png'), ma = await w('mapa/actur-ceniza.json');
+  if (po.e !== 200 || !po.c.includes('id="mapas"') || po.c.includes('role="alert"')) mal('la portada no sale bien');
+  if (no.e !== 404 || !no.c.includes('role="alert"')) mal('una sala que no existe no avisa en la portada');
+  if (!tu.c.includes('tutorial.js') || tu.c.includes('src="mapas.js"')) mal('el tutorial no se sirve bien');
+  if (im.t !== 'image/png') mal('las imágenes no llevan su tipo');
+  if (ma.e !== 200 || Object.keys(JSON.parse(ma.c).estilos).join() !== 'Ceniza' || !JSON.parse(ma.c).diaNieve) mal('el mapa suelto no trae su modo');
+  if ((await w('mapa/nada.json')).e !== 404 || (await w('web/..%2fservidor.js')).e === 200) mal('se sirve lo que no se debe');
   const m = await movil(base, S, 0, (await pide(base, 'api/unirse', { s: a.s.toLowerCase(), of: 0 })).j.t);
   const qr = await (await fetch(base + 'qr?s=' + a.s)).text(); if (!qr.includes('https://juego.ejemplo/' + a.s) || !qr.includes('<svg')) mal('el QR no lleva la dirección pública');
   await duerme(1800);

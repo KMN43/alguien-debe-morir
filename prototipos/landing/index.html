@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alguien debe morir · variantes de la landing</title><link rel="icon" href="data:,">
+<script src="../../juego/estilo.js"></script><script src="../../juego/fuente.js"></script><script src="../../juego/caras.js"></script>
+<style>
+:root{color-scheme:dark;--tinta:#231a16;--tinta2:#3b2d25;--marron:#5d4a38;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e6d6b0;--metal:#8f8878;--rojo:#b3261e;--amarillo:#e0ae3c;--fondo:#17120f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--crema);font:20px/30px 'ADM Pixel',monospace;-webkit-font-smoothing:none;overflow-x:clip}
+img{display:block;image-rendering:pixelated;max-width:100%}h1,h2,h3,p,ol,ul{margin:0;font-weight:400;padding:0}ul,ol{list-style:none}
+h1{font-size:60px;line-height:60px;color:var(--rojo);text-shadow:4px 4px 0 var(--tinta)}h2{font-size:40px;line-height:40px;color:var(--crema)}h3{font-size:20px;color:var(--amarillo)}
+button,input{font:inherit;color:inherit;border:0;border-radius:0;background:none;padding:0}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--amarillo);outline-offset:3px}
+.b{display:inline-block;min-height:48px;padding:7px 18px;background:var(--tinta);border:2px solid var(--arena2);color:var(--crema);text-decoration:none;text-align:center}
+.b.r{background:var(--rojo);border-color:var(--crema);box-shadow:4px 4px 0 var(--tinta)}.b:hover{background:var(--tinta2)}.b.r:hover{background:#c8372b}.b:active{transform:translate(2px,2px)}.b:active,.b[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);border-color:var(--crema)}
+.sheet{background:var(--tinta2);box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2),0 0 0 6px var(--tinta),8px 8px 0 6px #0009}
+.tit{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;background:var(--arena);color:var(--tinta);border-bottom:2px solid var(--tinta);white-space:nowrap;overflow:hidden}
+.tit::before{content:'';flex:none;width:18px;height:14px;background:repeating-linear-gradient(var(--tinta2) 0 2px,transparent 2px 4px)}
+.cu{padding:16px}.t{color:var(--arena2)}.w{max-width:1120px;margin:auto;padding:0 20px}
+/* piezas comunes */
+.jugar{display:grid;gap:14px}.jugar .fila{display:flex;gap:10px}.jugar .fila .b{flex:none}.jugar input{flex:1;width:0;height:48px;background:var(--crema);color:var(--tinta);border:2px solid var(--tinta);text-align:center;text-transform:uppercase;letter-spacing:.3em}.jugar input::placeholder{color:#5d4a38}
+.fases{display:grid;gap:22px}.fases li{display:grid;grid-template-columns:48px 1fr;gap:14px}.fases img{width:48px}
+.caras{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.caras li{background:var(--tinta);box-shadow:0 0 0 2px var(--metal)}.caras img{width:100%}.caras b{display:block;font-weight:400;padding:4px 8px}.caras span{display:block;padding:0 8px 8px;line-height:24px;color:var(--arena2)}
+.mapas{display:grid;gap:14px}.mapas .m{position:relative;aspect-ratio:888/497;overflow:hidden;box-shadow:0 0 0 2px var(--arena2)}.mapas .m img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.mapas{gap:22px}.mapas fieldset{border:0;margin:0;padding:0}.mapas legend{padding:0 0 8px;color:var(--arena2)}.mapas .ctl{display:grid;gap:20px;align-content:start}
+.mm{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.ee{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.ficha{display:flex;flex-direction:column;background:var(--tinta);box-shadow:0 0 0 2px var(--metal);line-height:24px;text-align:center}.ficha img{width:100%;aspect-ratio:16/9;object-fit:cover}.ee .ficha img{aspect-ratio:5/2}
+.ficha span{flex:1;display:grid;place-items:center;padding:6px 4px}.ficha:hover{box-shadow:0 0 0 2px var(--arena2)}.ficha[aria-pressed=true]{box-shadow:0 0 0 4px var(--amarillo)}.ficha[aria-pressed=true] span{background:var(--amarillo);color:var(--tinta)}
+.sw{display:flex;align-items:center;gap:14px;min-height:48px;justify-self:start}.sw i{position:relative;width:84px;height:40px;background:var(--tinta);border:2px solid var(--arena2)}.sw i img{position:absolute;top:2px;left:2px;width:32px;height:32px;background:var(--amarillo);transition:left .2s steps(5)}.sw[aria-checked=true] i img{left:46px}
+.sw span{color:var(--metal)}.sw[aria-checked=false] .d,.sw[aria-checked=true] .n{color:var(--amarillo)}
+@media(min-width:600px) and (max-width:1023px){.ee{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:1024px){.mapas{grid-template-columns:minmax(0,1fr) 380px;align-items:start;gap:30px}}
+.dia{transition:opacity 1.2s steps(8)}.noche .dia{opacity:0}
+.yo{display:grid;gap:18px}.yo .cara{width:160px;height:160px;background:var(--tinta2);display:grid;place-items:center;text-align:center;color:var(--arena);box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2)}
+.hueco{color:var(--amarillo)}.pie{padding:40px 20px 110px;color:var(--metal);text-align:center}
+@media(min-width:760px){h1{font-size:80px;line-height:74px;text-shadow:6px 6px 0 var(--tinta)}.caras{grid-template-columns:repeat(3,1fr)}.yo{grid-template-columns:160px 1fr;align-items:center}}
+
+@media(min-width:1100px){h1{font-size:100px;line-height:90px}.caras{grid-template-columns:repeat(6,1fr)}}
+
+/* A · El mapa manda */
+.A .h{position:relative;min-height:100svh;display:grid;align-items:end;overflow:hidden}.A .fondo,.A .fondo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 40%}
+.A .h::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fondo) 4%,#17120fcc 45%,#17120f00 80%)}
+.A .h .w{position:relative;z-index:1;width:100%;padding-bottom:36px;display:grid;gap:24px}.A .jugar{max-width:440px}
+.A section{padding-block:64px}.A section h2{margin-bottom:28px}
+@media(min-width:760px){.A .h .w{grid-template-columns:1fr 380px;align-items:end;padding-bottom:64px}.A .fases{grid-template-columns:repeat(3,1fr);gap:34px 28px}}
+
+/* B · El refugio: ventanas del juego */
+.B{background:var(--marron) repeating-linear-gradient(0deg,#0000 0 2px,#231a1626 2px 4px)}
+.B .g{max-width:1200px;margin:auto;padding:26px 18px;display:grid;gap:30px}
+.B h2{display:none}.B .escena{background:#000}.B .escena>img{width:100%;max-height:340px;object-fit:contain}
+.B .ti{display:grid;gap:12px}
+@media(min-width:760px) and (max-width:1023px){.B .g{padding:34px 60px}.B .fases{grid-template-columns:1fr 1fr}}
+@media(min-width:1024px){.B .g{grid-template-columns:repeat(12,1fr);padding:44px 34px;gap:36px 32px;align-items:start}.B .v1{grid-column:1/8}.B .v2{grid-column:8/13;margin-top:36px}.B .v3{grid-column:1/6}.B .v4{grid-column:6/13;margin-top:-8px}.B .v5{grid-column:2/13}.B .v6{grid-column:1/9}.B .v4 .caras{grid-template-columns:repeat(3,1fr)}.B .v1 h1{font-size:80px;line-height:74px}}
+
+@media(max-width:759px){.B .escena>img{max-height:180px}}
+
+/* C · Una noche */
+.C .escenario{position:sticky;top:0;height:100svh;overflow:hidden}.C .escenario img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 40%}.C .escenario .dia{transition:opacity .5s steps(6)}
+.C .escenario::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#17120fdd,#17120f55 75%)}
+.C .barra{position:sticky;top:0;z-index:3;height:50px;display:flex;background:var(--tinta);border-bottom:2px solid var(--arena2);margin-bottom:-50px}.C .barra a{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;opacity:.45;text-decoration:none;color:var(--crema)}.C .barra a.hoy{flex:3;opacity:1;background:var(--amarillo);color:var(--tinta)}.C .barra span{display:none}.C .barra .hoy span{display:inline}.C .barra .hoy img{filter:brightness(.25)}.C .barra img{width:24px}
+.C .rel{position:relative;margin-top:-100svh;z-index:2}.C .paso{min-height:100svh;display:grid;align-items:end;padding:70px 20px 90px}.C .paso>div{max-width:480px;width:100%;margin:0 auto}.C .paso.ini>div{display:grid;gap:22px}
+.C .paso .cu{display:grid;gap:14px}.C .paso .juguete{display:flex;gap:10px;align-items:center;justify-content:center;min-height:110px}
+.C .plazas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.C .plazas button{box-shadow:0 0 0 2px var(--metal)}.C .plazas button[aria-pressed=true]{box-shadow:0 0 0 4px var(--rojo)}.C .plazas button[aria-pressed=true] img{filter:grayscale(1) brightness(.45)}
+.C .furgo{width:100%;aspect-ratio:2/1;background-size:800% 100%;image-rendering:pixelated;animation:f 1s steps(8,jump-none) infinite}@keyframes f{from{background-position:0 0}to{background-position:100% 0}}
+.C .resto{position:relative;z-index:4;background:var(--fondo);padding:60px 0}.C .resto h2{margin:0 0 24px}.C .resto .w+.w{margin-top:64px}
+@media(min-width:760px){.C .paso{align-items:center;padding:70px 6vw}.C .paso>div{margin:0}.C .paso:nth-child(odd)>div{margin-left:auto}.C .paso.ini>div{margin:0;max-width:640px}.C .paso .jugar{max-width:440px}}
+@media(prefers-reduced-motion:reduce){.furgo{animation:none!important}}
+/* selector del prototipo */
+#sel{position:fixed;z-index:9;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:#000c}#sel .b{min-height:44px;padding:5px 14px}
+</style></head><body>
+<div id="app"></div><nav id="sel" aria-label="Variantes"></nav>
+<script>
+const E=ESTILO,$=(s,d=document)=>d.querySelector(s),$$=(s,d=document)=>[...d.querySelectorAll(s)];
+const FASES=[['amanecer','Amanecer','Cada día trae un suceso: niebla, lluvia, ratas, un paquete del ejército…'],
+['manana','Preparación','Usas cartas, acusas o pones piezas en el vehículo. Todos a la vez.'],
+['voto','Votación','Se vota adónde ir y quién sale. Siempre se queda alguien en el refugio.'],
+['defensa','Defensa','Todos aportan defensa boca abajo. Nadie sabe quién ha puesto qué.'],
+['saqueo','Saqueo','Los que salen pelean y se llevan cartas. Pueden mentir sobre ellas.'],
+['noche','Noche','Llega la oleada: un dado más una fuerza que no para de crecer.']];
+const OF=[['Policía','+1 de ataque al salir.'],['Bombero','La primera herida no le infecta.'],['Prostituta','Cada mañana sonsaca una carta.'],['Profesor','Mira 4 cartas y elige 1.'],['Mecánica','+2 de defensa si se queda.'],['Médica','Puede curar una infección.']];
+const MAPAS=[['barrio','Las Fuentes'],['el-gancho','El Gancho'],['actur','Actur']],EST=['Original','Ceniza','Óxido','Enfermizo'];
+const im=(m,e,k)=>`img/${m}-${e.toLowerCase().replace('ó','o')}-${k}.webp`;
+const jugar=()=>`<div class="jugar"><button class="b r" data-x="crear una sala">Crear una sala</button><form class="fila"><input maxlength="4" placeholder="CÓDIGO" aria-label="Código de la sala"><button class="b" data-x="entrar con el código">Entrar</button></form><button class="b" data-x="la partida de prueba">Partida de prueba</button></div>`;
+const fases=()=>`<ol class="fases">${FASES.map(([k,n,x])=>`<li><img src="${E.FASES[k]}" alt=""><div><h3>${n}</h3><p>${x}</p></div></li>`).join('')}</ol>`;
+const caras=()=>`<ul class="caras">${OF.map(([n,x],i)=>`<li><img src="${CARAS[i]}" alt=""><b>${n}</b><span>${x}</span></li>`).join('')}</ul>`;
+const mapas=()=>`<div class="mapas"><div class="m"><img class="n" alt=""><img class="dia" alt=""></div><div class="ctl">
+<fieldset><legend>Mapa</legend><div class="mm">${MAPAS.map(([k,n])=>`<button class="ficha" data-m="${k}"><img alt=""><span>${n}</span></button>`).join('')}</div></fieldset>
+<fieldset><legend>Modo</legend><div class="ee">${EST.map(n=>`<button class="ficha" data-e="${n}"><img alt=""><span>${n}</span></button>`).join('')}</div></fieldset>
+<button class="sw" role="switch" aria-label="Noche"><span class="d">Día</span><i><img alt=""></i><span class="n">Noche</span></button></div></div>`;
+const yo=()=>`<div class="yo"><div class="cara"><img width="160" height="160" src="../../arte-pixellab/jorge/jorge.png" alt="Retrato de Jorge"></div><div><h3>Quién lo ha hecho</h3><p class="hueco">[Tu presentación: la escribes tú]</p></div></div>`;
+const LEMA='Hay sitio para todos menos uno.';
+const V={
+A:()=>`<header class="h"><div class="fondo noche"><img src="${im('barrio','Óxido','noche')}" alt=""><img class="dia" src="${im('barrio','Óxido','dia')}" alt=""></div><div class="w"><div><h1>Alguien <br>debe <br>morir</h1><p style="margin-top:16px">${LEMA}</p></div>${jugar()}</div></header>
+<section class="w"><h2>Cada ronda</h2>${fases()}</section><section class="w"><h2>¿Quién eres?</h2>${caras()}</section><section class="w"><h2>Los mapas</h2>${mapas()}</section><section class="w">${yo()}</section>`,
+B:()=>{const v=(k,t,c)=>`<section class="sheet v${k}"><div class="tit">${t}</div>${c}</section>`;return `<div class="g">${v(1,'ALGUIEN DEBE MORIR',`<div class="escena"><img src="../../arte-pixellab/refugio/fondo1.png" alt="El refugio"></div><div class="cu ti"><h1>Alguien debe morir</h1><p>${LEMA}</p></div>`)}${v(2,'JUGAR',`<div class="cu">${jugar()}</div>`)}${v(3,'CÓMO SE JUEGA',`<div class="cu">${fases()}</div>`)}${v(4,'¿QUIÉN ERES?',`<div class="cu">${caras()}</div>`)}${v(5,'LOS MAPAS',`<div class="cu">${mapas()}</div>`)}${v(6,'QUIÉN LO HA HECHO',`<div class="cu">${yo()}</div>`)}</div>`},
+C:()=>{const carta=c=>`<img width="80" src="${E.anverso(c).toDataURL()}" alt="${c.n}">`,j=[
+`<p class="t">Cinco personas. Un vehículo averiado. Faltan cuatro piezas.</p>`,
+carta({id:'bateria',n:'Batería',t:'pieza',v:null,x:'Pieza del vehículo'})+carta({id:'medicinas',n:'Medicinas',t:'cura',v:null,x:'Cura la infección'})+carta({id:'diario',n:'Diario',t:'truco',v:null,x:'Descubre el objetivo de un jugador'}),
+CARAS.slice(0,4).map((c,i)=>`<img width="${i==1?88:64}" src="${c}" alt="${OF[i][0]}">`).join(''),
+[0,1,2].map(()=>`<img width="80" src="${E.reverso().toDataURL()}" alt="Carta boca abajo">`).join(''),
+`<img width="80" src="${E.DADOS.rojo[4]}" alt="Los zombis sacan 5"><span>contra</span>`+carta({id:'hacha',n:'Hacha',t:'arma',v:3,x:'Ataque 3. Defensa 2'}),
+`<img src="../../arte-pixellab/refugio/fondo2.png" width="260" alt="El refugio, castigado">`];
+return `<nav class="barra">${FASES.map(([k,n],i)=>`<a href="#p${i}"><img src="${E.FASES[k]}" alt="${n}"><span>${n}</span></a>`).join('')}</nav><div style="position:relative"><div class="escenario"><img src="${im('barrio','Óxido','noche')}" alt=""><img class="dia" src="${im('barrio','Óxido','dia')}" alt=""></div>
+<div class="rel"><section class="paso ini"><div><h1>Alguien <br>debe <br>morir</h1><p>${LEMA}</p>${jugar()}<p class="t">Baja y vive una noche.</p></div></section>
+${FASES.map(([k,n,x],i)=>`<section class="paso" id="p${i}" data-i="${i}"><div class="sheet"><div class="tit">${n.toUpperCase()}</div><div class="cu"><div class="juguete">${j[i]}</div><p>${x}</p></div></div></section>`).join('')}
+<section class="paso" data-i="6"><div class="sheet"><div class="tit">LA HUIDA</div><div class="cu"><div class="furgo" style="background-image:url(${E.FINALES.huida.src})"></div><p>El vehículo ya arranca. Cinco personas, cuatro plazas. ¿Quién se queda?</p><div class="plazas">${CARAS.slice(0,5).map((c,i)=>`<button aria-pressed="false" aria-label="${OF[i][0]}"><img src="${c}" alt=""></button>`).join('')}</div><p id="queda" class="t">Toca a alguien.</p></div></div></section></div></div>
+<div class="resto"><div class="w"><h2>¿Quién eres?</h2>${caras()}</div><div class="w"><h2>Los mapas</h2>${mapas()}</div><div class="w">${yo()}</div><div class="w"><h2>A jugar</h2><div style="max-width:440px">${jugar()}</div></div></div>`}};
+let tiempo;
+function pon(v){V[v]||(v='A');clearInterval(tiempo);onscroll=null;scrollTo(0,0);const a=$('#app');a.className=v;a.innerHTML=V[v]()+'<footer class="pie">Mapas: © OpenStreetMap contributors</footer>';
+$('#sel').innerHTML=['A','B','C'].map(k=>`<button class="b" aria-pressed="${k===v}">${k}</button>`).join('');$$('#sel button').forEach(b=>b.onclick=()=>{history.replaceState(0,'','?v='+b.textContent);pon(b.textContent)});
+$$('[data-x]').forEach(b=>b.onclick=e=>{e.preventDefault();const t=b.textContent;b.textContent='(prototipo)';setTimeout(()=>b.textContent=t,900)});
+const M=$('.mapas');if(M){let m='barrio',e='Original',n=false;const icono=k=>{const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d'),i=new Image;i.onload=()=>{g.drawImage(i,0,0,16,16);g.globalCompositeOperation='source-in';g.fillStyle='#231a16';g.fillRect(0,0,16,16);$('.sw i img',M).src=c.toDataURL()};i.src=E.FASES[k]};
+/* la imagen nueva se enseña cuando ya está cargada, para que no parpadee */
+const cambia=(i,u)=>{i.dataset.u=u;const x=new Image;x.onload=()=>{if(i.dataset.u===u)i.src=u};x.src=u};
+const p=()=>{$('.m',M).classList.toggle('noche',n);cambia($('.dia',M),im(m,e,'dia'));cambia($('.m .n',M),im(m,e,'noche'));$('.m .dia',M).alt=`${MAPAS.find(x=>x[0]===m)[1]}, modo ${e}`;
+$$('[data-m]',M).forEach(b=>{b.ariaPressed=b.dataset.m===m;$('img',b).src=im(b.dataset.m,e,'mini')});$$('[data-e]',M).forEach(b=>{b.ariaPressed=b.dataset.e===e;$('img',b).src=im(m,b.dataset.e,'mini')});$('.sw',M).ariaChecked=n;icono(n?'noche':'amanecer')};
+M.onclick=x=>{const b=x.target.closest('button');if(!b)return;if(b.dataset.m)m=b.dataset.m;else if(b.dataset.e)e=b.dataset.e;else n=!n;p()};p()}
+if(v==='A'){tiempo=setInterval(()=>$('.fondo').classList.toggle('noche'),7000)}
+if(v==='C'){const luz=[1,1,.85,.7,.5,.3,0,0];const f=()=>{let i=-1;$$('.paso[data-i]').forEach(s=>{if(s.getBoundingClientRect().top<innerHeight*.55)i=+s.dataset.i});$('.escenario .dia').style.opacity=i<0?.25:luz[i+1];$$('.barra a').forEach((b,k)=>b.classList.toggle('hoy',k===Math.min(5,i)))};onscroll=f;f();
+$$('.plazas button').forEach((b,i)=>b.onclick=()=>{$$('.plazas button').forEach(o=>o.ariaPressed=o===b);$('#queda').textContent='Se queda: '+OF[i][0]+'.'})}}
+pon(new URLSearchParams(location.search).get('v')||'A');
+</script></body></html>

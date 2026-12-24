@@ -79,38 +79,53 @@ function api(req, ruta, b) {
 }
 
 /* ---------- archivos: comprimidos una vez y en memoria (sin comprimir son 10 MB por móvil) ---------- */
-const ARCHIVOS = ['estilo.js', 'fuente.js', 'caras.js', 'mapas.js', 'mapa.js', 'arte.js', 'motor.js', 'pantalla.js', 'sonido.js', 'sonido-datos.js', 'prueba-pareja.js'];
-const HTML = 'text/html; charset=utf-8', JS = 'text/javascript; charset=utf-8', guardados = new Map();
+const ARCHIVOS = ['estilo.js', 'fuente.js', 'caras.js', 'mapas.js', 'mapa.js', 'arte.js', 'motor.js', 'pantalla.js', 'sonido.js', 'sonido-datos.js', 'tutorial.js', 'prueba-pareja.js',
+  ...fs.readdirSync(path.join(DIR, 'web')).filter(f => f !== 'portada.html').map(f => 'web/' + f)];
+const HTML = 'text/html; charset=utf-8', TIPO = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png' }, guardados = new Map();
 function comprimido(f) {
   const r = path.join(DIR, f), { mtimeMs, size } = fs.statSync(r), etag = `"${mtimeMs.toString(36)}-${size.toString(36)}"`;
   if (guardados.get(f)?.etag !== etag) guardados.set(f, { etag, gz: zlib.gzipSync(fs.readFileSync(r)) });
   return guardados.get(f);
 }
-function archivo(req, res, f) {
-  const { etag, gz } = comprimido(f), cab = { 'content-type': JS, 'cache-control': 'no-cache', etag, vary: 'accept-encoding' };
+function archivo(req, res, f, dato = comprimido(f)) {
+  const { etag, gz } = dato, cab = { 'content-type': TIPO[f.split('.').pop()], 'cache-control': 'no-cache', etag, vary: 'accept-encoding' };
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, cab); return res.end(); }
-  if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, cab); return fs.createReadStream(path.join(DIR, f)).on('error', () => res.destroy()).pipe(res); }
+  if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, cab); return zlib.gunzip(gz, (e, d) => e ? res.destroy() : res.end(d)); }
   res.writeHead(200, { ...cab, 'content-encoding': 'gzip', 'content-length': gz.length }); res.end(gz);
+}
+/* cada mapa en cada modo por separado (unos 700 KB en vez de 5 MB), para el explorador y el tutorial. Se sacan de mapas.js
+   al arrancar y se guardan ya comprimidos */
+let porPartes = null;
+function mapa(nombre) {
+  if (!porPartes && !fs.existsSync(path.join(DIR, 'mapas.js'))) return null;
+  if (!porPartes) {
+    porPartes = new Map(); const { etag } = comprimido('mapas.js'), s = fs.readFileSync(path.join(DIR, 'mapas.js'), 'utf8');
+    for (const m of JSON.parse(s.slice(s.indexOf('=') + 1).trim().replace(/;$/, ''))) for (const [n, e] of Object.entries(m.estilos)) {
+      const dia = e.nieve && m.diaNieve ? 'diaNieve' : e.sol ? 'diaSol' : 'dia', { dia: _1, diaSol: _2, diaNieve: _3, ...x } = m;
+      x[dia] = m[dia]; x.estilos = { [n]: e };
+      if (m.luz) { const { ancho, alto } = m.luz.parches; x.luz = { ...m.luz, parches: { ancho, alto, [dia]: m.luz.parches[dia], [n]: m.luz.parches[n] } }; }
+      porPartes.set(`${m.id}-${n.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}.json`, { etag, gz: zlib.gzipSync(JSON.stringify(x)) });
+    }
+  }
+  return porPartes.get(nombre);
 }
 
 /* ---------- páginas ---------- */
 const pagina = (res, html, estado = 200) => { res.writeHead(estado, { 'content-type': HTML, 'cache-control': 'no-store' }); res.end(html); };
 const juego = x => fs.readFileSync(path.join(DIR, 'index.html'), 'utf8').replace('<script src="mapas.js"></script>', `<script>window.RED = true; window.SALA = '${x.cod}'</script>\n<script src="mapas.js"></script>`);
-const marco = cuerpo => `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alguien debe morir · en red</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#33201a;font:20px/1.4 Georgia,serif;color:#231a16}.h{box-sizing:border-box;width:calc(100% - 28px);background:#f2e7cc;box-shadow:0 0 0 4px #231a16,10px 10px 0 #0006;padding:28px 24px;max-width:560px;text-align:center;margin:20px 0}
-h1{font:400 42px/1 Impact,sans-serif;margin:0 0 6px;letter-spacing:1px}svg{width:min(300px,100%);height:auto;image-rendering:pixelated;box-shadow:0 0 0 3px #231a16}code{font-size:min(22px,4.6vw);background:#e0ae3c;padding:2px 8px;overflow-wrap:anywhere}
-ul{list-style:none;padding:0;margin:12px 0}button,.b,input{font:inherit;background:none;border:2px solid #231a16;padding:8px 14px;color:inherit;text-decoration:none;display:inline-block;border-radius:0}button,.b{cursor:pointer}.r{background:#b3261e;color:#f2e7cc}input{width:5em;text-align:center;text-transform:uppercase;letter-spacing:.2em}.p{font-size:16px;color:#5a4a40}[hidden]{display:none}</style></head><body><div class="h">
-<h1>Alguien debe morir</h1>${cuerpo}</div></body></html>`;
-const portada = (aviso = '') => marco(`${aviso && `<p><b>${aviso}</b></p>`}<p>Una sala por partida, cada persona con su móvil.</p><p><a class="b r" href="/qr">Crear una sala</a></p>
-<form id="f"><p>o entra con el código<br><input id="c" maxlength="4" pattern="[A-Za-z]{4}" required autocomplete="off" aria-label="Código de la sala"> <button>Entrar</button></p></form>
-<script>f.onsubmit=e=>{e.preventDefault();location.href='/'+c.value.toUpperCase()}</script>`);
+const web = f => fs.readFileSync(path.join(DIR, 'web', f), 'utf8');
+/* el tutorial es el mismo juego con un guion: un solo mapa y el sonido después de empezar, para que cargue pronto */
+const tutorial = () => fs.readFileSync(path.join(DIR, 'index.html'), 'utf8').replace('<title>', '<base href="/"><title>').replace('<script src="mapas.js"></script>', '').replace('<script src="sonido-datos.js"></script>', '').replace('<script src="sonido.js"></script>', '<script src="tutorial.js"></script>');
+const marco = cuerpo => `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Alguien debe morir</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/web.css"><script src="/fuente.js"></script></head><body><div class="sola"><div class="sheet"><div class="tit">SALA</div><div class="cu"><h1>Alguien debe morir</h1>${cuerpo}</div></div></div></body></html>`;
+const portada = (aviso = '') => web('portada.html').replace('<!--AVISO-->', aviso && `<p class="aviso" role="alert">${aviso}</p>`);
 /* la sala la crea la página, no la visita: así no la gasta quien solo mira la dirección */
-const paginaCrear = () => marco(`<p id="m">Creando la sala…</p><script>fetch('/api/crear',{method:'POST'}).then(r=>r.json()).then(r=>r.s?location.replace('/qr?s='+r.s):m.textContent=r.error).catch(()=>m.textContent='El servidor no responde.')</script>`);
+const paginaCrear = () => marco(`<p id="m" role="status">Creando la sala…</p><p><a class="b" href="/">Volver</a></p><script>fetch('/api/crear',{method:'POST'}).then(r=>r.json()).then(r=>r.s?location.replace('/qr?s='+r.s):m.textContent=r.error).catch(()=>m.textContent='El servidor no responde.')</script>`);
 function paginaQR(x) {
   const url = URL_RED + x.cod, q = qrcode(0, 'M'); q.addData(url); q.make();
   const svg = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }).replace('fill="white"', 'fill="#f2e7cc"').replace('fill="black"', 'fill="#231a16"');
   return marco(`<p>Escanead el código con la cámara del móvil, cada uno con el suyo.</p>${svg}
-<p>o abrid <code>${url}</code></p><ul id="g"></ul><p><a class="b r" href="/${x.cod}">Jugar en este aparato</a> <button id="t" hidden>Terminar la partida</button></p>
+<p>O abrid <code>${url}</code></p><ul id="g"></ul><div class="fila"><a class="b r" href="/${x.cod}">Jugar en este aparato</a><button class="b" id="t" hidden>Terminar la partida</button></div>
 <p class="p">${PUBLICA ? '' : 'El móvil y este ordenador tienen que estar en el mismo wifi. No cierres la ventana negra mientras jugáis. '}Si no queda nadie conectado, la sala se borra a los ${Math.round(CADUCA / 60000)} minutos.</p>
 <script>const O=${JSON.stringify(A.OFICIOS.map(o => o.n))},P=r=>fetch('/api/'+r,{method:'POST',body:'{"s":"${x.cod}"}'}).then(r=>r.json());async function v(){try{const r=await P('estado');
 if(r.caducada){clearInterval(z);t.hidden=true;return g.innerHTML='<li><b>Esta sala ha caducado.</b> <a href="/qr">Crear otra</a></li>'}
@@ -133,9 +148,11 @@ function atiende(req, res) {
   /* para el vigilante (Docker, Uptime Kuma) y para medir la memoria */
   if (ruta === '/salud') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ ok: true, salas: salas.size, max: MAX_SALAS, memoriaMB: Math.round(process.memoryUsage.rss() / 104857.6) / 10 })); }
   if (ruta === '/') return pagina(res, portada());
+  if (ruta === '/tutorial') return pagina(res, tutorial());
   if (ruta === '/qr' && !u.searchParams.has('s')) return pagina(res, paginaCrear());
   const cod = ruta === '/qr' ? u.searchParams.get('s') : /^\/([a-z]{4})$/i.exec(ruta)?.[1];
   if (cod != null) { const x = prueba(req, cod); if (x?.freno) return pagina(res, portada(FRENO), 429); return x ? pagina(res, ruta === '/qr' ? paginaQR(x) : juego(x)) : pagina(res, portada('Esa sala no existe o ha caducado.'), 404); }
+  if (ruta.startsWith('/mapa/')) { const d = mapa(ruta.slice(6)); if (d) return archivo(req, res, ruta, d); }
   if (ARCHIVOS.includes(ruta.slice(1))) return archivo(req, res, ruta.slice(1));
   res.writeHead(404); res.end('No existe');
 }
@@ -144,6 +161,7 @@ const server = http.createServer((req, res) => { try { atiende(req, res); } catc
 
 server.on('error', e => sal(e.code === 'EADDRINUSE' ? `El puerto ${PUERTO} está ocupado: ¿ya hay otro servidor abierto?` : e));
 for (const f of ARCHIVOS) if (fs.existsSync(path.join(DIR, f))) comprimido(f); else console.error(`Falta juego/${f}`);
+if (fs.existsSync(path.join(DIR, 'mapas.js'))) mapa(); // tarda: mejor al arrancar que con partidas en marcha
 server.listen(PUERTO, LOCAL ? '127.0.0.1' : '0.0.0.0', () => {
   const p = server.address().port;
   console.log(`\n  Alguien debe morir, en red\n  Dirección: ${URL_RED}\n  Crear sala y ver su QR: http://localhost:${p}/qr\n  Hasta ${MAX_SALAS} salas; las vacías se borran a los ${CADUCA / 60000} min\n  (Ctrl+C para cerrar)\n`);

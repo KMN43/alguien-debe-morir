@@ -1,0 +1,20 @@
+/* Páginas de la web (portada, crear sala y QR). Variante A de guia-estilo/: paleta cerrada y letra propia (fuente.js) */
+:root{color-scheme:dark;--tinta:#231a16;--tinta2:#3b2d25;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e6d6b0;--metal:#8f8878;--rojo:#b3261e;--amarillo:#e0ae3c;--fondo:#17120f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--crema);font:20px/30px 'ADM Pixel',monospace;-webkit-font-smoothing:none;overflow-x:clip}
+img,canvas{display:block;image-rendering:pixelated;max-width:100%}
+h1,h2,h3,p,ol,ul,fieldset{margin:0;padding:0;border:0;font-weight:400}ul,ol{list-style:none}a{color:var(--amarillo)}
+h1{font-size:60px;line-height:60px;color:var(--rojo);text-shadow:4px 4px 0 var(--tinta)}h2{font-size:40px;line-height:40px}h3{font-size:20px;color:var(--amarillo)}
+button,input{font:inherit;color:inherit;border:0;border-radius:0;background:none;padding:0;touch-action:manipulation}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--amarillo);outline-offset:3px}
+.b{display:inline-block;min-height:48px;padding:7px 18px;background:var(--tinta);border:2px solid var(--arena2);color:var(--crema);text-decoration:none;text-align:center}
+.b.r{background:var(--rojo);border-color:var(--crema);box-shadow:4px 4px 0 var(--tinta)}
+.b:hover{background:var(--tinta2)}.b.r:hover{background:#c8372b}.b:active,.b[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);border-color:var(--crema)}.b:active{transform:translate(2px,2px)}
+.sheet{background:var(--tinta2);box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2),0 0 0 6px var(--tinta),8px 8px 0 6px #0009}
+.tit{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;background:var(--arena);color:var(--tinta);border-bottom:2px solid var(--tinta);white-space:nowrap;overflow:hidden}
+.tit::before{content:'';flex:none;width:18px;height:14px;background:repeating-linear-gradient(var(--tinta2) 0 2px,transparent 2px 4px)}
+.aviso{background:var(--amarillo);color:var(--tinta);padding:8px 14px}
+/* crear sala y QR */
+.sola{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px 18px}.sola .sheet{width:100%;max-width:560px}.sola .cu{padding:22px 18px;display:grid;gap:18px;justify-items:center;text-align:center}
+.sola h1{font-size:40px;line-height:40px}.sola svg{display:block;width:min(300px,100%);height:auto}.sola code{font:inherit;color:var(--amarillo);overflow-wrap:anywhere}.sola .p{color:var(--arena2)}.sola .fila{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}

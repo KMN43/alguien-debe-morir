@@ -2,6 +2,7 @@
 FROM node:24-alpine
 WORKDIR /juego
 COPY juego/index.html juego/*.js ./
+COPY juego/web ./web
 ENV NODE_ENV=production PUERTO=8841
 USER node
 EXPOSE 8841

@@ -39,3 +39,6 @@ prototipos/belico/referencias/otras/
 # Terreno del juego bélico: se genera (python terreno.py) y el relieve se baja del IGN
 prototipos/belico/terreno/datos/
 prototipos/belico/terreno/fuentes/
+
+# Fondo de la landing: barrio real
+juego/web/mapa-*.webp

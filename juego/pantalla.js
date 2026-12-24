@@ -19,7 +19,7 @@ const nom = c => CARTAS[c].n, min = c => nom(c).toLowerCase(), of = p => p.i ===
 const ART = ['el policía', 'el bombero', 'la prostituta', 'el profesor', 'la mecánica', 'la médica'];
 const el = p => ART[p.of], El = p => el(p)[0].toUpperCase() + el(p).slice(1), a = p => ('a ' + el(p)).replace('a el ', 'al '), de = p => ('de ' + el(p)).replace('de el ', 'del ');
 const lista = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs.at(-1) : xs[0] || '';
-const una = xs => xs[Math.random() * xs.length | 0];
+const una = xs => xs[window.TUTORIAL ? 0 : Math.random() * xs.length | 0];
 const FR = {
   nada: ['«Nada útil. Un desastre.»', '«Polvo y latas vacías.»', '«No había nada que mereciera la pena.»', '«Mejor no preguntes. Nada.»'],
   armas: ['«Traigo con qué defendernos.»', '«Esta noche pegamos más fuerte.»', '«Algo para la base, sí.»'],
@@ -572,5 +572,8 @@ async function enRed() {
   es.onerror = () => { if (s && es.readyState === 2) return void setTimeout(() => location.reload(), 1500); /* la sala ya no está: al recargar, el servidor lo cuenta */ if (gid == null && !sala) aviso('Sin conexión con el anfitrión. Reintentando…'); };
 }
 window.SONIDO?.musica('menu'); // la otra versión de la música de día, hasta que empieza la partida
-if (RED) enRed(); else portada();
+/* la partida de prueba de la web (tutorial.js): el mismo juego, con un guion y un solo mapa */
+const enPrueba = async () => { op.vel = 1; $('inicio').hidden = true; const mapa = await fetch('/mapa/barrio-original.json').then(r => r.json()).catch(() => null); if (mapa) window.MAPAS = [mapa];
+  window.TUTORIAL({ EV, PIDE, mesa, pinta, enVivo, mapa: mapa ? mapa.id : 'inventada', pon: g => { G = g; yo = g.jug[YO]; window.PARTIDA = g; corte = false; }, corta: () => { corte = true; cur?.fin(null); setTimeout(() => { corte = false; }, 0); } }); };
+if (RED) enRed(); else if (window.TUTORIAL) enPrueba(); else portada();
 }

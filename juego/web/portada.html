@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alguien debe morir</title><meta name="description" content="Juego de zombis para 3 a 6 personas, cada una con su móvil. Hay sitio para todos menos uno."><meta name="theme-color" content="#17120f"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/web.css"><link rel="preload" as="image" href="/web/mapa-noche.webp"><script src="/fuente.js"></script>
+<style>
+.w{max-width:1120px;margin:auto;padding-inline:max(20px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-right))}section{padding-block:64px}section h2{margin-bottom:28px}
+.h{position:relative;min-height:100vh;min-height:100svh;display:grid;align-items:end;overflow:hidden}.h img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 40%}
+.h::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,var(--fondo) 4%,#17120fcc 45%,#17120f00 80%)}
+.h .dia{opacity:0;animation:dia 16s steps(10) infinite alternate paused}.h .dia.ya{animation-play-state:running}@keyframes dia{0%,40%{opacity:0}60%,100%{opacity:1}}
+.h .w{position:relative;z-index:1;width:100%;padding-block:36px;display:grid;gap:24px}
+.jugar{display:grid;gap:14px;max-width:440px;width:100%}.jugar form{display:flex;gap:10px}.jugar .b{flex:none}.jugar input{flex:1;width:0;height:48px;background:var(--crema);color:var(--tinta);border:2px solid var(--tinta);text-align:center;text-transform:uppercase;letter-spacing:.3em}.jugar input::placeholder{color:#5d4a38;opacity:1}
+.fases{display:grid;gap:22px}.fases li{display:grid;grid-template-columns:48px 1fr;gap:14px}.fases img{width:48px}
+.caras{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.caras li{background:var(--tinta);box-shadow:0 0 0 2px var(--metal)}.caras img{width:100%;aspect-ratio:1}.caras b{display:block;font-weight:400;padding:4px 8px}.caras span{display:block;padding:0 8px 8px;line-height:24px;color:var(--arena2)}
+.dos{display:grid;gap:22px 40px}
+.mapas{display:grid;gap:22px}.vista{position:relative;aspect-ratio:888/497;background:var(--tinta);box-shadow:0 0 0 2px var(--arena2);overflow:hidden}.vista canvas{width:100%;height:100%;object-fit:cover}.vista .carga{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#17120fcc;padding:10px}
+.vista .cerrar{display:none}.ctl{display:grid;gap:20px;align-content:start}.ctl legend{padding:0 0 8px;color:var(--arena2)}.op{display:flex;flex-wrap:wrap;gap:10px}.op .b{padding-inline:12px}
+.sw{display:flex;align-items:center;gap:14px;min-height:48px;justify-self:start}.sw i{position:relative;width:84px;height:40px;background:var(--tinta);border:2px solid var(--arena2)}.sw i::after{content:'';position:absolute;top:2px;left:2px;width:32px;height:32px;background:var(--amarillo);transition:left .2s steps(5)}.sw[aria-checked=true] i::after{left:46px}
+.sw img{position:absolute;z-index:1;top:2px;width:32px;filter:brightness(.18)}.sw .i1{left:2px}.sw .i2{left:46px}.sw[aria-checked=true] .i1,.sw[aria-checked=false] .i2{visibility:hidden}
+.sw span{color:var(--metal)}.sw[aria-checked=false] .d,.sw[aria-checked=true] .n{color:var(--amarillo)}
+.vista.grande{position:fixed;inset:0;z-index:20;aspect-ratio:auto;overflow:auto;box-shadow:none}.vista.grande canvas{width:auto;max-width:none;height:max(100vh,994px)}.vista.grande .cerrar{display:block;position:fixed;z-index:21;top:max(12px,env(safe-area-inset-top));right:12px}.fija{overflow:hidden}
+.yo{display:grid;gap:18px}.yo img{width:160px;height:160px;box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2)}
+.pie{padding:40px 20px;color:var(--metal);text-align:center}.pie a{color:inherit}
+@media(min-width:600px){.caras{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:760px){h1{font-size:80px;line-height:74px;text-shadow:6px 6px 0 var(--tinta)}.h .w{grid-template-columns:1fr 380px;align-items:end;padding-bottom:64px}.fases{grid-template-columns:repeat(2,1fr);gap:34px 28px}.dos{grid-template-columns:1fr 1fr}.yo{grid-template-columns:160px 1fr;align-items:center}}
+@media(min-width:1100px){h1{font-size:100px;line-height:90px}.caras{grid-template-columns:repeat(6,1fr)}.fases{grid-template-columns:repeat(3,1fr)}.mapas{grid-template-columns:minmax(0,1fr) 380px;gap:30px}}
+@media(prefers-reduced-motion:reduce){.h .dia{animation:none}}
+</style></head><body>
+<header class="h"><img src="/web/mapa-noche.webp" alt=""><img class="dia" id="hdia" alt="">
+<div class="w"><div><h1>Alguien <br>debe <br>morir</h1><p style="margin-top:16px">Hay sitio para todos menos uno.</p></div>
+<div class="jugar"><!--AVISO--><a class="b r" href="/qr">Crear una sala</a>
+<form id="f"><input id="c" maxlength="4" pattern="[A-Za-z]{4}" title="Cuatro letras" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" aria-label="Código de la sala"><button class="b">Entrar</button></form>
+<a class="b" href="/tutorial">Partida de prueba</a></div></div></header>
+<main>
+<section class="w"><h2>Cada ronda</h2><ol class="fases">
+<li><img src="/web/fase-amanecer.png" alt=""><div><h3>Amanecer</h3><p>Cada día trae un suceso: niebla, lluvia, ratas, un paquete del ejército…</p></div></li>
+<li><img src="/web/fase-preparacion.png" alt=""><div><h3>Preparación</h3><p>Usas cartas, acusas o pones piezas en el vehículo. Todos a la vez.</p></div></li>
+<li><img src="/web/fase-votacion.png" alt=""><div><h3>Votación</h3><p>Se vota adónde ir y quién sale. Siempre se queda alguien en el refugio.</p></div></li>
+<li><img src="/web/fase-defensa.png" alt=""><div><h3>Defensa</h3><p>Todos aportan defensa boca abajo. Nadie sabe quién ha puesto qué.</p></div></li>
+<li><img src="/web/fase-saqueo.png" alt=""><div><h3>Saqueo</h3><p>Los que salen pelean y se llevan cartas. Pueden mentir sobre ellas.</p></div></li>
+<li><img src="/web/fase-noche.png" alt=""><div><h3>Noche</h3><p>Llega la oleada: un dado más una fuerza que no para de crecer.</p></div></li></ol></section>
+<section class="w dos"><div><h2>La huida</h2><p>El vehículo necesita cuatro piezas y siempre tiene una plaza menos que personas. Si al arrancar sobra alguien, se vota quién se queda.</p></div>
+<div><h2>Tu objetivo</h2><p>Es secreto. El superviviente gana si escapa; el enamorado, si escapa con su amor; el héroe, si no queda ni una plaza vacía. Y el psicópata, si escapa solo.</p></div></section>
+<section class="w"><h2>¿Quién eres?</h2><ul class="caras" id="caras"></ul></section>
+<section class="w" id="mapas"><h2>Los mapas</h2><div class="mapas"><div class="vista" id="vista"><canvas id="lienzo" width="888" height="497" role="img" aria-label="Mapa"></canvas><p class="carga" id="carga">Cargando el mapa…</p><button class="b cerrar" id="cerrar">Cerrar</button></div>
+<div class="ctl"><fieldset><legend>Mapa</legend><div class="op" id="om"></div></fieldset><fieldset><legend>Modo</legend><div class="op" id="oe"></div></fieldset>
+<button class="sw" id="sw" role="switch" aria-checked="false" aria-label="Noche"><span class="d">Día</span><i><img class="i1" src="/web/fase-amanecer.png" alt=""><img class="i2" src="/web/fase-noche.png" alt=""></i><span class="n">Noche</span></button>
+<div class="op"><button class="b" id="otros">Otros incendios</button><button class="b" id="grande">Ver en grande</button></div></div></div></section>
+<section class="w"><div class="yo"><img src="/web/jorge.png" width="160" height="160" alt="Retrato de Jorge, con sombrero de paja"><div><h3>Quién lo ha hecho</h3><p><!--PRESENTACION-->Jorge.</p></div></div></section>
+</main><footer class="pie">Mapas: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></footer>
+<script src="/caras.js" defer></script><script src="/web/portada.js" defer></script></body></html>
