@@ -29,9 +29,9 @@ Al crear partida se podrá elegir: **en local** (la sala en tu móvil o PC, por 
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Instalar el servidor en la Pi kosmodrom siguiendo `pi/LEEME.md` y jugar una partida en casa con móviles reales | **Instalado el 24-12-2026** en `http://192.168.1.85:8841/`; 30 salas de prueba a la vez, 118 MB. Falta la partida en casa con móviles reales |
-| 2 | Jugar desde fuera: dominio `alguiendebemorir.com` (comprado el 24-12-2026 en Hostinger; ya gestionado por Cloudflare), túnel de Cloudflare con `cloudflared` en `pi/compose.yml`, `URL_PUBLICA` con el dominio, límite de intentos por persona (crear salas y probar códigos) y prueba con datos móviles | **En marcha desde el 24-12-2026** en `https://alguiendebemorir.com` (túnel `kosmodrom`, límite de intentos). Falta la partida con datos móviles |
-| 3 | Los dos modos en la portada de las apps de Android y Windows, con hueco para el código y aviso si el servidor no responde. Antes, variantes de la portada para elegir | Pendiente, necesita la dirección del 2 |
+| 1 | Instalar el servidor en la Pi kosmodrom siguiendo `pi/LEEME.md` y jugar una partida en casa con móviles reales | **Instalado el 24-12-2026** en `http://192.168.1.85:8841/`; 30 salas de prueba a la vez, 118 MB. Hecho: probado con móviles reales en el paso 2 |
+| 2 | Jugar desde fuera: dominio `alguiendebemorir.com` (comprado el 24-12-2026 en Hostinger; ya gestionado por Cloudflare), túnel de Cloudflare con `cloudflared` en `pi/compose.yml`, `URL_PUBLICA` con el dominio, límite de intentos por persona (crear salas y probar códigos) y prueba con datos móviles | **En marcha desde el 24-12-2026** en `https://alguiendebemorir.com` (túnel `kosmodrom`, límite de intentos). Partida con datos móviles probada por Jorge: funciona |
+| 3 | Los dos modos en la portada de las apps de Android y Windows, con hueco para el código y aviso si el servidor no responde. Antes, variantes de la portada para elegir | **Siguiente.** La dirección ya está: `https://alguiendebemorir.com` |
 | 4 | Probar las apps en móviles reales y publicarlas, solo cuando Jorge lo confirme | Pendiente, después del 3 |
 
 - La clave del túnel va solo en el `.env` de la Pi, nunca en git.
