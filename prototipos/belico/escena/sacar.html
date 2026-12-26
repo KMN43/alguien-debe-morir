@@ -1,0 +1,47 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Sacar imágenes</title><script type="importmap">{"imports":{"three":"/juego/web/three.module.min.js"}}</script><body style="background:#111;color:#eee;font:14px monospace"><p id="e">…</p>
+<script type="module">
+// Cada vehículo se dibuja en su sitio de un terreno común de 160 × 105 m. Se guarda el terreno y, por capas, lo que cada cosa cambia en él.
+import * as T from '/juego/web/three.module.min.js';
+import * as V from '/juego/web/vehiculos-3d.js';
+import { dispara } from '/juego/web/disparos-vehiculo.js';
+import { zona } from '/juego/web/disparos-dano.js';
+import { planoVacio } from '/juego/web/vehiculos-escena.js';
+import { suelo as campo } from '/juego/web/fortificaciones-pintor.js';
+import { cubre, tine, tineNoche, luzDe, particulas } from '/juego/web/war-assets-temas.js';
+import { pintaNoche } from '/juego/web/explosiones-pintor.js';
+zona.bmp2 = zona.ural = zona.t90;   // aquí solo hace falta que se vea el impacto; las zonas de estos dos están sin hacer
+const w = 640, h = 420, PPM = 4, VIENTO = [2, -1], TAU = performance.now();
+const SITIOS = { t90: [77, 45, 60, 'torreta'], bmp2: [86, 60, 245, 'abierto'], ural: [74, 73, 65, 'quemado'] };
+const AMBIENTES = [['normal', 'caliza'], ['ceniza', 'negra'], ['oxido', 'arcilla']].flatMap(([tema, suelo]) => [false, true].map(noche => ({ id: tema + (noche ? '-noche' : '-dia'), tema, suelo, noche })));
+class Sitio extends V.Escena { hace(...a) { [this.x, this.y] = SITIOS[this.o.modelo]; return super.hace(...a); }
+  arma(v) { const S = this.vista, s = S.camSol; S.centro.set(this.x, -this.y, 1); const al = S.comun.alSol.value; s.position.copy(S.centro).addScaledVector(al, 40); s.lookAt(S.centro); s.updateMatrixWorld(); S.mSol.multiplyMatrices(s.projectionMatrix, s.matrixWorldInverse);
+    if (!S.hondo) { S.hondo = 1; const m = S.cam.projectionMatrix; for (const i of [2, 6, 10]) m.elements[i] *= .4; S.cam.projectionMatrixInverse.copy(m).invert(); } super.arma(v); }
+  coloca(t) { super.coloca(t); const K = this.m.torre; if (K && this.gira) K.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -this.gira)); } }   // gira: la torreta, respecto al casco, en radianes. hondo: la cámara de serie corta a los 60 m
+const di = t => { e.textContent = t; return new Promise(r => setTimeout(r)); }, e = document.getElementById('e');
+// lo que cambia de a a b, con la menor opacidad que lo da exacto: así las sombras y el resplandor caen bien sobre lo que haya debajo
+function capa(a, b, cuerpo) { const o = new Uint8ClampedArray(w * h * 4); let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let p = 0; p < w * h; p++) { const i = p * 4; let A = cuerpo?.[p] && (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) ? 1 : 0, dif = 0; for (let c = 0; c < 3; c++) { const q = b[i + c] - a[i + c]; dif = Math.max(dif, Math.abs(q)); A = Math.max(A, q > 0 ? q / (255 - a[i + c]) : q < 0 ? -q / a[i + c] : 0); } if (dif < 5) continue; A = Math.min(1, Math.ceil(A * 255) / 255); for (let c = 0; c < 3; c++) o[i + c] = a[i + c] + (b[i + c] - a[i + c]) / A; o[i + 3] = A * 255; const x = p % w, y = p / w | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return null; const W = x1 - x0 + 1, H = y1 - y0 + 1, r = new ImageData(W, H); for (let y = 0; y < H; y++) r.data.set(o.subarray(((y + y0) * w + x0) * 4, ((y + y0) * w + x0 + W) * 4), y * W * 4); return { x: x0, y: y0, img: r }; }
+const png = (W, H, f) => { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); f(c.getContext('2d')); return new Promise(r => c.toBlob(r)); }, manda = (n, b) => fetch(n, { method: 'POST', body: b });
+const MAPA = {}, BOCAS = {}; let total = 0;
+for (const A of AMBIENTES) { const o = { noche: A.noche, tema: A.tema, viento: VIENTO, cuadro: 1 / 60, traza: 'rojo' }, capas = {}; let liso = null;
+  for (const id in SITIOS) { const S = new Sitio({ w, h, modelo: id, suelo: A.suelo, tema: A.tema, ang: SITIOS[id][2], molde: 2, pintura: 'oliva' }), foto = t => { const d = new Uint8ClampedArray(w * h * 4); V.pintaVehiculo(d, S, t, o); return d; }, mat = () => S.vista.mat.slice();
+    if (!liso) { liso = cubre(campo(w, h, A.suelo, 5, 1 / PPM), w, h, A.tema); tine(liso, A.tema); if (A.noche) { pintaNoche(liso, w, h, []); tineNoche(liso, A.tema); } }
+    const intacto = foto(0), casco = mat(); capas[id] = capa(liso, intacto, casco);
+    const [mx, my] = SITIOS[id], px = mx * PPM, py = my * PPM - 5;
+    for (const [arma, cuando] of [['ametralladora', [0, .07, .14, .21, .28, .36, .5]], ['canon', [0, .05, .3, .35, .6, .65, .9]], ['cohete', [-.14, -.07, 0, .06, .14, .25, .45, .8]]]) { V.repara(S); foto(0); const r = dispara(S, arma, px, py, 0, { semilla: 4, rumbo: 270, dano: false, modo: arma === 'cohete' ? 'tiro' : 'corta' }), t0 = r.sim.sucesos[0]?.t ?? .1; cuando.forEach((q, i) => { capas[`${id}-${arma}-${i}`] = capa(intacto, foto(Math.max(.001, t0 + q))); }); capas[`${id}-${arma}-marca`] = capa(intacto, foto(V.finDe(S) + 1)); }
+    // la torreta en 24 posiciones, y dónde queda la boca del cañón en cada una
+    V.repara(S); if (S.m.torre) { const G = S.m.torre.geometry.attributes.position, punta = new T.Vector3(0, -99, 0); for (let i = 0; i < G.count; i++) if (G.getY(i) > punta.y) punta.fromBufferAttribute(G, i); const bocas = []; for (let k = 0; k < 24; k++) { S.gira = k * Math.PI / 12; const f = foto(0), K = S.m.torre; K.updateMatrixWorld(true); const b = punta.clone().applyMatrix4(K.matrixWorld); bocas.push([Math.round(b.x * PPM), Math.round((-b.y - b.z * .8) * PPM)]); if (k) capas[`${id}-torre-${k}`] = capa(intacto, f); } S.gira = 0; foto(0); BOCAS[id] = bocas; }
+    // lo que recibe si le tira el otro carro, y un tiro al suelo
+    for (const [que, x, y, rumbo] of [['dado', px, py, id === 'bmp2' ? 329 : 149], ...(id === 't90' ? [['tierra', px + 80, py - 60, 270]] : [])]) { V.repara(S); foto(0); const r = dispara(S, 'carro', x, y, 0, { semilla: 4, rumbo, dano: false, modo: 'tiro' }), s0 = r.sim.sucesos[0], t0 = s0?.t ?? .1; [.03, .08, .16, .28, .45, .8].forEach((q, i) => { capas[`${id}-${que}-${i}`] = capa(intacto, foto(t0 + q)); }); if (que === 'tierra') BOCAS.tierra = [x, y]; }
+    await di(`${A.id} · ${id}`); V.repara(S); S.ataca({ dano: 'oruga', impacto: '-', semilla: 3 }); let f = foto(6); capas[id + '-parado'] = capa(liso, f, mat());
+    V.repara(S); S.ataca({ dano: SITIOS[id][3], impacto: '-', semilla: 5 }); [.13, .2, .3, .45, .65, .9, 1.3, 1.8, 2.6].forEach((t, i) => { const f = foto(t); capas[`${id}-cae-${i}`] = capa(liso, f, mat()); }); f = foto(10); capas[id + '-roto'] = capa(liso, f, mat()); S.tira(); }
+  // todo en una hoja, por estantes
+  const l = Object.entries(capas).filter(q => q[1]).sort((a, b) => b[1].img.height - a[1].img.height), AN = 2048; let x = 0, y = 0, alto = 0; const sitio = {}; for (const [k, c] of l) { const { width: W, height: H } = c.img; if (x + W > AN) { x = 0; y += alto; alto = 0; } sitio[k] = [x, y, W, H, c.x, c.y]; x += W; alto = Math.max(alto, H); }
+  await manda(`suelo-${A.id}.png`, await png(w, h, g => g.putImageData(new ImageData(liso, w, h), 0, 0))); const b = await png(AN, y + alto, g => { for (const [k, c] of l) g.putImageData(c.img, sitio[k][0], sitio[k][1]); }); await manda(`capas-${A.id}.png`, b); total += b.size; MAPA[A.id] = sitio; }
+for (const [n, W, H] of [['alto', 125, 271], ['ancho', 427, 267]]) await manda(`luz-${n}.png`, await png(W, H, g => g.putImageData(new ImageData(luzDe(W, H, 'oxido', false), W, H), 0, 0)));
+for (const tema of ['ceniza', 'oxido']) for (const noche of [false, true]) await manda(`aire-${tema}-${noche ? 'noche' : 'dia'}.png`, await png(128, 128, g => particulas(g, 128, 128, 0, tema, noche, 0)));
+await manda('capas.js', `// Generado por sacar.html: dónde está cada capa en su hoja [x, y, ancho, alto] y en el terreno [x, y]\nwindow.CAPAS = ${JSON.stringify(MAPA)};\nwindow.BOCAS = ${JSON.stringify(BOCAS)};\n`);
+di(`Listo: ${Math.round(total / 1024)} KB de capas en ${((performance.now() - TAU) / 1000).toFixed(0)} s`);
+addEventListener('error', q => di('ERROR ' + q.message)); 
+</script>

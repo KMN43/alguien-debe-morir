@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Escena sencilla · tres maneras</title><link rel="icon" href="data:,">
+<script src="../../../juego/fuente.js"></script>
+<style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e6d6b0;--rojo:#b3261e;--amarillo:#e0ae3c}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#17120f;color:var(--crema);font:20px/28px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+h1,h2,h3,p{margin:0;font-weight:400;font-size:20px}h1{font-size:40px;line-height:44px}h2{font-size:40px;line-height:44px}h3{color:var(--amarillo)}p{color:var(--arena2);max-width:62ch}
+header,main,footer{max-width:1240px;margin:auto;padding:24px 16px}header{display:grid;gap:12px}
+nav{position:sticky;top:0;z-index:9;background:var(--tinta2);padding:8px;display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:8px;justify-content:center}
+button,.b{font:inherit;color:var(--crema);min-height:48px;padding:8px 14px;border:0;border-radius:0;background:var(--tinta);box-shadow:inset 0 0 0 2px var(--arena2);cursor:pointer;text-decoration:none;display:inline-grid;place-items:center}
+button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);box-shadow:inset 0 0 0 2px var(--crema)}:focus-visible{outline:2px solid var(--crema);outline-offset:3px}
+main{display:grid;gap:36px}.cab{display:grid;gap:8px}
+.prueba{display:grid;grid-template-columns:375px minmax(0,1fr);gap:40px;align-items:start}.fila{display:flex;flex-wrap:wrap;gap:8px}.lado{display:grid;gap:24px}
+iframe{display:block;border:0;background:#000;transform-origin:0 0}.movil{width:375px;height:812px;max-width:100%}
+.momentos{display:grid;grid-template-columns:repeat(4,188px);gap:20px}.momentos figure{margin:0;display:grid;gap:8px;align-content:start}.caja{overflow:hidden;width:188px;height:406px}.caja iframe{width:375px;height:812px;transform:scale(.5)}figcaption{display:grid;gap:4px}figcaption span{color:var(--arena2)}
+.ancha{overflow:hidden;aspect-ratio:1280/720}.ancha iframe{width:1280px;height:720px}
+.seis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.seis figure{margin:0}.seis .c{overflow:hidden;height:180px}.seis iframe{width:100%;height:180px;pointer-events:none}
+.cinco .c,.cinco iframe{height:240px}
+@media(max-width:1100px){.prueba{grid-template-columns:minmax(0,1fr)}.movil{margin:auto}.momentos{grid-template-columns:repeat(auto-fit,188px);justify-content:center}}
+@media(max-width:600px){header,main,footer{padding:20px 0}header>*,.cab>*,.lado>:not(.momentos),.esc>:not(.ancha),footer>*{margin-left:14px;margin-right:14px}nav{gap:4px;padding:6px}nav button{padding:8px 2px}.seis{grid-template-columns:repeat(2,minmax(0,1fr))}h1,h2{font-size:40px}}
+</style></head><body>
+<header><h1>Escena sencilla</h1><p>Tres maneras de colocar, disparar y mirar en un solo terreno. Es un boceto: las imágenes salen de los motores, pero cada vehículo tiene ya su sitio y cada arma su resultado.</p></header>
+<nav aria-label="Variante"><button data-v="a">A Modos</button><button data-v="b">B Bandeja</button><button data-v="c">C Al tocar</button></nav>
+<main>
+<section class="prueba"><iframe class="movil" id="movil" title="Pantalla de móvil, se puede tocar"></iframe>
+<div class="lado"><div class="cab"><h2 id="nombre"></h2><p id="idea"></p><p id="pega"></p></div>
+<div class="momentos" id="momentos"></div>
+<div class="fila"><button id="otra">Empezar de nuevo</button><a class="b" id="llena">Pantalla completa</a></div></div></section>
+<section class="cab esc"><h3>En el ordenador</h3><p id="raton"></p><div class="ancha"><iframe id="ancha" title="Pantalla de escritorio, se puede tocar"></iframe></div></section>
+<section class="cab"><h3>Un botón para suelo, tema y hora</h3><p>El de arriba a la derecha pasa por estos seis ambientes. Cada tema trae ya su suelo.</p><div class="seis" id="seis"></div></section>
+<section class="cab"><h3>La torreta gira hacia el punto y dispara</h3><p>Propuesta de Claude para el gesto: tocas un carro y luego un punto. Si lo que eliges es un arma, le disparan a él, desde fuera de la pantalla.</p><p id="quien"></p><div class="seis cinco" id="cinco"></div></section>
+<section class="cab"><h3>Daño en tres pasos</h3><p>Aguanta, inmovilizado y destruido.</p><div class="seis" id="tres"></div></section>
+</main>
+<script>
+const $ = i => document.getElementById(i), DE = {
+  a: { nombre: 'A · Modos', idea: 'Abajo hay tres botones, uno por acción. Al elegir uno salen encima sus tres opciones.', pega: 'Es la más explícita, pero la que más botones y toques pide. Para mover el terreno con un dedo hay que pasar a «Mirar».', m: [['Colocar', '3 toques. Otro más, 1 si repites.'], ['Disparar', '3 toques. Repetir, 1.'], ['Torreta', '3 toques: modo, carro y punto. Repetir, 1.'], ['Mirar', '1 toque y arrastrar. Con dos dedos, siempre.']] },
+  b: { nombre: 'B · Bandeja', idea: 'Las seis cosas están a la vista: tres vehículos y tres armas. Se elige una y se toca el terreno.', pega: 'No hay modos: arrastrar siempre mueve. A cambio, la fila ocupa siempre el borde de abajo.', m: [['Colocar', '2 toques.'], ['Disparar', '2 toques. Repetir, 1.'], ['Torreta', '2 toques: carro y punto. Repetir, 1.'], ['Mirar', 'Ninguno: arrastrar o pellizcar.']] },
+  c: { nombre: 'C · Al tocar', idea: 'No hay nada abajo. Tocas el suelo y salen los vehículos; tocas un vehículo y salen las armas.', pega: 'La escena queda libre, pero hay que descubrirlo, desde fuera no se puede disparar al suelo y cada disparo cuesta dos toques.', m: [['Colocar', '2 toques.'], ['Disparar', '2 toques. Repetir, otros 2.'], ['Torreta', '2 toques: carro y punto. Repetir, 1.'], ['Mirar', 'Ninguno: arrastrar o pellizcar.']] } };
+let v = new URLSearchParams(location.search).get('v') || 'a'; if (!DE[v]) v = 'a';
+const marco = q => `<iframe tabindex="-1" loading="lazy" src="pantalla.html?${q}" title=""></iframe>`;
+function pon() { const D = DE[v]; document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $('nombre').textContent = D.nombre; $('idea').textContent = D.idea; $('pega').textContent = D.pega; $('raton').textContent = 'La misma pantalla, con los nombres escritos. ' + (v === 'a' ? 'En «Mirar», arrastrar mueve. La rueda acerca siempre.' : 'Arrastrar mueve y la rueda acerca.'); $('quien').textContent = { a: 'En A: dentro de «Disparar», sin arma marcada, tocas el carro.', b: 'En B: sin nada marcado en la bandeja, tocas el carro.', c: 'En C: al tocar el carro salen las armas. Una de ellas le dispara a él; un punto del terreno, dispara él.' }[v]; cabe(); $('llena').href = 'pantalla.html?v=' + v; nuevo(); $('momentos').innerHTML = D.m.map(([t, n]) => `<figure><div class="caja">${marco(`v=${v}&momento=${t.toLowerCase()}`)}</div><figcaption><h3>${t}</h3><span>${n}</span></figcaption></figure>`).join(''); }
+const nuevo = () => { for (const i of ['movil', 'ancha']) $(i).src = 'pantalla.html?v=' + v; };
+document.querySelector('nav').onclick = e => { const k = e.target.closest('[data-v]')?.dataset.v; if (!k) return; v = k; history.replaceState(null, '', '?v=' + v); pon(); };
+$('otra').onclick = nuevo;
+const cabe = () => { $('ancha').style.transform = `scale(${$('ancha').parentElement.clientWidth / 1280})`; }; addEventListener('resize', cabe); addEventListener('load', cabe);
+$('seis').innerHTML = [['normal', 'Normal'], ['ceniza', 'Ceniza'], ['oxido', 'Óxido']].flatMap(([k, t]) => [['dia', 'día'], ['noche', 'noche']].map(([h, n]) => `<figure><div class="c">${marco(`limpio&amb=${k}-${h}`)}</div><figcaption>${t}, ${n}</figcaption></figure>`)).join('');
+$('cinco').innerHTML = [['elegido', 'Elegido'], ['gira', 'Gira la torreta, no el casco'], ['dispara', 'Dispara él'], ['recibe', 'Le disparan a él'], ['ural', 'El Ural se elige, pero no dispara']].map(([k, t]) => `<figure><div class="c">${marco(`torre=${k}`)}</div><figcaption>${t}</figcaption></figure>`).join('');
+$('tres').innerHTML = [['marcado', 'Aguanta'], ['parado', 'Inmovilizado'], ['roto', 'Destruido']].map(([k, t]) => `<figure><div class="c">${marco(`limpio=${k}`)}</div><figcaption>${t}</figcaption></figure>`).join('');
+pon();
+</script></body></html>
