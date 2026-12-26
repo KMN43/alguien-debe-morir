@@ -15,6 +15,10 @@ button,input{font:inherit;color:inherit;border:0;border-radius:0;background:none
 .tit{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px;background:var(--arena);color:var(--tinta);border-bottom:2px solid var(--tinta);white-space:nowrap;overflow:hidden}
 .tit::before{content:'';flex:none;width:18px;height:14px;background:repeating-linear-gradient(var(--tinta2) 0 2px,transparent 2px 4px)}
 .aviso{background:var(--amarillo);color:var(--tinta);padding:8px 14px}
+/* interruptor de día y noche */
+.sw{display:flex;align-items:center;gap:14px;min-height:48px;justify-self:start}.sw i{position:relative;width:84px;height:40px;background:var(--tinta);border:2px solid var(--arena2)}.sw i::after{content:'';position:absolute;top:2px;left:2px;width:32px;height:32px;background:var(--amarillo);transition:left .2s steps(5)}.sw[aria-checked=true] i::after{left:46px}
+.sw img{position:absolute;z-index:1;top:2px;width:32px;filter:brightness(.18)}.sw .i1{left:2px}.sw .i2{left:46px}.sw[aria-checked=true] .i1,.sw[aria-checked=false] .i2{visibility:hidden}
+.sw span{color:var(--metal)}.sw[aria-checked=false] .d,.sw[aria-checked=true] .n{color:var(--amarillo)}
 /* crear sala y QR */
 .sola{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px 18px}.sola .sheet{width:100%;max-width:560px}.sola .cu{padding:22px 18px;display:grid;gap:18px;justify-items:center;text-align:center}
 .sola h1{font-size:40px;line-height:40px}.sola svg{display:block;width:min(300px,100%);height:auto}.sola code{font:inherit;color:var(--amarillo);overflow-wrap:anywhere}.sola .p{color:var(--arena2)}.sola .fila{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}

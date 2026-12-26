@@ -123,9 +123,23 @@ async function limites() {
   if (no.e !== 404 || !no.c.includes('role="alert"')) mal('una sala que no existe no avisa en la portada');
   if (!tu.c.includes('tutorial.js') || /src="[^"]*mapas\.js/.test(tu.c)) mal('el tutorial no se sirve bien');
   /* todo archivo propio va con su versión: Cloudflare hace guardar los demás 4 horas */
-  const ju = await w(a.s); for (const [n, x] of Object.entries({ portada: po, tutorial: tu, juego: ju, crear: await w('qr') })) { const sin = x.c.match(/(src|href)="[^"]+\.(js|css|png|webp|svg)"/g); if (sin || !/\?v=\w+/.test(x.c)) mal(`${n}: archivos sin versión ${sin}`); }
+  const ju = await w(a.s); for (const [n, x] of Object.entries({ portada: po, tutorial: tu, juego: ju, crear: await w('qr'), proyectos: await w('proyectos'), explosiones: await w('proyectos/explosiones'), 'war assets': await w('proyectos/war-assets') })) { const sin = x.c.match(/(src|href)="[^"]+\.(js|css|png|webp|svg)"/g); if (sin || !/\?v=\w+/.test(x.c)) mal(`${n}: archivos sin versión ${sin}`); }
   if (im.t !== 'image/png') mal('las imágenes no llevan su tipo');
   if (ma.e !== 200 || Object.keys(JSON.parse(ma.c).estilos).join() !== 'Ceniza' || !JSON.parse(ma.c).diaNieve) mal('el mapa suelto no trae su modo');
+  /* otros proyectos y la demo de explosiones, con sus dos módulos también con versión */
+  const pr = await w('proyectos'), ex = await w('proyectos/explosiones'), mods = Object.values(JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(ex.c)?.[1] || '{}').imports || {});
+  if (pr.e !== 200 || !pr.c.includes('href="/proyectos/explosiones"') || !po.c.includes('href="/proyectos"')) mal('no se llega a la demo de explosiones');
+  if (mods.length !== 3 || !mods.every(f => /\?v=\w+/.test(f))) mal('la demo no lleva sus módulos'); for (const f of mods) { const x = await w(f.slice(1)); if (x.e !== 200 || !/javascript/.test(x.t)) mal('no se sirve ' + f); }
+  const demo = JSON.parse(/ARCHIVOS = (\{.*?\})</.exec(ex.c)?.[1] || '{}');   // sus mapas no están en git: si están, los cinco
+  const suyos = Object.keys(demo), mapas = suyos.filter(f => f.startsWith('mapa-')); if (suyos.length - mapas.length !== 8) mal('a la demo le faltan iconos');
+  if (mapas.length && (mapas.length !== 5 || !['original', 'ceniza', 'oxido', 'enfermizo'].every(e => demo[`mapa-demo-${e}.json`]))) mal('a la demo le faltan mapas');
+  for (const f of Object.values(demo).filter(f => /\.(bin|png)/.test(f))) if ((await w(f.slice(1))).e !== 200) mal('no se sirve ' + f);
+  /* War Assets: todo lo que importa cada módulo está en el mapa y se sirve */
+  const wa = await w('proyectos/war-assets'), im2 = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(wa.c)?.[1] || '{}').imports || {};
+  if (wa.e !== 200 || !pr.c.includes('href="/proyectos/war-assets"') || !im2['/web/war-assets-motor.js']) mal('no se llega a War Assets');
+  for (const f of Object.values(im2)) { const x = await w(f.slice(1)); if (x.e !== 200 || !/\?v=\w+/.test(f)) mal('no se sirve ' + f); for (const [, q] of x.c.matchAll(/from '\.\/([\w-]+\.js)'/g)) if (!im2['/web/' + q]) mal(`${f} pide ${q}, que no va con versión`); }
+  /* y lo que carga su trabajador lleva la versión del conjunto, hasta el último */
+  const ob = /OBRERO = "\/([^"]+)"/.exec(wa.c)?.[1] || 'nada', vistos = new Set([ob]); for (const f of vistos) { const x = await w(f); if (x.e !== 200 || !/\?g=\w+$/.test(f)) mal('el trabajador no carga ' + f); for (const [, q] of x.c.matchAll(/from '\.\/([^']+)'/g)) vistos.add('web/' + q); } if (vistos.size < 6) mal('al trabajador le faltan módulos');
   if ((await w('mapa/nada.json')).e !== 404 || (await w('web/..%2fservidor.js')).e === 200) mal('se sirve lo que no se debe');
   const m = await movil(base, S, 0, (await pide(base, 'api/unirse', { s: a.s.toLowerCase(), of: 0 })).j.t);
   const qr = await (await fetch(base + 'qr?s=' + a.s)).text(); if (!qr.includes('https://juego.ejemplo/' + a.s) || !qr.includes('<svg')) mal('el QR no lleva la dirección pública');

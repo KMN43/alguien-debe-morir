@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Explosiones · Otros proyectos</title><meta name="description" content="Demo: ocho tipos de explosiones pixeladas sobre el mapa de Las Fuentes."><meta name="theme-color" content="#c8b27c"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/web.css"><script src="/fuente.js"></script><script src="/mapa.js"></script><script type="importmap">/*MODULOS*/</script>
+<style>
+html,body{height:100%;overflow:hidden}
+#app{height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+.tit{height:auto;min-height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0 0;gap:12px}.tit::before{display:none}.tit h1{font-size:20px;line-height:30px;color:inherit;text-shadow:none}
+.tit a{display:grid;place-items:center;height:48px;padding:0 14px;background:var(--tinta);color:var(--crema);text-decoration:none}.tit a:hover{background:var(--tinta2)}
+.marco{position:relative;min-height:0;background:#000}#vista{position:absolute;inset:0;overflow:auto;touch-action:none;scrollbar-width:none}#vista::-webkit-scrollbar{display:none}
+#hoja{position:relative;width:max-content;margin:auto}#mapa{max-width:none;cursor:crosshair}
+#trazos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;filter:drop-shadow(2px 2px 0 var(--tinta)) drop-shadow(-2px -2px 0 var(--tinta))}#trazos path{fill:none;stroke:#ffd24a;stroke-width:4;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-dasharray:14 10}#trazos .cerco{fill:#e0ae3c40}#trazos .va{fill:none}#trazos .fin{opacity:0;transition:opacity .8s}
+.zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:8px}.zoom .b{width:48px;padding:7px 0}.ataque{position:absolute;left:10px;bottom:10px;display:flex;gap:8px}
+#aviso{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;background:#17120fd9}
+.panel{background:var(--tinta2);border-top:2px solid var(--arena2);padding:8px max(8px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));display:grid;gap:8px}
+.panel .b{padding:7px 4px;white-space:nowrap}.que{display:flex;justify-content:space-between;gap:10px}.que b{font-weight:400;color:var(--amarillo)}.que span{color:var(--arena2)}
+#tipos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}#tipos .b{padding:0;min-height:44px;display:grid;place-items:center;overflow:hidden;background:#5c4a3c}#tipos img{width:40px;height:40px;max-width:none}#tipos .b[aria-pressed=true]{border-color:var(--amarillo);box-shadow:0 0 0 2px var(--amarillo)}
+#estilos,.aj{display:flex;gap:4px}#estilos .b,.aj .b{flex:1 1 auto}.aj{gap:8px}.aj .sw .d,.aj .sw .n,.osm{display:none}
+@media(min-width:900px){#app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 380px}.tit{grid-column:1/-1}.panel{border:0;border-left:2px solid var(--arena2);padding:24px;gap:24px;align-content:start;overflow:auto}.que{display:grid;gap:0}#tipos{grid-template-columns:repeat(4,1fr);gap:10px}#tipos .b{min-height:80px}#tipos img{width:80px;height:80px}#estilos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.aj{flex-wrap:wrap;gap:12px}.aj .sw{flex:1 0 100%}.aj .sw .d,.aj .sw .n{display:inline}.osm{display:block;color:var(--metal)}.osm a{color:inherit}}
+@media(max-height:480px) and (max-width:899px){.que{display:none}#app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 370px}.tit{grid-column:1/-1}.panel{border:0;overflow:auto;align-content:start}}
+</style></head><body>
+<div id="app"><header class="tit"><a href="/proyectos">Volver</a><h1>Explosiones</h1></header>
+<div class="marco"><div id="vista"><div id="hoja"><canvas id="mapa" role="img" aria-label="Mapa de Las Fuentes: toca para lanzar una explosión"></canvas><svg id="trazos" aria-hidden="true"></svg></div></div><div class="ataque"><button class="b" id="pintar" aria-pressed="false" title="Pintar el ataque sobre el mapa">Pintar</button><button class="b r" id="parar" hidden>Parar</button></div><div class="zoom"><button class="b" id="mas" aria-label="Acercar">+</button><button class="b" id="menos" aria-label="Alejar">−</button></div><div id="aviso" role="status">Cargando el mapa…</div></div>
+<div class="panel"><p class="que"><b id="nombre"></b><span id="ayuda"></span></p><div id="tipos" role="group" aria-label="Explosión que lanzas"></div><div id="estilos" role="group" aria-label="Estilo del mapa"></div>
+<div class="aj"><button class="sw" id="sw" role="switch" aria-checked="false" aria-label="Noche"><span class="d">Día</span><i><img class="i1" src="/web/fase-amanecer.png" alt=""><img class="i2" src="/web/fase-noche.png" alt=""></i><span class="n">Noche</span></button><button class="b" id="ritmo"></button><button class="b" id="tam" title="Tamaño de las explosiones"></button></div>
+<p class="osm">Mapa: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p></div></div>
+<script>window.ARCHIVOS = /*ARCHIVOS*/</script>
+<script type="module">
+import { receta, TIPOS } from '/web/explosiones-recetas.js';
+import { pintaCuerpo, pintaBrillo, pintaMarca, pintaCaido, tapada } from '/web/explosiones-pintor.js';
+import { patron, limpia } from '/web/explosiones-patron.js';
+const $ = i => document.getElementById(i), cv = $('mapa'), MPP = 3.9345, MAX = 500;
+const ARDE = { mortero: .08 };   // lo que no trae su receta: en este mapa un mortero también puede prender una casa
+const E = { pinta: false, estilo: 'Original', tipo: 'artilleria', noche: false, ritmo: 1, tam: 2, n: 0 }, RITMOS = [['Solas: no', 0], ['Solas: pocas', 18], ['Solas: más', 60]], MEZCLA = [['mortero', .5], ['artilleria', .33], ['pesada', .09], ['fosforo', .08]];
+let M, W, H, TIPO, PLANO, DIA = null, amb = [[.25, 0], [.29, 0], [.38, 0]], vivas = [], hechas = [], mezcla = 0, prox = 1.5, ult = 0, LUZ, TRAB, tDia = null, tNoche = null, listo = false, ms = 0, turno = 0, cola = Promise.resolve();
+// ---- edificios: SUYO dice qué píxeles cambian al caer cada uno; DUENO, ENRUINA y SOMBRA, de quién es cada píxel (0, de nadie)
+let DUENO, ENRUINA, SOMBRA, RUINA = null; const SUYO = new Map(), caidos = new Set(), quemados = new Set(), fuegos = new Map();   // fuegos: edificio -> { x, y, f, queda, apaga }
+const enPie = k => k && M.estado[k - 1] !== 3 && !caidos.has(k);
+const lee = async u => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, W, H).data; };
+const ponPlano = (p, v) => { PLANO[p] = v; const a = Mapa.plano; a[p * 4] = v & 255; a[p * 4 + 1] = v >> 8; };
+// el edificio entero pasa a su dibujo en ruinas; deja de tapar la luz y se lleva su sombra
+function hunde(k) { const D = DIA, N = Mapa.imagenNoche, C = Mapa.curva; caidos.add(k);
+  for (const p of SUYO.get(k) || []) { const q = p * 4, c = Mapa.tono(RUINA[0][q], RUINA[0][q + 1], RUINA[0][q + 2], p % W, p / W | 0); for (let i = 0; i < 3; i++) { D[q + i] = c[i]; N[q + i] = C[RUINA[1][q + i]]; } if (DUENO[p] === k) ponPlano(p, 0); } }
+// quemado: el tejado y las fachadas quedan negros, con trama
+function chamusca(k) { quemados.add(k); if (caidos.has(k)) return; const N = Mapa.imagenNoche; for (const p of SUYO.get(k) || []) if (DUENO[p] === k) { const x = p % W, y = p / W | 0, v = ((x * 3 + y * 5) & 7) < 5 ? .42 : .7, q = p * 4; for (let i = 0; i < 3; i++) { DIA[q + i] *= v; N[q + i] *= .45 + v * .55; } } }
+function enciende(k, x, y, f, queda) { if (!k || fuegos.has(k) || fuegos.size >= 14) return; const c = 3 + 20000 + k; for (const p of SUYO.get(k) || []) if (DUENO[p] === k && (PLANO[p] === 1 || PLANO[p] > 2)) ponPlano(p, c); fuegos.set(k, { x, y, f, queda, apaga: Mapa.prende(x, y, f, 20000 + k) }); }
+const tejado = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const t = PLANO[y * W + x]; return t === 1 || t > 2; };
+const superficie = (x, y) => { if (tejado(x, y)) return 'edificio'; const t = TIPO[y * W + x]; return t === 10 ? 'agua' : t === 8 || t === 6 || t === 11 ? 'calle' : 'tierra'; };
+// los tejados están dibujados algo más arriba que su planta: tocar la fachada es dar en el edificio
+function alTejado(x, y) { if (tejado(x, y) || (PLANO[y * W + x] !== 2 && TIPO[y * W + x] !== 11)) return [x, y]; for (let r = 1; r < 5; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (tejado(x + dx, y + dy)) return [x + dx, y + dy]; return [x, y]; }
+// el etalonaje del estilo, como tono() de juego/mapa.js pero sin la viñeta (depende del sitio)
+const etalona = T => ([r, g, b]) => { const l = r * .3 + g * .55 + b * .15, d = T.desat * (1 - (r > g * 1.45 && r > b * 1.45 ? T.rojos : 0)), f = (v, t) => Math.max(0, Math.min(255, ((v + (l - v) * d - 128) * T.contraste + 128 - T.oscurecer) * t)); return [f(r, T.tR), f(g, T.tG), f(b, T.tB)]; };
+const op = () => { const ppm = E.tam / MPP; return { ppm, estilo: 'altura', suelo: E.estilo === 'Ceniza' ? 'negra' : 'caliza', edif: tejado, viento: [1.9 / ppm, 1.1 / ppm], tono: tDia }; };
+const fija = q => { const o = { ...op(), ppm: q.ppm }; pintaMarca(DIA, W, H, q.rec, q.x, q.y, o); pintaMarca(Mapa.imagenNoche, W, H, q.rec, q.x, q.y, { ...o, tono: tNoche }); q.marca = true; };
+const caido = q => { const o = { ...op(), ppm: q.ppm }; pintaCaido(DIA, W, H, q.rec, q.x, q.y, Infinity, o); pintaCaido(Mapa.imagenNoche, W, H, q.rec, q.x, q.y, Infinity, { ...o, tono: tNoche }); };
+
+const derriba = q => { q.caida = true; if (enPie(q.k)) hunde(q.k); };
+const prende = q => { q.prendido = true; enciende(q.k, q.x, q.y, .4 + 1.2 * Math.random() ** 2 * (q.tipo === 'pesada' || q.tipo === 'bomba' ? 1.3 : 1), 50 + Math.random() * 80); };
+const guarda = q => { caido(q); hechas.push(q); if (hechas.length > MAX) hechas.shift(); };
+
+function lanza(tipo, x, y) { if (!listo) return; x = Math.max(0, Math.min(W - 1, Math.round(x))); y = Math.max(0, Math.min(H - 1, Math.round(y))); [x, y] = alTejado(x, y); const sup = superficie(x, y), k = sup === 'edificio' ? DUENO[y * W + x] : 0, pie = enPie(k), arde = k && !fuegos.has(k) && Math.random() < (ARDE[tipo] ?? TIPOS[tipo].arde) * (pie ? 1 : .4);
+  // el incendio lo lleva el mapa (humo, brasas y luz), no la receta; un edificio ya en ruinas no se vuelve a caer
+  const q = { rec: receta(tipo, sup, Math.floor(Math.random() * 1e9), pie || !k ? { arde: false } : { arde: false, cae: false }), k, arde, tipo, x, y, t: 0, ppm: E.tam / MPP }; vivas.push(q); if (vivas.length > 48) { const v = vivas.shift(); if (v.k && v.rec.cae && !v.caida) derriba(v); if (v.arde && !v.prendido) prende(v); if (!v.marca) fija(v); guarda(v); Mapa.refresca(); } return q.rec; }
+
+// Justo antes de que el mapa del juego pinte su fotograma, se le añaden las explosiones
+function capa(d) {
+  const ahora = performance.now(), dt = Math.max(0, Math.min(.12, (ahora - ult) / 1000)); ult = ahora; if (!listo) return;
+  mezcla = Math.max(0, Math.min(1, mezcla + (E.noche ? dt : -dt) / 1.2));
+  const pm = RITMOS[E.ritmo][1]; if (pm && (prox -= dt) < 0) { prox = 60 / pm * (.4 + Math.random() * 1.2); let t = Math.random(), k = 'mortero'; for (const [n, v] of MEZCLA) if ((t -= v) < 0) { k = n; break; } lanza(k, Math.random() * W, Math.random() * H); }
+  for (const a of ataques) { a.t += dt; while (a.tiros.length && a.tiros[0].t <= a.t) { const q = a.tiros.shift(); if (q.x >= 0 && q.y >= 0 && q.x < W && q.y < H) lanza(a.tipo, q.x, q.y); } if (!a.tiros.length) acaba(a); }
+  let cambiado = false;
+  for (const [k, f] of fuegos) if ((f.queda -= dt) < 0) { f.apaga(); fuegos.delete(k); chamusca(k); cambiado = true; }
+  for (const q of vivas) { q.t += dt; if (q.k && q.rec.cae && !q.caida && q.t > .4) { derriba(q); cambiado = true; }
+    if (q.arde && !q.prendido && q.t > .9) prende(q);
+    if (!q.marca && q.t > (q.rec.cae ? .45 : .15)) { fija(q); cambiado = true; } if (q.t > q.rec.fin) { guarda(q); cambiado = true; } } vivas = vivas.filter(q => q.t <= q.rec.fin); if (cambiado) Mapa.refresca();
+  if (!vivas.length) return; const t0 = performance.now();
+  for (const tam of new Set(vivas.map(q => q.ppm))) { const l = vivas.filter(q => q.ppm === tam), o = { ...op(), ppm: tam }; mezcla < .5 ? dia(d, l, o) : denoche(d, l, o); }
+  ms += (performance.now() - t0 - ms) * .1;
+}
+function dia(d, l, o) { const r = pintaCuerpo(d, W, H, l, o); pintaBrillo(d, W, H, l, r.calientes, o); }
+// De noche se dibujan sobre el día, en una hoja aparte, y se pasan a la noche: oscuras, salvo lo que alumbra la explosión
+function denoche(d, l, o) {
+  o.noche = true; TRAB.set(DIA); const { luces, calientes } = pintaCuerpo(TRAB, W, H, l, o); LUZ.fill(0);
+  for (const [cx, cy, R, I, C] of luces) for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(H - 1, cy + R); y++) for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(W - 1, cx + R); x++) { const q = ((x - cx) ** 2 + (y - cy) ** 2) / (R * R); if (q < 1 && !tapada(C, x, y)) LUZ[y * W + x] += I * (1 - q) ** 2; }
+  for (let p = 0, i = 0; p < LUZ.length; p++, i += 4) { const a = TRAB[i], b = TRAB[i + 1], c = TRAB[i + 2], otro = a !== DIA[i] || b !== DIA[i + 1] || c !== DIA[i + 2]; let L = LUZ[p]; if (!otro && !L) continue;
+    L = Math.min(1.25, Math.floor(L * 5 + ((p % W * 3 + (p / W | 0) * 5) & 7) / 8) / 5);   // luz en escalones, como la del mapa
+    if (otro) { d[i] = a * (amb[0][0] + L * 1.05) + amb[0][1]; d[i + 1] = b * (amb[1][0] + L * .78) + amb[1][1]; d[i + 2] = c * (amb[2][0] + L * .46) + amb[2][1]; } else { d[i] += a * L * 1.05; d[i + 1] += b * L * .78; d[i + 2] += c * L * .46; } }
+  pintaBrillo(d, W, H, l, calientes, o);
+}
+// Cada estilo es una descarga aparte (/mapa/barrio-<modo>.json). Se ponen de uno en uno, y solo el último que se ha pedido
+const datos = new Map(), pide = async (u, k) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return r[k](); };
+const trae = e => { if (!datos.has(e)) { const p = pide(ARCHIVOS['mapa-demo-' + e.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '') + '.json'], 'json'); datos.set(e, p); p.catch(() => datos.delete(e)); } return datos.get(e); };
+function cambia(e) { const mio = ++turno; $('aviso').textContent = 'Cargando el mapa…'; const t = setTimeout(() => { if (mio === turno) $('aviso').hidden = false; }, 250);
+  return trae(e).then(m => cola = cola.catch(() => {}).then(() => mio === turno && ponEstilo(e, m))).then(() => { if (mio === turno) $('aviso').hidden = true; }, x => { console.error(x); if (mio === turno) { $('aviso').textContent = 'No se ha podido cargar el mapa. Toca aquí para reintentar.'; $('aviso').hidden = false; $('aviso').onclick = () => { $('aviso').onclick = null; arranca(e); }; } }).finally(() => clearTimeout(t)); }
+async function ponEstilo(e, m) { listo = false; M = m; E.estilo = e; marcaBotones(); tDia = etalona(M.estilos[e].tono); const [rd, rn, pl] = await Promise.all([M.ruina.dia, M.ruina.noche, M.luz.plano].map(lee)); PLANO = new Uint16Array(W * H).map((_, i) => pl[i * 4] + pl[i * 4 + 1] * 256); await Mapa.pon(M, cv, e, 20261224); RUINA = [rd, rn]; Mapa.editable(); DIA = Mapa.imagenDia; const N = Mapa.imagenNoche;
+  // cómo pasa este mapa del día a la noche, por color: una recta (noche = a·día + b) ajustada a sus píxeles
+  amb = [0, 1, 2].map(c => { let n = 0, sx = 0, sy = 0, xx = 0, xy = 0; for (let i = c; i < DIA.length; i += 44) { const x = DIA[i], y = N[i]; n++; sx += x; sy += y; xx += x * x; xy += x * y; } const a = Math.max(.05, (n * xy - sx * sy) / (n * xx - sx * sx || 1)); return [a, (sy - a * sx) / n]; });
+  const f = tDia, k = amb; tNoche = c => f(c).map((v, i) => v * k[i][0] + k[i][1]);
+  for (const k of caidos) hunde(k); for (const k of quemados) chamusca(k);
+  for (const q of hechas) { fija(q); caido(q); } for (const q of vivas) if (q.marca) fija(q); Mapa.refresca(); const ard = [...fuegos]; fuegos.clear(); for (const [k, f] of ard) enciende(k, f.x, f.y, f.f, f.queda); listo = true; }
+// ---- pantalla ----
+const dpr = () => devicePixelRatio || 1; let paso = 0;   // píxeles de pantalla por píxel del mapa: enteros, para que no salga borroso
+const tope = n => Math.max(1, Math.min(Math.round(8 * dpr()), n)), bajo = (x, y) => { const b = cv.getBoundingClientRect(); return [(x - b.left) / b.width * W, (y - b.top) / b.height * H]; };   // bajo: qué punto del mapa hay en ese sitio de la pantalla
+// deja el punto m del mapa en el sitio (x, y) de la pantalla
+function escala(n, x, y, m) { paso = tope(n); const z = paso / dpr(), b = v.getBoundingClientRect(); cv.style.width = W * z + 'px'; cv.style.height = H * z + 'px'; v.scrollLeft = m[0] * z - (x - b.left); v.scrollTop = m[1] * z - (y - b.top); }
+function zoom(n, x, y) { const b = v.getBoundingClientRect(), primero = !paso; x ??= b.left + v.clientWidth / 2; y ??= b.top + v.clientHeight / 2; escala(Math.round(n), x, y, primero ? [W * .53, H * .5] : bajo(x, y)); }
+function marcaBotones() { for (const b of $('estilos').children) b.setAttribute('aria-pressed', b.dataset.k === E.estilo); for (const b of $('tipos').children) b.setAttribute('aria-pressed', b.dataset.k === E.tipo); $('nombre').textContent = TIPOS[E.tipo].nombre; $('pintar').setAttribute('aria-pressed', E.pinta); $('ayuda').textContent = E.pinta ? 'Área o línea' : 'Toca el mapa'; $('sw').setAttribute('aria-checked', E.noche); $('ritmo').textContent = RITMOS[E.ritmo][0]; $('tam').textContent = E.tam === 1 ? 'Real' : 'Tam. ×' + E.tam; }
+$('sw').onclick = () => { E.noche = !E.noche; Mapa.noche(E.noche); marcaBotones(); };
+$('ritmo').onclick = () => { E.ritmo = (E.ritmo + 1) % 3; prox = .5; marcaBotones(); }; $('tam').onclick = () => { E.tam = E.tam % 3 + 1; marcaBotones(); };
+const salto = () => Math.max(1, Math.round(dpr() / 2)); $('mas').onclick = () => zoom(paso + salto()); $('menos').onclick = () => zoom(paso - salto());
+// ---- pintar el ataque: un cerco bate el área, una línea abierta se recorre disparo a disparo ----
+let ataques = [], trazo = null;   // ataque: { tipo, tiros, t, via }; trazo: { l, via } en píxeles del mapa
+const via = () => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); $('trazos').append(p); return p; }, junto = () => 14 * W / cv.getBoundingClientRect().width;   // 14 píxeles de pantalla
+const perfil = (p, { cerco: c, linea: l }) => { p.setAttribute('d', 'M' + (c || l).map(q => q.map(n => n.toFixed(1)).join()).join('L') + (c ? 'Z' : '')); p.classList.toggle('cerco', !!c); };
+const acaba = a => { ataques = ataques.filter(q => q !== a); a.via.classList.add('fin'); setTimeout(() => a.via.remove(), 900); $('parar').hidden = !ataques.length; };
+function ataca(l, tipo = E.tipo, p = via()) { const r = patron(l, { tipo, mpp: MPP, semilla: Math.floor(Math.random() * 1e9), toca: junto() }), a = { tipo, tiros: r.tiros, t: 0, via: p }; perfil(p, r); p.classList.add('va'); ataques.push(a); $('parar').hidden = false; return r; }
+const enMapa = e => { const b = cv.getBoundingClientRect(); return [Math.max(0, Math.min(W - 1, (e.clientX - b.left) / b.width * W)), Math.max(0, Math.min(H - 1, (e.clientY - b.top) / b.height * H))]; };
+const sigue = e => { for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = enMapa(q), u = trazo.l.at(-1); if (Math.hypot(p[0] - u[0], p[1] - u[1]) > .5) trazo.l.push(p); } perfil(trazo.via, limpia(trazo.l, junto())); };
+const tira = () => { trazo?.via.remove(); trazo = null; };
+$('pintar').onclick = () => { E.pinta = !E.pinta; tira(); marcaBotones(); }; $('parar').onclick = () => { for (const a of ataques) acaba(a); };
+// sin pintar, un dedo o el ratón arrastran el mapa; pintando, lo mueven el botón derecho o el central. Dos dedos siempre lo mueven y hacen zoom
+let movido = false, desde = null, ini = null, pinza = null;   // pinza: { d, paso, m }, separación y zoom al empezar, y el punto del mapa entre los dedos
+ const v = $('vista'), dedos = new Map();
+const centro = () => { const l = [...dedos.values()]; return [l.reduce((a, p) => a + p[0], 0) / l.length, l.reduce((a, p) => a + p[1], 0) / l.length]; }, abre = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+const agarra = () => { const [x, y] = centro(); desde = [x, y, v.scrollLeft, v.scrollTop]; pinza = dedos.size > 1 ? { d: abre(), paso, m: bajo(x, y) } : null; };
+v.onpointerdown = e => { if (!dedos.size) movido = false; if (!listo && !paso) return; dedos.set(e.pointerId, [e.clientX, e.clientY]);
+  if (dedos.size > 1) { tira(); ini = null; movido = true; agarra(); } else if (E.pinta && e.button === 0) { if (listo) ini = [e.clientX, e.clientY, enMapa(e)]; } else if (e.button === 0 || E.pinta) { if (e.button === 1) e.preventDefault(); agarra(); } };
+addEventListener('pointermove', e => { if (!dedos.has(e.pointerId)) return; dedos.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ini) { if (!trazo) { if (Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) <= 5) return; movido = true; try { v.setPointerCapture(e.pointerId); } catch {} trazo = { l: [ini[2]], via: via() }; } return sigue(e); }
+  if (!desde) return; const [x, y] = centro(); if (pinza) return escala(pinza.paso * abre() / pinza.d, x, y, pinza.m); const dx = x - desde[0], dy = y - desde[1]; if (movido || Math.hypot(dx, dy) > 5) { movido = true; v.scrollLeft = desde[2] - dx; v.scrollTop = desde[3] - dy; } });
+const suelta = (e, vale) => { if (!dedos.has(e.pointerId)) return; if (pinza) zoom(paso, ...centro()); dedos.delete(e.pointerId); if (trazo) { const q = trazo; trazo = null; if (vale && q.l.length > 1) ataca(q.l, E.tipo, q.via); else q.via.remove(); } ini = null; if (dedos.size) agarra(); else desde = pinza = null; };
+addEventListener('pointerup', e => suelta(e, true)); addEventListener('pointercancel', e => suelta(e, false)); addEventListener('blur', () => { dedos.clear(); tira(); if (pinza) zoom(paso); ini = desde = pinza = null; }); v.oncontextmenu = e => { if (E.pinta) e.preventDefault(); };
+cv.onclick = e => { if (movido) return; const b = cv.getBoundingClientRect(); lanza(E.tipo, (e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H); };
+for (const k of ['Original', 'Ceniza', 'Óxido', 'Enfermizo']) { const b = document.createElement('button'); b.className = 'b'; b.textContent = k; b.dataset.k = k; b.onclick = () => arranca(k); $('estilos').append(b); }
+for (const [k, T] of Object.entries(TIPOS)) { const b = document.createElement('button'); b.className = 'b'; b.dataset.k = k; b.title = T.nombre; b.setAttribute('aria-label', T.nombre); const i = new Image(40, 40); i.alt = ''; i.src = ARCHIVOS[`explosion-${k}.png`]; b.append(i);   // iconos de PixelLab (arte-pixellab/iconos-explosiones)
+  b.onclick = () => { E.tipo = k; marcaBotones(); }; $('tipos').append(b); }
+// lo que solo hace falta una vez: el suelo y el plano de los edificios
+let hecho = null;
+const prepara = () => hecho ||= (async () => { const m = await trae('Original'); W = m.ancho; H = m.alto; const N = W * H, b = await pide(ARCHIVOS['mapa-demo.bin'], 'arrayBuffer'); DUENO = new Uint16Array(b, 0, N); ENRUINA = new Uint16Array(b, N * 2, N); SOMBRA = new Uint16Array(b, N * 4, N); TIPO = new Uint8Array(b, N * 6, N);
+  for (let p = 0; p < N; p++) for (const k of new Set([DUENO[p], DUENO[p] ? 0 : ENRUINA[p], SOMBRA[p]])) if (k) { let l = SUYO.get(k); if (!l) SUYO.set(k, l = []); l.push(p); }
+  LUZ = new Float32Array(W * H); TRAB = new Uint8ClampedArray(W * H * 4);
+  cv.width = W; cv.height = H; $('trazos').setAttribute('viewBox', `0 0 ${W} ${H}`); const cx = cv.getContext('2d'), pon = cx.putImageData; cx.putImageData = function (f, ...r) { capa(f.data); return pon.call(this, f, ...r); }; zoom(Math.ceil(v.clientHeight * dpr() / H)); })().catch(x => { hecho = null; throw x; });
+const arranca = e => prepara().then(() => cambia(e), () => cambia(e));
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) E.ritmo = 0;
+marcaBotones(); arranca('Original');
+window.X = { E, lanza, ataca, get ataques() { return ataques; }, superficie, get vivas() { return vivas; }, get hechas() { return hechas; }, get ms() { return ms; }, caidos, quemados, fuegos, get listo() { return listo; } };
+</script></body></html>

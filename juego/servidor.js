@@ -84,8 +84,8 @@ function api(req, ruta, b) {
 
 /* ---------- archivos: comprimidos una vez y en memoria (sin comprimir son 10 MB por móvil) ---------- */
 const ARCHIVOS = ['estilo.js', 'fuente.js', 'caras.js', 'mapas.js', 'mapa.js', 'arte.js', 'motor.js', 'pantalla.js', 'sonido.js', 'sonido-datos.js', 'tutorial.js', 'prueba-pareja.js',
-  ...fs.readdirSync(path.join(DIR, 'web')).filter(f => f !== 'portada.html').map(f => 'web/' + f)];
-const HTML = 'text/html; charset=utf-8', TIPO = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml' }, guardados = new Map();
+  ...fs.readdirSync(path.join(DIR, 'web')).filter(f => !f.endsWith('.html')).map(f => 'web/' + f)];
+const HTML = 'text/html; charset=utf-8', TIPO = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', bin: 'application/octet-stream' }, guardados = new Map();
 function comprimido(f) {
   const r = path.join(DIR, f), { mtimeMs, size } = fs.statSync(r), etag = `"${mtimeMs.toString(36)}-${size.toString(36)}"`;
   if (guardados.get(f)?.etag !== etag) guardados.set(f, { etag, gz: zlib.gzipSync(fs.readFileSync(r)) });
@@ -118,6 +118,10 @@ function mapa(nombre) {
 /* Cloudflare hace que los navegadores guarden los archivos 4 horas sin preguntar, diga lo que diga cache-control. Por eso cada
    página los pide con su versión (?v=): si uno cambia, cambia su dirección. VERSION es para los que se cargan desde un script */
 const conVersion = f => `/${f}?v=${comprimido(f).etag.replace(/\W/g, '')}`;
+/* los módulos de War Assets que carga su trabajador: ahí no hay importmap, así que llevan todos la versión del conjunto (?g=) */
+const DE_WAR = ARCHIVOS.filter(f => /^web\/((war-assets|vehiculos|disparos|fortificaciones|explosiones)-\w+|three[\w.]*)\.js$/.test(f)); let grupo = { v: '', gz: new Map() };
+function conjunto() { const v = crypto.createHash('sha1').update(DE_WAR.map(conVersion).join()).digest('hex').slice(0, 12); if (v !== grupo.v) grupo = { v, gz: new Map() }; return grupo; }
+function deConjunto(f) { const { v, gz } = conjunto(); if (!gz.has(f)) gz.set(f, { etag: `"${v}"`, gz: zlib.gzipSync(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/from '\.\/([\w-]+\.js)'/g, `from './$1?g=${v}'`)) }); return gz.get(f); }
 const versiones = html => html.replace(/\b(src|href)="\/?((?:web\/)?[\w-]+\.\w+)"/g, (m, a, f) => ARCHIVOS.includes(f) ? `${a}="${conVersion(f)}"` : m)
   .replace('</title>', () => `</title><script>window.VERSION=${JSON.stringify(Object.fromEntries(['mapa.js', 'sonido.js', 'sonido-datos.js'].map(f => [f, conVersion(f)])))}</script>`);
 const pagina = (res, html, estado = 200) => { html = versiones(html); res.writeHead(estado, { 'content-type': HTML, 'cache-control': 'no-store' }); res.end(html); };
@@ -157,11 +161,16 @@ function atiende(req, res) {
   /* para el vigilante (Docker, Uptime Kuma) y para medir la memoria */
   if (ruta === '/salud') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ ok: true, salas: salas.size, max: MAX_SALAS, memoriaMB: Math.round(process.memoryUsage.rss() / 104857.6) / 10 })); }
   if (ruta === '/') return pagina(res, portada());
+  if (ruta === '/proyectos') return pagina(res, web('proyectos.html'));
+  if (ruta === '/proyectos/explosiones') return pagina(res, web('explosiones.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries(['recetas', 'pintor', 'patron'].map(f => `web/explosiones-${f}.js`).map(f => ['/' + f, conVersion(f)])) }))
+    .replace('/*ARCHIVOS*/', () => JSON.stringify(Object.fromEntries(ARCHIVOS.filter(f => /^web\/(mapa-demo|explosion-)/.test(f)).map(f => [f.slice(4), conVersion(f)])))));
+  if (ruta === '/proyectos/war-assets') return pagina(res, web('war-assets.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries(DE_WAR.map(f => ['/' + f, conVersion(f)])) })).replace('/*OBRERO*/', () => JSON.stringify(`/web/war-assets-obrero.js?g=${conjunto().v}`)));
   if (ruta === '/tutorial') return pagina(res, tutorial());
   if (ruta === '/qr' && !u.searchParams.has('s')) return pagina(res, paginaCrear());
   const cod = ruta === '/qr' ? u.searchParams.get('s') : /^\/([a-z]{4})$/i.exec(ruta)?.[1];
   if (cod != null) { const x = prueba(req, cod); if (x?.freno) return pagina(res, portada(FRENO), 429); return x ? pagina(res, ruta === '/qr' ? paginaQR(x) : juego(x)) : pagina(res, portada('Esa sala no existe o ha caducado.'), 404); }
   if (ruta.startsWith('/mapa/')) { const d = mapa(ruta.slice(6)); if (d) return archivo(req, res, ruta, d); }
+  if (u.searchParams.has('g') && DE_WAR.includes(ruta.slice(1))) return archivo(req, res, ruta.slice(1), deConjunto(ruta.slice(1)));
   if (ARCHIVOS.includes(ruta.slice(1))) return archivo(req, res, ruta.slice(1));
   res.writeHead(404); res.end('No existe');
 }

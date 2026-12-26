@@ -14,9 +14,6 @@
 .dos{display:grid;gap:22px 40px}
 .mapas{display:grid;gap:22px}.vista{position:relative;aspect-ratio:888/497;background:var(--tinta);box-shadow:0 0 0 2px var(--arena2);overflow:hidden}.vista canvas{width:100%;height:100%;object-fit:cover}.vista .carga{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#17120fcc;padding:10px}
 .vista .cerrar{display:none}.ctl{display:grid;gap:20px;align-content:start}.ctl legend{padding:0 0 8px;color:var(--arena2)}.op{display:flex;flex-wrap:wrap;gap:10px}.op .b{padding-inline:12px}
-.sw{display:flex;align-items:center;gap:14px;min-height:48px;justify-self:start}.sw i{position:relative;width:84px;height:40px;background:var(--tinta);border:2px solid var(--arena2)}.sw i::after{content:'';position:absolute;top:2px;left:2px;width:32px;height:32px;background:var(--amarillo);transition:left .2s steps(5)}.sw[aria-checked=true] i::after{left:46px}
-.sw img{position:absolute;z-index:1;top:2px;width:32px;filter:brightness(.18)}.sw .i1{left:2px}.sw .i2{left:46px}.sw[aria-checked=true] .i1,.sw[aria-checked=false] .i2{visibility:hidden}
-.sw span{color:var(--metal)}.sw[aria-checked=false] .d,.sw[aria-checked=true] .n{color:var(--amarillo)}
 .vista.grande{position:fixed;inset:0;z-index:20;aspect-ratio:auto;overflow:auto;box-shadow:none}.vista.grande canvas{width:auto;max-width:none;height:max(100vh,994px)}.vista.grande .cerrar{display:block;position:fixed;z-index:21;top:max(12px,env(safe-area-inset-top));right:12px}.fija{overflow:hidden}
 .yo{display:grid;gap:18px}.yo .b{margin-top:16px}.yo .qr{display:none}.yo img{width:160px;height:160px;box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena2)}
 .pie{padding:40px 20px;color:var(--metal);text-align:center}.pie a{color:inherit}
@@ -29,7 +26,7 @@
 <div class="w"><div><h1>Alguien <br>debe <br>morir</h1><p style="margin-top:16px">Hay sitio para todos menos uno.</p></div>
 <div class="jugar"><!--AVISO--><a class="b r" href="/qr">Crear una sala</a>
 <form id="f"><input id="c" maxlength="4" pattern="[A-Za-z]{4}" title="Cuatro letras" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" aria-label="Código de la sala"><button class="b">Entrar</button></form>
-<a class="b" href="/tutorial">Aprende a jugar</a></div></div></header>
+<a class="b" href="/tutorial">Aprende a jugar</a><a class="b" href="/proyectos">Otros proyectos</a></div></div></header>
 <main>
 <section class="w"><h2>Cada ronda</h2><ol class="fases">
 <li><img src="/web/fase-amanecer.png" alt=""><div><h3>Amanecer</h3><p>Cada día trae un suceso: niebla, lluvia, ratas, un paquete del ejército…</p></div></li>

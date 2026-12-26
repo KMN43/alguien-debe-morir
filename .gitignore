@@ -42,3 +42,6 @@ prototipos/belico/terreno/fuentes/
 
 # Fondo de la landing: barrio real
 juego/web/mapa-*.webp
+juego/web/mapa-*.bin
+juego/web/mapa-*.json
+prototipos/belico/explosiones/datos/

@@ -151,15 +151,30 @@ window.Mapa = (() => {
     }
     // el día se guarda sin etalonar: aquí se le pone el color de la paleta (lo último que hace el visualizador de día)
     for (let p = 0, q = 0; p < W * H; p++, q += 4) { const c = tono(d[q], d[q + 1], d[q + 2], p % W, p / W | 0); d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; }
-    let an = null; if (plano) { const solo = n.slice(); alumbra(solo, d, plano, m.luz, []); an = prepara(solo, d, plano, m.luz, inc.fuegos); alumbra(n, d, plano, m.luz, inc.fuegos); }
+    let an = null, so = null; if (plano) { const solo = n.slice(); alumbra(solo, d, plano, m.luz, []); an = prepara(so = solo, d, plano, m.luz, inc.fuegos); alumbra(n, d, plano, m.luz, inc.fuegos); }
     // la noche sale muy oscura del visualizador: se aclara con una curva que sube mucho las sombras y poco las luces
     for (let q = 0; q < n.length; q += 4) for (let c = 0; c < 3; c++) n[q + c] = CURVA[n[q + c]];
-    DIA = d; NOCHE = n; AN = an; frame = cx.createImageData(W, H);
+    DIA = d; NOCHE = n; AN = an; PLANO = plano || null; SOLO = so; VISTO = null; frame = cx.createImageData(W, H);
     copos = []; FUEGOS = inc.fuegos;
     fuentes = inc.humo.map(([x, y, f, fuego]) => ({ x, y, f, fuego: !!fuego, t: 0 })); parts = [];
     // que la partida no empiece con el cielo limpio: unos segundos de humo ya hechos
     for (let i = 0; i < P.vida * 4; i++) humo(.25);
     if (!vivo) { vivo = true; requestAnimationFrame(paso); }
+  }
+  /* ---------- cambiar el mapa en marcha (lo usa la demo de explosiones de la web; el juego no) ----------
+     Quien pinte encima llama antes a editable(), pinta en imagenDia e imagenNoche, y luego a refresca(), para que la luz de los
+     incendios no tape lo pintado. prende() añade un incendio y devuelve cómo apagarlo. */
+  let PLANO = null, SOLO = null, VISTO = null, INVERSA = null;   // el plano, la noche sin fuegos ni aclarar, y el día ya visto
+  function editable() { VISTO = DIA.slice(); if (!INVERSA) { INVERSA = new Uint8Array(256); for (let v = 0, u = 0; v < 256; v++) { while (u < 255 && CURVA[u] < v) u++; INVERSA[v] = u; } } }
+  function refresca() {
+    if (!VISTO || !AN) return;
+    for (let q = 0; q < DIA.length; q += 4) if (DIA[q] !== VISTO[q] || DIA[q + 1] !== VISTO[q + 1] || DIA[q + 2] !== VISTO[q + 2]) for (let c = 0; c < 3; c++) { VISTO[q + c] = DIA[q + c]; SOLO[q + c] = INVERSA[NOCHE[q + c]]; }
+    const { idx, dia, raso } = AN; for (let i = 0; i < idx.length; i++) for (let c = 0; c < 3; c++) { dia[i * 3 + c] = DIA[idx[i] * 4 + c]; raso[i * 3 + c] = SOLO[idx[i] * 4 + c]; }
+  }
+  function prende(x, y, f, propio) {
+    refresca(); const F = [x, y, f, propio], h = { x, y, f, fuego: true, t: 0 }; FUEGOS.push(F); fuentes.push(h);
+    if (AN) AN = prepara(SOLO, DIA, PLANO, M.luz, FUEGOS);
+    return () => { const i = FUEGOS.indexOf(F); if (i < 0) return; FUEGOS.splice(i, 1); AN?.fuegos.splice(i, 1); fuentes = fuentes.filter(o => o !== h); };
   }
   function quita() { id++; M = null; vivo = false; }
   // de noche (true) o de día (false); el cambio se funde en algo más de un segundo
@@ -295,5 +310,5 @@ window.Mapa = (() => {
     if (NIEBLA?.cv) { cx.imageSmoothingEnabled = false; cx.drawImage(NIEBLA.cv, 0, 0, NIEBLA.cv.width * 2, NIEBLA.cv.height * 2); }
     ms += (performance.now() - t0 - ms) * .1;
   }
-  return { LUZ, FUEGO, get fuerzas() { return AN && AN.fuegos.map(F => F.v); }, pon, previa, quita, noche, incendios, get imagenNoche() { return NOCHE; }, get listo() { return !!DIA; }, get ms() { return ms; } };
+  return { LUZ, FUEGO, get fuerzas() { return AN && AN.fuegos.map(F => F.v); }, pon, previa, quita, noche, incendios, editable, refresca, prende, tono: (r, g, b, x, y) => tono(r, g, b, x, y), curva: CURVA, get plano() { return PLANO; }, get imagenDia() { return DIA; }, get imagenNoche() { return NOCHE; }, get listo() { return !!DIA; }, get ms() { return ms; } };
 })();

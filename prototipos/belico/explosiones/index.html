@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explosiones · juego bélico</title>
+<script src="../../../juego/fuente.js"></script>
+<style>
+:root{--f:#141311;--t:#231a16;--t2:#3b2d25;--c:#f2e7cc;--a:#c8b27c;--m:#a39b89;--r:#b3261e;--y:#e0ae3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--f);color:var(--c);font:16px/1.35 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:2;background:var(--t);padding:10px 14px;display:flex;flex-direction:column;gap:9px;border-bottom:3px solid #000}
+h1{font-size:18px;font-weight:400;margin:0;color:var(--y)}
+.fila{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+button{min-height:32px;padding:3px 11px;background:none;border:0;box-shadow:inset 0 0 0 2px var(--m);cursor:pointer}
+button[aria-pressed=true]{background:var(--y);color:var(--t);box-shadow:none}
+button:focus-visible,select:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.rojo{background:var(--r);box-shadow:none}
+select{background:var(--t2);border:0;padding:4px;min-height:32px}
+label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--a)}
+input[type=range]{width:120px;accent-color:var(--y)}
+#tiempo{width:min(340px,60vw)}
+main{padding:14px}
+#rejilla{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+#rejilla.ancha{grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+figure{margin:0;background:var(--t)}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:pointer}
+figcaption{padding:7px 9px 9px;min-height:62px}
+figcaption b{font-weight:400;color:var(--y)}
+figcaption span{display:block;font-size:13px;color:var(--a)}
+#nota{margin:0 0 12px;color:var(--a);max-width:80ch}
+[hidden]{display:none!important}
+@media(max-width:700px){header{position:static}}
+</style></head><body>
+<header>
+  <div class="fila"><h1>Explosiones</h1><span id="vistas" class="fila"></span></div>
+  <div class="fila">
+    <label id="l-tipo">Tipo <select id="tipo"></select></label>
+    <label id="l-sup">Cae en <select id="sup"></select></label>
+    <label id="l-res">Edificio <select id="res"><option value="azar">Al azar</option><option value="no">Aguanta</option><option value="si">Se derrumba</option></select></label>
+    <label>Dibujo <select id="estilo"><option value="cenital">A · Cenital</option><option value="pixellab">B · PixelLab</option><option value="altura">C · Con altura</option></select></label>
+    <label id="l-suelo">Suelo <select id="suelo"></select></label>
+    <button id="noche" aria-pressed="false">Noche</button>
+  </div>
+  <div class="fila">
+    <button id="otra" class="rojo">Otra tanda</button><button id="pausa" aria-pressed="false">Pausa</button>
+    <label>Velocidad <select id="vel"><option value="0.25">¼</option><option value="0.5">½</option><option value="1" selected>1</option><option value="3">3</option></select></label>
+    <label id="l-tiempo">Tiempo <input id="tiempo" type="range" min="0" max="14" step="0.02" value="0"><span id="seg">0,0 s</span></label>
+    <label>Moldes <input id="moldes" type="range" min="1" max="12" value="6"><span id="v-moldes">6</span></label>
+    <label>Viento <input id="viento" type="range" min="0" max="7" step="0.5" value="2.5"></label>
+  </div>
+</header>
+<main><p id="nota"></p><div id="rejilla"></div></main>
+<script type="module">
+import { receta, TIPOS, SUPERFICIES, SUELOS } from './recetas.js';
+import { pinta, pintaMarca, pintaCaido, cargaTiras, hash } from './pintor.js';
+const $ = i => document.getElementById(i), q = new URLSearchParams(location.search);
+const VISTAS = { tipos: ['Tipos', 'Los ocho tipos a la misma escala. Toca uno para ver sus variaciones.'], variacion: ['Variación', 'El mismo tipo con doce semillas. Los moldes son las formas base: con 1 se parecen mucho; con 12, casi nada.'], estilos: ['Estilos', 'La misma explosión, con los mismos datos, dibujada de tres maneras.'], mapa: ['En el mapa', 'Pastriz. Toca el mapa para lanzar el tipo elegido; la superficie la pone el sitio.'] };
+const E = { vista: q.get('vista') || 'tipos', semilla: +(q.get('semilla') || 1), noche: q.has('noche'), t: +(q.get('t') || 0), pausa: q.has('t') };
+for (const [k, T] of Object.entries(TIPOS)) $('tipo').add(new Option(T.nombre, k));
+for (const [k, S] of Object.entries(SUPERFICIES)) $('sup').add(new Option(S.nombre, k));
+for (const [k, n] of Object.entries(SUELOS)) $('suelo').add(new Option(n, k));
+$('tipo').value = 'artilleria'; for (const k of ['tipo', 'sup', 'res', 'estilo', 'suelo']) if (q.get(k)) $(k).value = q.get(k);
+for (const k in VISTAS) { const b = document.createElement('button'); b.textContent = VISTAS[k][0]; b.dataset.v = k; b.onclick = () => { E.vista = k; monta(); }; $('vistas').append(b); }
+const W = 180, H = 150, PPM = 1.6, BUCLE = 14;
+let celdas = [], mapa = null;
+const enTejado = (x, y) => (x > 44 && x < 118 && y > 40 && y < 88) || (x > 88 && x < 134 && y >= 84 && y < 122);
+
+function suelo(sup, tipo, sal) {   // terreno inventado de cada casilla
+  const d = new Uint8ClampedArray(W * H * 4), C = { caliza: [216, 196, 156], arcilla: [134, 122, 78], negra: [152, 156, 158] }[tipo];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, n = hash(x + sal, y), m = hash((x >> 3) + sal, y >> 2); let c = C.map(v => v + (n < 0.07 ? -26 : n > 0.95 ? 14 : 0) + (m - 0.5) * 9);
+    if (sup === 'tierra' && (x * 0.45 + y) % 9 < 1.4) c = c.map(v => v * 0.93);
+    if (sup === 'calle' || sup === 'edificio') { const ac = sup === 'calle' && (y < 36 || y > 114); c = ac ? [166, 156, 138] : [118, 114, 108]; if (n < 0.06) c = c.map(v => v - 14); if (ac && (x % 9 === 0 || y % 9 === 0)) c = c.map(v => v - 12); if (sup === 'calle' && (y === 36 || y === 114)) c = [202, 194, 174]; if (sup === 'calle' && Math.abs(y - 60) < 1 && x % 16 < 9) c = [196, 188, 168]; }
+    if (sup === 'agua') { c = [72, 124, 134]; if ((y + ((x + sal) >> 4) * 3) % 11 === 0 && n < 0.6) c = [112, 160, 166]; }
+    if (sup === 'edificio') { if (enTejado(x, y)) { const cumbre = y === 64 || (y > 88 && x === 111); c = cumbre ? [214, 142, 98] : (y < 64 && y <= 88) || (y > 88 && x < 111) ? [186, 100, 66] : [146, 72, 50]; if (x % 3 === 0) c = c.map(v => v * 0.9); if (!enTejado(x - 1, y) || !enTejado(x, y - 1)) c = [226, 166, 122]; } else if (enTejado(x - 5, y - 3) || enTejado(x - 3, y - 2)) c = c.map(v => v * 0.5); }
+    d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; } return d; }
+const resultado = () => $('res').value === 'azar' ? {} : { cae: $('res').value === 'si' };
+const op = estilo => { const v = +$('viento').value; return { estilo: estilo || $('estilo').value, noche: E.noche, suelo: $('suelo').value, viento: [v * 0.9, -v * 0.45] }; };
+
+function casilla(tipo, sup, semilla, estilo, titulo) {
+  const f = document.createElement('figure'), c = document.createElement('canvas'), p = document.createElement('figcaption'); c.width = W; c.height = H; f.append(c, p); $('rejilla').append(f);
+  const res = resultado(); if (res.cae && !TIPOS[tipo].derrumbe) res.cae = false;   // un mortero o un dron no tumban nada
+  const rec = receta(tipo, sup, semilla, { moldes: +$('moldes').value, ...res }), o = { ...op(estilo), ppm: PPM, edif: sup === 'edificio' ? enTejado : null }, base = suelo(sup, o.suelo, semilla % 50), marcado = base.slice();
+  const X = 88, Y = sup === 'edificio' ? 66 : 80; pintaMarca(marcado, W, H, rec, X, Y, o);
+  const RAS = { normal: '', enterrada: 'enterrada: más tierra', ladeada: 'ladeada', sucia: 'humo sucio' }[rec.rasgo], fin = sup !== 'edificio' ? '' : rec.cae ? (rec.arde ? 'se derrumba y arde' : 'se derrumba') : rec.arde ? 'aguanta y arde' : 'aguanta: sin cráter';
+  p.innerHTML = `<b></b><span></span>`; p.firstChild.textContent = titulo || TIPOS[tipo].nombre; p.lastChild.textContent = E.vista === 'variacion' ? [`molde ${rec.molde + 1}`, `tamaño ${Math.round(rec.esc * 100)} %`, RAS, fin].filter(Boolean).join(' · ') : fin ? fin[0].toUpperCase() + fin.slice(1) + '.' : E.vista === 'tipos' && sup === 'tierra' ? TIPOS[tipo].nota : '';
+  c.setAttribute('role', 'img'); c.setAttribute('aria-label', p.firstChild.textContent); if (E.vista === 'tipos') c.onclick = () => { $('tipo').value = tipo; E.vista = 'variacion'; monta(); };
+  celdas.push({ g: c.getContext('2d'), img: new ImageData(W, H), rec, base, marcado, X, Y, o, c });
+}
+function monta() {
+  celdas = []; $('rejilla').replaceChildren(); $('nota').textContent = VISTAS[E.vista][1]; for (const b of $('vistas').children) b.setAttribute('aria-pressed', b.dataset.v === E.vista);
+  const v = E.vista, s = $('sup').value, t = $('tipo').value; $('rejilla').style.gridTemplateColumns = ''; $('rejilla').className = v === 'estilos' ? 'ancha' : ''; $('noche').setAttribute('aria-pressed', E.noche);
+  $('l-tipo').hidden = v === 'tipos'; $('l-sup').hidden = v === 'mapa'; $('l-res').hidden = v !== 'mapa' && s !== 'edificio'; $('l-tiempo').hidden = v === 'mapa'; $('v-moldes').textContent = $('moldes').value; if (!E.pausa) E.t = 0;
+  if (v === 'tipos') Object.keys(TIPOS).forEach((k, i) => casilla(k, s, E.semilla * 100 + i));
+  if (v === 'variacion') for (let i = 0; i < 12; i++) casilla(t, s, E.semilla * 100 + i, null, 'Semilla ' + (E.semilla * 100 + i));
+  if (v === 'estilos') for (const [k, n] of [['cenital', 'A · Cenital por código'], ['pixellab', 'B · Núcleo de PixelLab'], ['altura', 'C · Con altura']]) casilla(t, s, E.semilla * 100, k, n);
+  if (v === 'mapa') montaMapa(); pintaTodo();
+}
+// ---- mapa ----
+const CX = 330, CY = 170, CW = 280, CH = 170;
+async function datosMapa() { const lee = n => new Promise((ok, mal) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = CW; c.height = CH; const g = c.getContext('2d'); g.drawImage(im, -CX, -CY); ok(g.getImageData(0, 0, CW, CH).data); }; im.onerror = mal; im.src = `../trincheras/datos/${n}.png`; });
+  const [s, e, c, a] = await Promise.all(['suelo', 'edificios', 'calle', 'agua'].map(lee)), w = CW * 2, h = CH * 2, base = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = ((y >> 1) * CW + (x >> 1)) * 4, i = (y * w + x) * 4; for (let k = 0; k < 4; k++) base[i + k] = s[j + k]; }
+  const en = m => (x, y) => x >= 0 && y >= 0 && x < w && y < h && m[((y >> 1) * CW + (x >> 1)) * 4] > 60; return { w, h, orig: base, edif: en(e), calle: en(c), agua: en(a) }; }
+async function montaMapa() { mapa ||= await datosMapa(); if (E.vista !== 'mapa') return; const M = mapa, c = document.createElement('canvas'); c.width = M.w; c.height = M.h; c.setAttribute('aria-label', 'Mapa de Pastriz'); $('rejilla').className = ''; $('rejilla').style.gridTemplateColumns = '1fr'; $('rejilla').replaceChildren(c);
+  M.g = c.getContext('2d'); M.img = new ImageData(M.w, M.h); M.base = M.orig.slice(); M.viva = []; M.prox = 0.2; M.n = 0; c.onclick = ev => { const r = c.getBoundingClientRect(); lanza($('tipo').value, (ev.clientX - r.left) / r.width * M.w | 0, (ev.clientY - r.top) / r.height * M.h | 0); }; }
+const oMapa = () => ({ ...op(), ppm: 2 / 3.38, edif: mapa.edif });
+function lanza(tipo, x, y) { const M = mapa, sup = M.edif(x, y) ? 'edificio' : M.agua(x, y) ? 'agua' : M.calle(x, y) ? 'calle' : 'tierra', res = resultado(); if (res.cae && !TIPOS[tipo].derrumbe) res.cae = false;
+  M.viva.push({ rec: receta(tipo, sup, E.semilla * 1000 + M.n++, { moldes: +$('moldes').value, ...res }), x, y, t: 0 }); return sup; }
+function pasoMapa(dt) { const M = mapa; if (!M?.viva) return; M.prox -= dt; if (M.prox < 0) { M.prox = 0.7 + Math.random() * 1.8; const u = Math.random(), k = u < 0.4 ? 'mortero' : u < 0.62 ? 'artilleria' : u < 0.72 ? 'pesada' : u < 0.8 ? 'fosforo' : u < 0.88 ? 'aire' : u < 0.95 ? 'dron' : u < 0.98 ? 'municion' : 'bomba'; lanza(k, 20 + Math.random() * (M.w - 40) | 0, 20 + Math.random() * (M.h - 40) | 0); }
+  const o = oMapa(); for (const v of M.viva) { v.t += dt; if (!v.marca && v.t > 0.15) { v.marca = 1; pintaMarca(M.base, M.w, M.h, v.rec, v.x, v.y, o); } if (v.t > v.rec.fin) pintaCaido(M.base, M.w, M.h, v.rec, v.x, v.y, Infinity, o); } M.viva = M.viva.filter(v => v.t <= v.rec.fin); }
+function pintaTodo() { $('tiempo').value = E.t; $('seg').textContent = E.t.toFixed(1).replace('.', ',') + ' s';
+  if (E.vista === 'mapa') { if (mapa?.viva) { mapa.img.data.set(mapa.base); pinta(mapa.img.data, mapa.w, mapa.h, mapa.viva, oMapa()); mapa.g.putImageData(mapa.img, 0, 0); } return; }
+  for (const c of celdas) { const r = c.c.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight + 200) continue; c.img.data.set(E.t > 0.15 ? c.marcado : c.base); pinta(c.img.data, W, H, [{ rec: c.rec, x: c.X, y: c.Y, t: E.t }], c.o); c.g.putImageData(c.img, 0, 0); } }
+let ult = 0, acum = 0; const FPS = 15;
+function bucle(t) { const dt = Math.min(0.2, (t - ult) / 1000); ult = t; acum += dt; if (acum >= 1 / FPS) { const p = acum * $('vel').value; acum = 0; if (!E.pausa) { if (E.vista === 'mapa') pasoMapa(p); else { E.t += p; if (E.t > BUCLE) E.t = 0; } pintaTodo(); } } requestAnimationFrame(bucle); }
+$('otra').onclick = () => { E.semilla++; E.t = 0; monta(); };
+$('noche').onclick = () => { E.noche = !E.noche; if (E.vista === 'mapa') { $('noche').setAttribute('aria-pressed', E.noche); pintaTodo(); } else monta(); };
+$('pausa').onclick = () => { E.pausa = !E.pausa; $('pausa').setAttribute('aria-pressed', E.pausa); };
+$('tiempo').oninput = () => { E.t = +$('tiempo').value; E.pausa = true; $('pausa').setAttribute('aria-pressed', true); pintaTodo(); };
+for (const k of ['tipo', 'sup', 'res', 'estilo', 'suelo', 'moldes', 'viento']) $(k).oninput = () => { if (E.vista !== 'mapa') monta(); else $('v-moldes').textContent = $('moldes').value; };
+$('pausa').setAttribute('aria-pressed', E.pausa); addEventListener('scroll', () => E.pausa && pintaTodo());
+window.X = { E, pasoMapa, pintaTodo, lanza, monta, get mapa() { return mapa; } };
+await cargaTiras().catch(e => { $('nota').textContent = e.message; }); monta(); requestAnimationFrame(bucle);
+</script></body></html>
