@@ -123,7 +123,7 @@ async function limites() {
   if (no.e !== 404 || !no.c.includes('role="alert"')) mal('una sala que no existe no avisa en la portada');
   if (!tu.c.includes('tutorial.js') || /src="[^"]*mapas\.js/.test(tu.c)) mal('el tutorial no se sirve bien');
   /* todo archivo propio va con su versión: Cloudflare hace guardar los demás 4 horas */
-  const ju = await w(a.s); for (const [n, x] of Object.entries({ portada: po, tutorial: tu, juego: ju, crear: await w('qr'), proyectos: await w('proyectos'), explosiones: await w('proyectos/explosiones'), 'war assets': await w('proyectos/war-assets') })) { const sin = x.c.match(/(src|href)="[^"]+\.(js|css|png|webp|svg)"/g); if (sin || !/\?v=\w+/.test(x.c)) mal(`${n}: archivos sin versión ${sin}`); }
+  const ju = await w(a.s); for (const [n, x] of Object.entries({ portada: po, tutorial: tu, juego: ju, crear: await w('qr'), proyectos: await w('proyectos'), explosiones: await w('proyectos/explosiones'), 'last known position': await w('proyectos/last-known-position') })) { const sin = x.c.match(/(src|href)="[^"]+\.(js|css|png|webp|svg)"/g); if (sin || !/\?v=\w+/.test(x.c)) mal(`${n}: archivos sin versión ${sin}`); if (!/rel="icon" href="\/web\/icono(-lkp)?\.png\?v=\w+"/.test(x.c)) mal(`${n}: sin icono en la pestaña`); }
   if (im.t !== 'image/png') mal('las imágenes no llevan su tipo');
   if (ma.e !== 200 || Object.keys(JSON.parse(ma.c).estilos).join() !== 'Ceniza' || !JSON.parse(ma.c).diaNieve) mal('el mapa suelto no trae su modo');
   /* otros proyectos y la demo de explosiones, con sus dos módulos también con versión */
@@ -134,14 +134,11 @@ async function limites() {
   const suyos = Object.keys(demo), mapas = suyos.filter(f => f.startsWith('mapa-')); if (suyos.length - mapas.length !== 8) mal('a la demo le faltan iconos');
   if (mapas.length && (mapas.length !== 5 || !['original', 'ceniza', 'oxido', 'enfermizo'].every(e => demo[`mapa-demo-${e}.json`]))) mal('a la demo le faltan mapas');
   for (const f of Object.values(demo).filter(f => /\.(bin|png)/.test(f))) if ((await w(f.slice(1))).e !== 200) mal('no se sirve ' + f);
-  /* War Assets: todo lo que importa cada módulo está en el mapa y se sirve */
-  const wa = await w('proyectos/war-assets'), im2 = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(wa.c)?.[1] || '{}').imports || {};
-  if (wa.e !== 200 || !pr.c.includes('href="/proyectos/war-assets"') || !im2['/web/war-assets-motor.js']) mal('no se llega a War Assets');
-  const es = await w('proyectos/war-assets/escena'), im3 = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(es.c)?.[1] || '{}').imports || {};
-  if (es.e !== 200 || !wa.c.includes('href="/proyectos/war-assets/escena"') || !im3['/web/escena-mundo.js'] || !im3['/web/three.module.min.js'] || !/src="\/web\/escena-pantalla\.js\?v=/.test(es.c) || es.c.includes('../')) mal('no se llega a la escena');
-  for (const f of Object.values(im2)) { const x = await w(f.slice(1)); if (x.e !== 200 || !/\?v=\w+/.test(f)) mal('no se sirve ' + f); for (const [, q] of x.c.matchAll(/from '\.\/([\w-]+\.js)'/g)) if (!im2['/web/' + q]) mal(`${f} pide ${q}, que no va con versión`); }
-  /* y lo que carga su trabajador lleva la versión del conjunto, hasta el último */
-  const ob = /OBRERO = "\/([^"]+)"/.exec(wa.c)?.[1] || 'nada', vistos = new Set([ob]); for (const f of vistos) { const x = await w(f); if (x.e !== 200 || !/\?g=\w+$/.test(f)) mal('el trabajador no carga ' + f); for (const [, q] of x.c.matchAll(/from '\.\/([^']+)'/g)) vistos.add('web/' + q); } if (vistos.size < 6) mal('al trabajador le faltan módulos');
+  /* Last Known Position: todo lo que importa cada módulo está en el mapa y se sirve; War Assets ya no está y su dirección lleva aquí */
+  const lk = await w('proyectos/last-known-position'), im2 = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(lk.c)?.[1] || '{}').imports || {};
+  if (lk.e !== 200 || !pr.c.includes('href="/proyectos/last-known-position"') || !im2['/web/lkp-pantalla.js'] || !im2['/web/three.module.min.js'] || !/src="\/web\/lkp-pantalla\.js\?v=/.test(lk.c) || lk.c.includes('../') || lk.c.includes('/juego/')) mal('no se llega a Last Known Position');
+  for (const f of Object.values(im2)) { const x = await w(f.slice(1)); if (x.e !== 200 || !/\?v=\w+/.test(f) || x.c.includes("'/juego/")) mal('no se sirve ' + f); for (const [, q] of x.c.matchAll(/from\s*['"]\.\/([\w.-]+\.js)['"]/g)) if (!im2['/web/' + q]) mal(`${f} pide ${q}, que no va con versión`); }
+  for (const r of ['proyectos/war-assets', 'proyectos/war-assets/escena']) { const x = await fetch(base + r, { redirect: 'manual' }); if (x.status !== 302 || x.headers.get('location') !== '/proyectos/last-known-position') mal('la dirección de antes no lleva a la nueva: ' + r); } if (/War Assets/i.test(pr.c + po.c + lk.c)) mal('queda War Assets en alguna página');
   if ((await w('mapa/nada.json')).e !== 404 || (await w('web/..%2fservidor.js')).e === 200) mal('se sirve lo que no se debe');
   const m = await movil(base, S, 0, (await pide(base, 'api/unirse', { s: a.s.toLowerCase(), of: 0 })).j.t);
   const qr = await (await fetch(base + 'qr?s=' + a.s)).text(); if (!qr.includes('https://juego.ejemplo/' + a.s) || !qr.includes('<svg')) mal('el QR no lleva la dirección pública');

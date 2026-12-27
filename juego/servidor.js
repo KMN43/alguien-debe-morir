@@ -118,13 +118,11 @@ function mapa(nombre) {
 /* Cloudflare hace que los navegadores guarden los archivos 4 horas sin preguntar, diga lo que diga cache-control. Por eso cada
    página los pide con su versión (?v=): si uno cambia, cambia su dirección. VERSION es para los que se cargan desde un script */
 const conVersion = f => `/${f}?v=${comprimido(f).etag.replace(/\W/g, '')}`;
-/* los módulos de War Assets que carga su trabajador: ahí no hay importmap, así que llevan todos la versión del conjunto (?g=) */
-const DE_WAR = ARCHIVOS.filter(f => /^web\/((war-assets|vehiculos|disparos|fortificaciones|explosiones|escena)-\w+|three[\w.]*)\.js$/.test(f)); let grupo = { v: '', gz: new Map() };
-function conjunto() { const v = crypto.createHash('sha1').update(DE_WAR.map(conVersion).join()).digest('hex').slice(0, 12); if (v !== grupo.v) grupo = { v, gz: new Map() }; return grupo; }
-function deConjunto(f) { const { v, gz } = conjunto(); if (!gz.has(f)) gz.set(f, { etag: `"${v}"`, gz: zlib.gzipSync(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/from '\.\/([\w-]+\.js)'/g, `from './$1?g=${v}'`)) }); return gz.get(f); }
+/* Last Known Position: su primer módulo y todo lo que importa, uno detrás de otro */
+const DE_LKP = new Set(['web/lkp-pantalla.js']); for (const f of DE_LKP) for (const [, q] of fs.readFileSync(path.join(DIR, f), 'utf8').matchAll(/from\s*['"]\.\/([\w.-]+\.js)['"]/g)) DE_LKP.add('web/' + q);
 const versiones = html => html.replace(/\b(src|href)="\/?((?:web\/)?[\w-]+\.\w+)"/g, (m, a, f) => ARCHIVOS.includes(f) ? `${a}="${conVersion(f)}"` : m)
   .replace('</title>', () => `</title><script>window.VERSION=${JSON.stringify(Object.fromEntries(['mapa.js', 'sonido.js', 'sonido-datos.js'].map(f => [f, conVersion(f)])))}</script>`);
-const pagina = (res, html, estado = 200) => { html = versiones(html); res.writeHead(estado, { 'content-type': HTML, 'cache-control': 'no-store' }); res.end(html); };
+const pagina = (res, html, estado = 200) => { html = versiones(html.replace('rel="icon" href="data:,"', 'rel="icon" href="/web/icono.png"')); res.writeHead(estado, { 'content-type': HTML, 'cache-control': 'no-store' }); res.end(html); };
 const juego = x => fs.readFileSync(path.join(DIR, 'index.html'), 'utf8').replace('<script src="mapas.js"></script>', `<script>window.RED = true; window.SALA = '${x.cod}'</script>\n<script src="mapas.js"></script>`);
 const web = f => fs.readFileSync(path.join(DIR, 'web', f), 'utf8');
 /* el tutorial es el mismo juego con un guion: un solo mapa y el sonido después de empezar, para que cargue pronto */
@@ -164,16 +162,14 @@ function atiende(req, res) {
   if (ruta === '/proyectos') return pagina(res, web('proyectos.html'));
   if (ruta === '/proyectos/explosiones') return pagina(res, web('explosiones.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries(['recetas', 'pintor', 'patron'].map(f => `web/explosiones-${f}.js`).map(f => ['/' + f, conVersion(f)])) }))
     .replace('/*ARCHIVOS*/', () => JSON.stringify(Object.fromEntries(ARCHIVOS.filter(f => /^web\/(mapa-demo|explosion-)/.test(f)).map(f => [f.slice(4), conVersion(f)])))));
-  if (ruta === '/proyectos/war-assets') return pagina(res, web('war-assets.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries(DE_WAR.map(f => ['/' + f, conVersion(f)])) })).replace('/*OBRERO*/', () => JSON.stringify(`/web/war-assets-obrero.js?g=${conjunto().v}`)));
-  /* en el archivo las rutas son relativas, para abrirlo también sin este servidor */
-  if (ruta === '/proyectos/war-assets/escena') return pagina(res, web('escena.html').replace('../fuente.js', '/fuente.js').replace('"escena-pantalla.js"', '"/web/escena-pantalla.js"').replace(/href="[^"]*boceto\.html"/, 'href="/proyectos/war-assets"')
-    .replace('<script type="importmap">{}', () => '<script type="importmap">' + JSON.stringify({ imports: Object.fromEntries(DE_WAR.map(f => ['/' + f, conVersion(f)])) })));
+  if (ruta === '/proyectos/last-known-position') return pagina(res, web('last-known-position.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries([...DE_LKP].map(f => ['/' + f, conVersion(f)])) })));
+  /* la dirección de antes */
+  if (/^\/proyectos\/war-assets(\/escena)?$/.test(ruta)) { res.writeHead(302, { location: '/proyectos/last-known-position', 'cache-control': 'no-store' }); return res.end(); }
   if (ruta === '/tutorial') return pagina(res, tutorial());
   if (ruta === '/qr' && !u.searchParams.has('s')) return pagina(res, paginaCrear());
   const cod = ruta === '/qr' ? u.searchParams.get('s') : /^\/([a-z]{4})$/i.exec(ruta)?.[1];
   if (cod != null) { const x = prueba(req, cod); if (x?.freno) return pagina(res, portada(FRENO), 429); return x ? pagina(res, ruta === '/qr' ? paginaQR(x) : juego(x)) : pagina(res, portada('Esa sala no existe o ha caducado.'), 404); }
   if (ruta.startsWith('/mapa/')) { const d = mapa(ruta.slice(6)); if (d) return archivo(req, res, ruta, d); }
-  if (u.searchParams.has('g') && DE_WAR.includes(ruta.slice(1))) return archivo(req, res, ruta.slice(1), deConjunto(ruta.slice(1)));
   if (ARCHIVOS.includes(ruta.slice(1))) return archivo(req, res, ruta.slice(1));
   res.writeHead(404); res.end('No existe');
 }
