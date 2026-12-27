@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Variantes de la interfaz del campo</title><link rel="icon" href="data:,">
+<script src="/juego/fuente.js"></script>
+<!-- Prototipo para elegir: imagen fija del campo, sin WebGL. No es la página real. -->
+<style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--crema:#f2e7cc;--arena:#e6d6b0;--rojo:#b3261e;--amarillo:#e0ae3c}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0;overflow:hidden;background:#000}
+body{color:var(--crema);font:20px/22px 'ADM Pixel',monospace;-webkit-font-smoothing:none;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column}
+#elige{display:flex;justify-content:center;align-items:center;gap:4px;height:44px;flex:none;background:#000}#elige a{color:#aaa;text-decoration:none;padding:0 16px;height:44px;display:flex;align-items:center}#elige a.si{color:#000;background:#fff}
+#vista{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab}#vista.arma{cursor:crosshair}
+#mapa{position:absolute;width:1900px;height:1240px;background:url(campo.png);image-rendering:pixelated}
+button{font:inherit;color:var(--crema);margin:0;padding:0;border:0;background:var(--tinta);box-shadow:inset 0 0 0 2px var(--arena);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button:hover{background:var(--tinta2)}button.si{background:var(--amarillo);color:var(--tinta);box-shadow:none;outline:2px solid var(--crema)}button.rojo{background:var(--rojo)}:focus-visible{outline:2px solid var(--amarillo);outline-offset:3px}
+svg{width:36px;height:36px;fill:currentColor;shape-rendering:crispEdges;flex:none}img{width:36px;height:36px;image-rendering:pixelated;flex:none}
+.foto{width:52px;height:40px;flex:none;background:url(campo.png);background-size:950px 620px;image-rendering:pixelated}
+.sup{position:absolute;top:10px;display:flex;gap:6px}.sup button{min-width:48px;height:48px}#izq{left:10px}#der{right:10px}.sup .txt{padding:0 12px}
+#menu{position:absolute;right:10px;top:64px;display:grid;gap:4px}#menu button{height:48px;padding:0 14px 0 8px;justify-content:flex-start}
+#bajo{position:absolute;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px;pointer-events:none}#bajo>*{pointer-events:auto}
+.barra{display:flex;gap:6px}.barra button{height:56px;min-width:84px;padding:0 14px 0 10px}
+.tira{display:flex;gap:4px;max-width:100vw;overflow-x:auto;padding:4px 10px;scrollbar-width:none}.tira button{flex:none;width:56px;height:52px}.tira button.foton{width:76px}
+#cajon{width:min(720px,calc(100vw - 16px));max-height:calc(100vh - 190px);overflow-y:auto;background:var(--tinta);box-shadow:inset 0 0 0 2px var(--arena);padding:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:4px}
+#cajon .pes{grid-column:1/-1;display:flex;gap:4px}#cajon .pes button{flex:1;justify-content:center;background:none;color:var(--arena)}#cajon .pes button.si{background:none;color:var(--amarillo);outline:0;box-shadow:inset 0 -4px 0 var(--amarillo)}#cajon svg,#cajon img{width:28px;height:28px}#cajon button{height:48px;justify-content:flex-start;gap:4px;padding:0 2px;text-align:left;line-height:19px;box-shadow:none;background:var(--tinta2)}#cajon button.si{background:var(--amarillo)}
+#voz{padding:4px 12px 6px;background:var(--tinta);text-align:center}
+#marco{position:absolute;width:128px;height:116px;transform:translate(-50%,-50%);pointer-events:none;--l:linear-gradient(var(--amarillo) 0 0);background:var(--l) 0 0/22px 4px,var(--l) 0 0/4px 22px,var(--l) 100% 0/22px 4px,var(--l) 100% 0/4px 22px,var(--l) 0 100%/22px 4px,var(--l) 0 100%/4px 22px,var(--l) 100% 100%/22px 4px,var(--l) 100% 100%/4px 22px;background-repeat:no-repeat}
+#acc{position:absolute;display:flex;gap:4px;transform:translate(-50%,0)}#acc button{width:52px;height:52px}
+#ruta{position:absolute;inset:0;width:100%;height:100%;fill:none;pointer-events:none}
+.golpe{position:absolute;width:80px;height:80px;margin:-40px;pointer-events:none}.sitio{position:absolute;transform:translate(-50%,-50%);padding:2px 8px 4px;background:var(--amarillo);color:var(--tinta);pointer-events:none;white-space:nowrap}
+@media(max-width:699px){.barra .corto small{display:none}.barra .corto{padding:0}}small{font-size:20px}
+@media(max-height:480px){#elige,#elige a{height:32px}#cajon{max-height:calc(100vh - 116px)}#cajon button{height:44px}}
+</style></head><body>
+<nav id="elige"></nav>
+<div id="vista"><div id="mapa"><svg id="ruta"></svg><div id="marco" hidden></div><div id="acc" hidden></div></div>
+<div class="sup" id="izq"></div><div class="sup" id="der"></div><div id="menu" hidden></div>
+<div id="bajo"><div id="voz" role="status" hidden></div><div id="cajon" hidden></div><div class="tira" id="tira" hidden></div><div class="barra" id="barra"></div></div></div>
+<script>
+const $ = i => document.getElementById(i), V = (new URLSearchParams(location.search).get('v') || 'a').toLowerCase();
+const ICO = {
+  avanzar: '.....##.....|....####....|...######...|..########..|.....##.....|.....##.....|............|.##......##.|............|.##......##.|............|.##......##.',
+  termobarica: '....####....|..##....##..|.#...##...#.|.#.######.#.|#..######..#|#.########.#|#.########.#|#..######..#|.#.######.#.|.#...##...#.|..##....##..|....####....',
+  prende: '.....#......|.....##.....|....###.....|....####.#..|..#.#######.|.##.#######.|.##########.|.####..####.|.###....###.|.###....###.|..###..###..|...######...',
+  disparar: '.....##.....|.....##.....|...######...|..##.##.##..|.##......##.|####.##.####|####.##.####|.##......##.|..##.##.##..|...######...|.....##.....|.....##.....',
+  ametralladora: '............|.#...#...#..|###.###.###.|###.###.###.|###.###.###.|............|###.###.###.|###.###.###.|###.###.###.|###.###.###.|###.###.###.|............',
+  canon: '.....##.....|....####....|....####....|...######...|...######...|...######...|............|...######...|...######...|...######...|...######...|..########..',
+  fusil: '............|............|............|.....##.....|....####....|....####....|....####....|............|....####....|....####....|....####....|............',
+  canonHE: '.....##.....|....####....|...######...|...#....#...|...######...|...######...|............|...######...|...######...|...######...|...######...|..########..',
+  carro: '.....##.....|.....##.....|.....##.....|.....##.....|...######...|...######...|.....##.....|.....##.....|.....##.....|.....##.....|...#.##.#...|...######...',
+  carroHE: '.....##.....|....####....|...######...|..########..|..#......#..|..########..|..########..|..#......#..|..########..|..########..|............|..########..',
+  cohete: '.....##.....|....####....|...######...|..########..|...######...|....####....|....####....|....####....|...######...|.##########.|.##.####.##.|.##..##..##.',
+  vuelve: '............|.....##.....|....##......|...##.......|..##........|.##########.|.##########.|..##........|...##.......|....##......|.....##.....|............',
+  dia: '.....##.....|.#...##...#.|..#......#..|....####....|...######...|##.######.##|##.######.##|...######...|....####....|..#......#..|.#...##...#.|.....##.....',
+  noche: '....####....|..####......|.####.......|.###........|####........|####........|####.......#|#####.....##|.######..##.|.##########.|..########..|....####....',
+  colocar: '.....##.....|.....##.....|.....##.....|..########..|...######...|....####....|.....##.....|............|##........##|##........##|############|############',
+  mirar: '............|............|...######...|.##......##.|##...##...##|#...####...#|#...####...#|##...##...##|.##......##.|...######...|............|............',
+  limpia: '..........##|.........##.|........##..|.......##...|......##....|...####.....|..######....|.#######....|########....|#.##.###....|#.#..##.....|..#..#......',
+  quita: '....####....|############|############|............|.##########.|.##.#..#.##.|.##.#..#.##.|.##.#..#.##.|.##.#..#.##.|.##.#..#.##.|.##########.|..########..' };
+Object.assign(ICO, { mas: '............|.....##.....|.....##.....|.....##.....|.....##.....|.##########.|.##########.|.....##.....|.....##.....|.....##.....|.....##.....|............', puntos: '............|............|............|............|............|.##..##..##.|.##..##..##.|............|............|............|............|............', suelta: '............|.##......##.|.###....###.|..###..###..|...######...|....####....|....####....|...######...|..###..###..|.###....###.|.##......##.|............', gira: '....#####...|..#######.#.|.###...####.|.##.....###.|##.....####.|##..........|##..........|##........##|.##......##.|.###....###.|..########..|....####....' });
+const dib = s => `<svg viewBox="0 0 12 12" aria-hidden="true">${s.split('|').map((f, y) => [...f.matchAll(/#+/g)].map(m => `<rect x="${m.index}" y="${y}" width="${m[0].length}" height="1"/>`).join('')).join('')}</svg>`;
+const CARROS = { t90: ['T-90', 842, 728], bmp2: ['BMP-2', 1094, 740], ural: ['Ural', 950, 428] };
+const ARMAS = { fusil: 'Fusil', ametralladora: 'Ametralladora', canon: '25 mm, flecha', canonHE: '25 mm, explosivo', carro: 'Carro, flecha', carroHE: 'Carro, explosivo', cohete: 'Cohete' };
+const BOMBAS = { mortero: 'Mortero', dron: 'Dron', aire: 'Estallido en el aire', artilleria: 'Artillería', pesada: 'Artillería pesada', bomba: 'Bomba aérea', termobarica: 'Termobárica', fosforo: 'Fósforo', municion: 'Munición que estalla', prende: 'Prender fuego' };
+const nombre = k => CARROS[k]?.[0] || ARMAS[k] || BOMBAS[k], cara = k => CARROS[k] ? `<span class="foto" style="background-position:${26 - CARROS[k][1] / 2}px ${20 - CARROS[k][2] / 2}px"></span>` : ICO[k] ? dib(ICO[k]) : `<img src="/juego/web/explosion-${k}.png" alt="">`;
+// lo que se lleva en la mano (vehículo o arma), el vehículo tocado y la orden que espera un punto
+const E = { mano: V === 'a' ? 't90' : '', modo: 'colocar', ultima: { colocar: 't90', disparar: 'mortero' }, sel: null, orden: '', cajon: '', menu: false, x: 0, y: 0 };
+const b = (a, dentro, cl = '', t = '') => `<button data-a="${a}" class="${cl}" ${t ? `aria-label="${t}" title="${t}"` : ''}>${dentro}</button>`;
+let reloj; const di = s => { clearTimeout(reloj); $('voz').textContent = s; $('voz').hidden = false; reloj = setTimeout(() => $('voz').hidden = true, 1800); };
+$('elige').innerHTML = [['a', 'A'], ['b', 'B'], ['c', 'C']].map(([k, n]) => `<a href="?v=${k}" class="${k === V ? 'si' : ''}">${n}</a>`).join('');
+const PES = { carros: ['Vehículos', CARROS], armas: ['Armas', ARMAS], bombas: ['Explosiones', BOMBAS] }, grupo = o => Object.keys(o).map(k => b('coge:' + k, cara(k) + `<span>${nombre(k)}</span>`, E.mano === k ? 'si' : '')).join('');
+function pinta() {
+  const extra = b('nada:Paisaje', 'Val con cereal', 'txt') + b('nada:Limpiar', dib(ICO.limpia), '', 'Limpiar todo') + b('nada:Ambiente', dib(ICO.dia), '', 'Ambiente');
+  $('izq').innerHTML = V === 'c' ? '' : b('nada:Volver', dib(ICO.vuelve), '', 'Volver'); $('der').innerHTML = V === 'a' ? extra : b('menu', dib(ICO.puntos), E.menu ? 'si' : '', 'Más');
+  $('menu').hidden = !E.menu; $('menu').innerHTML = (V === 'c' ? b('nada:Volver', dib(ICO.vuelve) + 'Volver') : '') + b('nada:Paisaje', dib(ICO.mirar) + 'Paisaje') + b('nada:Ambiente', dib(ICO.dia) + 'Ambiente') + b('nada:Limpiar', dib(ICO.limpia) + 'Limpiar');
+  $('tira').hidden = true;
+  if (V === 'a') { $('barra').innerHTML = [['colocar', 'Colocar'], ['avanzar', 'Avanzar'], ['disparar', 'Disparar']].map(([k, n]) => b('modo:' + k, dib(ICO[k]) + `<small>${n}</small>`, 'corto' + (E.modo === k ? ' si' : ''), n)).join('');
+    const l = { colocar: CARROS, disparar: { ...ARMAS, ...BOMBAS } }[E.modo]; if (l) { const x = $('tira').scrollLeft; $('tira').hidden = false; $('tira').innerHTML = Object.keys(l).map(k => b('coge:' + k, cara(k), (CARROS[k] ? 'foton' : '') + (E.mano === k ? ' si' : ''), nombre(k))).join(''); $('tira').scrollLeft = x; $('tira').querySelector('.si')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } }
+  if (V === 'b') $('barra').innerHTML = [['colocar', CARROS], ['disparar', { ...ARMAS, ...BOMBAS }]].map(([k, o]) => { const u = E.ultima[k], si = E.mano && E.mano in o; return b('abre:' + k, cara(u) + `<span>${nombre(u)}</span>`, si || E.cajon === k ? 'si' : '', k === 'colocar' ? 'Colocar' : 'Disparar'); }).join('') + (E.mano ? b('suelta', dib(ICO.suelta), 'corto', 'Soltar') : '');
+  if (V === 'c') $('barra').innerHTML = E.mano ? b('abre:todo', cara(E.mano) + `<span>${nombre(E.mano)}</span>`, 'si') + b('suelta', dib(ICO.suelta), 'corto', 'Soltar') : b('abre:todo', dib(ICO.mas), 'corto', 'Colocar o disparar');
+  $('cajon').hidden = !E.cajon; if (E.cajon) { const l = E.cajon === 'colocar' ? ['carros'] : E.cajon === 'disparar' ? ['armas', 'bombas'] : ['carros', 'armas', 'bombas'], p = l.includes(E.pes) ? E.pes : l[0]; $('cajon').innerHTML = (l.length > 1 ? `<div class="pes">${l.map(k => b('pes:' + k, PES[k][0], k === p ? 'si' : '')).join('')}</div>` : '') + grupo(PES[p][1]); }
+  $('vista').className = E.mano || E.orden ? 'arma' : ''; const s = CARROS[E.sel]; $('marco').hidden = $('acc').hidden = !s; if (E.orden) $('acc').hidden = true;
+  if (s) { $('marco').style.left = $('acc').style.left = s[1] + 'px'; $('marco').style.top = s[2] + 'px'; $('acc').style.top = s[2] + (s[2] + E.y + 130 > $('vista').clientHeight - 80 ? -122 : 68) + 'px'; $('acc').innerHTML = (V !== 'a' && E.sel === 't90' ? b('orden:avanzar', dib(ICO.avanzar), '', 'Avanzar') : '') + (V !== 'a' && E.sel !== 'ural' ? b('orden:disparar', dib(ICO.disparar), '', 'Disparar') : '') + b('nada:Girar', dib(ICO.gira), '', 'Girar') + b('nada:Quitar', dib(ICO.quita), 'rojo', 'Quitar'); if (V === 'a' && E.modo !== 'colocar') $('acc').hidden = true; } }
+document.addEventListener('click', e => { const a = e.target.closest('button')?.dataset.a; if (!a) return; const [q, k] = a.split(':');
+  if (q === 'nada') { E.menu = false; di(k + ' (sin hacer en el prototipo)'); } if (q === 'menu') { E.menu = !E.menu; E.cajon = ''; }
+  if (q === 'modo') { E.modo = k; E.mano = k === 'avanzar' ? '' : E.ultima[k]; E.sel = k === 'avanzar' ? 't90' : null; E.orden = k === 'avanzar' ? 'avanzar' : ''; di(k === 'avanzar' ? 'Toca un punto y avanza' : nombre(E.mano)); }
+  if (q === 'coge') { E.mano = k; E.ultima[CARROS[k] ? 'colocar' : 'disparar'] = k; E.cajon = ''; E.sel = null; E.orden = ''; if (V === 'a') di(nombre(k)); }
+  if (q === 'abre') { E.cajon = E.cajon === k ? '' : k; E.menu = false; E.sel = null; E.orden = ''; } if (q === 'pes') E.pes = k; if (q === 'suelta') { E.mano = ''; E.cajon = ''; }
+  if (q === 'orden') { E.orden = k; di(k === 'avanzar' ? 'Toca adónde va' : 'Toca el blanco'); } pinta(); });
+function marca(x, y, html, cl, ms) { const e = document.createElement('div'); e.className = cl; e.style.left = x + 'px'; e.style.top = y + 'px'; e.innerHTML = html; $('mapa').append(e); setTimeout(() => e.remove(), ms); }
+function toca(x, y) { if (E.cajon || E.menu) { E.cajon = ''; E.menu = false; return pinta(); }
+  if (E.orden === 'avanzar') { const [, a, c] = CARROS[E.sel]; $('ruta').innerHTML = `<path d="M${a} ${c}L${x} ${y}" stroke="#231a16" stroke-width="8" stroke-dasharray="12 10"/><path d="M${a} ${c}L${x} ${y}" stroke="#e0ae3c" stroke-width="4" stroke-dasharray="12 10"/><path d="M${x - 16} ${y}h32M${x} ${y - 16}v32" stroke="#231a16" stroke-width="10"/><path d="M${x - 14} ${y}h28M${x} ${y - 14}v28" stroke="#e0ae3c" stroke-width="5"/>`; if (V !== 'a') { E.orden = ''; E.sel = null; } return pinta(); }
+  if (E.orden === 'disparar') { marca(x, y, cara('artilleria').replace('<img', '<img style="width:80px;height:80px"'), 'golpe', 900); E.orden = ''; return pinta(); }
+  const v = Object.keys(CARROS).find(k => Math.hypot(CARROS[k][1] - x, CARROS[k][2] - y) < 56);
+  if (E.mano && !CARROS[E.mano]) return marca(x, y, cara(E.mano === 'prende' || ARMAS[E.mano] ? 'mortero' : E.mano).replace('<img', '<img style="width:80px;height:80px"'), 'golpe', 900);
+  if (v) { E.sel = E.sel === v ? null : v; return pinta(); } if (E.sel) { E.sel = null; return pinta(); } if (E.mano) marca(x, y, nombre(E.mano) + ' aquí', 'sitio', 1500); }
+const W = $('vista'), mueve = () => { E.x = Math.min(0, Math.max(W.clientWidth - 1900, E.x)); E.y = Math.min(0, Math.max(W.clientHeight - 1240, E.y)); $('mapa').style.left = E.x + 'px'; $('mapa').style.top = E.y + 'px'; };
+let d = null; W.onpointerdown = e => { if (e.target.closest('button,#cajon,#tira')) return; d = [e.clientX, e.clientY, E.x, E.y, 0]; W.setPointerCapture(e.pointerId); }; W.onpointermove = e => { if (!d) return; const x = e.clientX - d[0], y = e.clientY - d[1]; if (Math.hypot(x, y) > 10) d[4] = 1; if (d[4]) { E.x = d[2] + x; E.y = d[3] + y; mueve(); } };
+W.onpointerup = e => { if (d && !d[4]) { const r = $('mapa').getBoundingClientRect(); toca(Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)); } d = null; }; W.onpointercancel = () => d = null;
+const centro = () => { E.x = W.clientWidth / 2 - 900; E.y = W.clientHeight / 2 - 690; mueve(); }; addEventListener('resize', centro); pinta(); centro();
+</script></body></html>

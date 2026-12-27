@@ -7,13 +7,16 @@ const disco = (x, y, r, f) => { for (let j = Math.max(0, Math.floor(y - r)); j <
 const anchura = (r, a, f) => disco(r.x, r.y, Math.hypot(r.L, r.W) / 2 + a, i => { if (fuera(r, i % N + .5, (i / N | 0) + .5) < a) f(i); });
 export class Marcha extends Batalla {
   constructor(op) { super(op); const { S } = this; Object.assign(this, { andado: new Uint8Array(W * H), tumbadas: new Map(), movido: false });
-    // obra que no es de ningún tramo (abrigos, sacos): no se cruza nunca. La demás depende de su tramo
-    this.obras = []; this.fijo = []; for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) { const X = x / PPM, Y = y / PPM; if (!this.obra(X, Y)) continue; let T = null, m = 4; for (const q of this.ter.tramos) { const d = Math.hypot(q.x - X, q.y - Y); if (d < m) { m = d; T = q; } } T ? this.obras.push([X, Y, T]) : this.fijo.push({ x: X, y: Y }); }
+    this.reconoce();
     const casas = this.casas = new Map(); S.plantas.forEach((p, n) => { const k = (p.y >> 2) * 1000 + (p.x >> 2); casas.has(k) ? casas.get(k).push(n) : casas.set(k, [n]); });
-    const B = this.blando0 = new Uint8Array(N * M), C = this.coste0 = new Float32Array(N * M).fill(1); for (const q of this.fijo) disco(q.x, q.y, 2.6, i => B[i] = 1); for (const r of this.restos) anchura(r, MEDIO + .6, i => B[i] = 1);
+    const C = this.coste0 = new Float32Array(N * M).fill(1);
     for (const p of S.plantas) if (p.esp !== ESP.ROMERO && p.esp !== ESP.GRIS && p.alto <= TUMBA) disco(p.x, p.y, 2, i => C[i] += 1.5);
-    for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) { if (x < 6 || y < 6 || x >= N - 6 || y >= M - 6) B[y * N + x] = 1; C[y * N + x] += 5 * Math.hypot(S.relieve.px(x, y), S.relieve.py(x, y)) ** 2; }
+    for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) { C[y * N + x] += 5 * Math.hypot(S.relieve.px(x, y), S.relieve.py(x, y)) ** 2; }
     const yo = this; this.rodillo = Object.assign(Object.create(Carro.prototype), { S, pisado: this.andado, casas, sucio: null, caidas: { has: n => yo.tumbadas.has(n) || yo.derribados.has(n), set(n, q) { const ya = yo.caidas.has(n); yo.tumbadas.set(n, q.ang); if (ya) return; if (q.mata) yo.cambios.set(n, 0); else yo.cayendo.push({ n, ang: q.ang, t: yo.t }); } } }); }
+  // la obra que hay: se repite al cavar o quitar una trinchera (trincheras.js)
+  // obra que no es de ningún tramo (abrigos, sacos): no se cruza nunca. La demás depende de su tramo
+  reconoce() { this.obras = []; this.fijo = []; for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) { const X = x / PPM, Y = y / PPM; if (!this.obra(X, Y)) continue; let T = null, m = 4; for (const q of this.ter.tramos) { const d = Math.hypot(q.x - X, q.y - Y); if (d < m) { m = d; T = q; } } T ? this.obras.push([X, Y, T]) : this.fijo.push({ x: X, y: Y }); }
+    const B = this.blando0 = new Uint8Array(N * M); for (const q of this.fijo) disco(q.x, q.y, 2.6, i => B[i] = 1); for (const r of this.restos) anchura(r, MEDIO + .6, i => B[i] = 1); for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) if (x < 6 || y < 6 || x >= N - 6 || y >= M - 6) B[y * N + x] = 1; }
   // el mapa de ahora para ese carro: por dónde no cabe (blando) y cuánto cuesta (coste)
   mapa(v, S) { const B = S.blando = this.blando0.slice(), C = S.coste = this.coste0.slice(), Z = S.zanja = new Uint8Array(N * M);
     for (const p of this.grandes) disco(p.x, p.y, MEDIO + .8, i => B[i] = 1); for (const q of this.hoyos) if (q.R > HOYO) { const paso = this.ter.tramos.some(T => !entera(T) && Math.hypot(T.x - q.x, T.y - q.y) < q.R); disco(q.x, q.y, q.R, i => { C[i] += paso ? .7 : 4; Z[i] = 1; }); }   // el que ha roto la zanja es el paso: no se evita

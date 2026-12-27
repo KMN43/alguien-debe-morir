@@ -1,0 +1,3 @@
+const M = process.env.MOVIL, X = 150, Z = M ? 6 : 3;
+export const pasos = [ ['avisos', `var P = prototipo, F = P.flota, v; for (let r = 0; r < 14 && !v; r += 1.5) for (let k = 0; k < 12 && !v; k++) { const q = P.pon('t90', 146 + r * Math.cos(k * .524), 98 + r * Math.sin(k * .524), 90); if (/^v\\d/.test(q)) v = F.dame(q); } window.V = v; P.mira(${X}, 104, ${Z}); F.avance(v, 163 * 4, 92 * 4); for (let i = 0; i < 60; i++) P.anda(1 / 60); P.E.tirador = v; !!v.marcha`, `prototipo.flota.avisa('dano', { v: V, estado: 'Inmovilizado' })`],
+ ['menu', `document.querySelector('#mas').click()`, `document.querySelector('#menu').hidden = false`] ];
