@@ -58,3 +58,13 @@ Solo terreno y vegetación: sin carros ni explosiones. La ola avanza unos 4 m al
 - Probar: `node prueba-reaccion.mjs [val|yesos|soto]`.
 - Falta: el fuego no afecta al carro ni a los vehículos, el carro queda tapado bajo las copas grandes, y nada está unido a la escena de War Assets.
 - Fuentes del fuego: llama de 0,3-3 m de fondo y 0,3-1,8 m de alto ([JFSP](https://www.firescience.gov/ords/prd/jf_jfsp/file/getfile/PRODUCTS/32961)), matorral mediterráneo a 0,4-7 m/min, por debajo de un 60 % de pasto continuo el fuego se corta ([PMC9245651](https://pmc.ncbi.nlm.nih.gov/articles/PMC9245651)), y un pino solo prende si la llama alcanza la copa ([Aleppo](https://agris.fao.org/search/en/records/65dfcd204c5aef494fe577f7)). Leídas en resúmenes del buscador.
+
+## Trincheras y explosiones
+- **Uso:** «Pintar trinchera» y arrastrar («Quitar la última» la borra). «Explosión», elegir calibre y tocar. En consola: `prototipo.traza([[x, y], …])` y `prototipo.estallidos.lanza('mortero|artilleria|pesada|bomba|termobarica', x, y, hora)`.
+- `crater.js`: un cráter suelto (cuenco, labio, manto en rayos, terrones) con el mismo sol que las trincheras. `edad` 0 = recién abierto; los viejos de `relieve.js` usan el mismo dibujo. `tierra()` pasa la tierra de las zanjas al color del paisaje, también la de la trinchera original.
+- `obra.js`: aplica zanjas y cráteres sobre los mapas ya sembrados y sube solo la caja `sucio`; no resiembra. Actualiza también lo quemado, el paso del carro (`duro`, `blando`), el `pasto` y las plantas (`estado` 2 = ya no está). Quitar una zanja respeta los cráteres posteriores.
+- `estallido.js`: tamaños y chorros de `explosiones-recetas.js`. Cada terrón lleva su vuelo entero en una fórmula: se sube una vez y lo mueve la gráfica. Al caer, los grandes se quedan en el suelo; en una trinchera saltan tablas.
+- Lo que salta es casi todo polvo y arena; apenas hay terrones (petición de Jorge). La onda es una cúpula de vaho en escorzo, breve (`BREVE`), tramada con la rejilla de 4 × 4 en solo tres niveles, que se apaga antes cuanto más cerca del suelo (`hz`, altura del punto de la cúpula), blanca y cálida junto al fuego; su opacidad sale de `onda.fuerza` (referencia de Jorge: youtube.com/watch?v=DbXHM4IW8WA, su «ejemplo más exagerado» = `termobarica`, que se deriva de `bomba` en `estallido.js`). A su paso levanta una falda de polvo: motas de `Humo` con `e` negativo, que esperan a que llegue el frente. Entre cañas altas levanta menos.
+- La tierra en masa va en el alfa de la textura de humo (`tipo` 2 en `Humo.echa`).
+- Prueba: `node prueba-explosiones.mjs [val|yesos|soto]`.
+- Falta: la explosión no daña al carro ni a los vehículos, y los tramos de zanja cortados siguen contando como zanja para el carro.

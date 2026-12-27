@@ -1,6 +1,6 @@
 // Dónde crece cada planta. Lee el terreno de la escena (sin tocarlo) y unos parámetros con semilla; devuelve mapas y una lista de plantas. No necesita pantalla.
 // Orden: bloqueado (trinchera y pisado) → val y ladera → suelo → hierba → árboles → matas. Cada capa sortea por su cuenta: cambiar las matas no mueve los árboles.
-import { relieva } from './relieve.js'; import { deja } from './restos.js';
+import { relieva } from './relieve.js'; import { deja } from './restos.js'; import { crater, ponCrater, tierra } from './crater.js';
 export const W = 1280, H = 840, PPM = 4;
 export const ESP = { PINO: 0, ALAMO: 1, ROMERO: 2, GRIS: 3, MUERTO: 4, QUEMADO: 5 };
 export const RAMPA = { SECO: 0, CEREAL: 1, CARRIZO: 2, QUEMADA: 3 };   // rampas de la hierba
@@ -59,7 +59,7 @@ export function siembra(q, semilla, ter, R, D = lejos(R)) { const S = semilla * 
       const obra = paso(4.5, .4, D[i]);
       // carbón mezclado con la tierra: quema donde había qué quemar (en las calvas apenas), y la ceniza se estira con el viento
       let negro = 0, gris = 0, tx = 1, hollin = 1; if (q.quemados) { const c = calor(X, Y); hollin = 1 - .2 * paso(UF - .15, UF, c); if (ard > 0) { const u = (2 * X - Y) / 2.236, v = (X + 2 * Y) / 2.236, m = nubes(X / 1.5, Y / 1.5, S + 71); negro = paso(.2, .75, ard * (1 - .72 * cal) * (cam < 1.9 ? .35 : 1) + (ruido(X * 1.5, Y * 1.5, S + 76) - .5) * .55 + (g - .5) * .3); tx = (.45 + 1.1 * m) * (g < .16 ? .62 : 1) * (dentro && q.alta ? .92 + .16 * paso(-.6, .7, Math.sin(val(X, Y) * 5.2 + m * 5)) : 1); gris = negro * ((dentro ? .55 : .42) * paso(dentro ? .42 : .5, .72, nubes(u / 8, v / 1.7, S + 72)) + (g > .985 ? .4 : 0)); } } for (let n = 0; n < 3; n++) { const w = (a[n] + (c[n] - a[n]) * (t - k)) * (1 + tinte * [.075, -.005, -.1][n]), z = w * hollin, k1 = (w * .25 + [16, 14, 13][n]) * tx, v0 = z + (k1 - z) * negro, v = v0 + ([126, 121, 114][n] - v0) * gris, luz = Math.min(1.25, ter.d[j + n] / Math.max(1, ter.campo[j + n])); suelo[j + n] = lim(v * luz + (ter.d[j + n] - v * luz) * obra * .55, 0, 255); } }
-    else for (let n = 0; n < 3; n++) suelo[j + n] = ter.d[j + n];
+    else { const c = R.mat[i] === 1 ? tierra(ter.d[j], ter.d[j + 1], ter.d[j + 2], x, y, q.suelo) : null; for (let n = 0; n < 3; n++) suelo[j + n] = c ? c[n] : ter.d[j + n]; }
     suelo[j + 3] = L.luz[i];   // luz del relieve: 128, llano
     // hierba
     const cerca = D[i], orla = .35 + fino * 1.1; if (cerca < orla) continue; let alto = 0, rampa = RAMPA.SECO, cob = 0, tono = .5; const rib = dentro ? ribazo(X, Y) : 0, crece = paso(orla, orla + 1.6, cerca);
@@ -91,5 +91,6 @@ export function siembra(q, semilla, ter, R, D = lejos(R)) { const S = semilla * 
   for (const A of arboles) if (A.esp === ESP.QUEMADO) { huella(A, A.ancho * PPM * .3, .34, S + 80); const h = hash(A.x * 16, A.y * 16, S + 81); if (h < .14) { const a = h * 90, l = A.alto * PPM * .7; for (let k = 0; k < l; k += .5) for (const w of [-1, 0, 1]) pinta(A.x * PPM + 8 + Math.cos(a) * k - Math.sin(a) * w, A.y * PPM + 4 + Math.sin(a) * k + Math.cos(a) * w, w ? [30, 26, 24] : [168, 163, 154], hash(k * 2, w, S + 82) < .8 ? .75 : .2); } }
   const vivas = matas.filter(m => fuego(m.x, m.y) < .3 + .3 * hash(m.x * 16, m.y * 16, S + 74)); matas.length = 0; for (const m of vivas) matas.push(m);
   for (let i = 0; i < W * H; i++) if (!hierba[i * 4 + 3]) hierba[i * 4] = R.mat[i] && R.mat[i] !== 15 ? 255 : 0;   // sin hierba, el alto dice si es obra (255): ahí la ceniza cuaja menos
+  L.crateres.forEach((c, i) => ponCrater(crater({ x: c.x, y: c.y, R: c.r, sem: S + i, edad: .4 + .45 * hash(i, 3, S + 95) }, q.suelo), suelo, hierba));
   const restos = deja(q, semilla, { suelo, hierba, arboles, matas, R, D, L, borde });
   const plantas = [...arboles, ...matas].sort((a, b) => a.y - b.y); return { suelo, hierba, plantas, arboles, matas, ribazo, borde, enHilera, fuego, rocas, restos, relieve: L };  }
