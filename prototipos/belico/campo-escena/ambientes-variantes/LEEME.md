@@ -3,7 +3,7 @@
 **Óxido (D1 y N2) y Ceniza (C2 y CN1) ya están en la página.**
 
 ## Óxido
-**Elegido por Jorge: D1 de día y N2 de noche.** El resto se guarda por si sirve para otro ambiente, hora o tiempo.
+**Elegido por Jorge: D1 de día y N2 de noche.** Desde el 27-12-2026, D1 conserva los colores, pero su reparto de sol ya no son franjas pintadas: se calcula con el sol en el horizonte (`RASANTE`, en `pintor.js`; primer prototipo en `oxido-sol-parche.mjs`, que parte del `pintor.js` anterior). El resto se guarda por si sirve para otro ambiente, hora o tiempo.
 Código de las seis: `oxido-parche.mjs` (`va` = 1, 2, 3). Hojas: `oxido/`.
 
 | | Idea | Reparto de sol (`corte`, `an`) | Sombra / luz ambiente |

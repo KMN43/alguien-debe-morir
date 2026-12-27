@@ -56,7 +56,7 @@ function sube() { const noche = pintor.noche; let mueve = false; for (const v of
   for (const [n, a] of F.cambios) pintor.tumba(n, a || 0, a === null ? 0 : 1); F.cambios.clear();
   // lo del campo: árboles que caen, terrones, onda, hierba que arde y humo
   F.cayendo = F.cayendo.filter(q => { const u = Math.min(1, (F.t - q.t) / CAE); pintor.tumba(q.n, q.ang, Math.max(.01, u * u)); return u < 1; }); const { campo: K, fuego: A, humo: Z } = F; pintor.golpes = K.golpes(F.t); if (K.sucio) { pintor.ponGranos(K.g, K.n); K.sucio = false; }
-  if (A.activo || A.cambia || A.focos.length !== sube.focos) { sube.focos = A.focos.length; pintor.hayQuema = A.focos.length > 0; pintor.hayLlama = A.vivas.length + A.antorchas.length > 0; pintor.pon('quema', A.tex); if (A.cambia) { pintor.quema(A.estado); A.cambia = false; } } pintor.ponHumo(Z.datos, Z.vuelca()); pintor.subeCae(); }
+  if (A.activo || A.cambia || A.focos.length !== sube.focos) { sube.focos = A.focos.length; pintor.hayQuema = A.focos.length > 0; pintor.hayLlama = A.vivas.length + A.antorchas.length > 0; pintor.pon('quema', A.tex); if (A.cambia) { pintor.quema(A.estado); A.cambia = false; } } pintor.ponHumo(Z.datos, Z.vuelca()); pintor.ponAltos(Z.l); pintor.subeCae(); }
 
 // ---- cámara ---- E.x, E.y: el píxel del terreno que queda en el centro; E.z: píxeles de verdad por píxel del dibujo: enteros, salvo el tope de lejos (zMin), que es lo justo para que quepa el campo entero. P: la pantalla, en píxeles de verdad
 const zMin = () => { const z = Math.min(P.w / W, P.h / H); return z < 1 ? z : Math.floor(z); }, redondea = z => zMin() < 1 && z < (1 + zMin()) / 2 ? zMin() : Math.max(1, Math.round(z)), centra = (v, l, m) => l * E.z <= m ? l / 2 : Math.max(m / E.z / 2, Math.min(l - m / E.z / 2, v));
