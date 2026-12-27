@@ -1,0 +1,5 @@
+// node escala.mjs salida.png: B y D1 a 0,25 m por píxel (arriba) y a 0,125 (abajo), al mismo tamaño en pantalla
+import { escena } from '../../../../juego/web/vehiculos-escena.js'; import { png } from '../../fortificaciones/png.mjs'; import { t90 } from './t90.js'; import M from './mapas.js';
+const w = 120, h = 104, G = 4, d1 = V => { for (const f of V.marcos) { if (f.solidos.some(q => q.t === 'poli')) f.mapa = M.torre1; else if (!f.torre && !f.suelto) f.mapa = M.casco1; } }, cols = [['intacto', 60], ['intacto', 60, d1], ['intacto', 215], ['intacto', 215, d1], ['quemado', 60, d1]], W = cols.length * (w + G) - G, H = 2 * h + G, d = new Uint8ClampedArray(W * H * 4).fill(255);
+[.25, .125].forEach((mpp, f) => cols.forEach(([dano, ang, prepara], c) => { const E = escena('carro', dano, 2, { tam: [15, 13], y: 7.4, ang, mpp, modelo: t90, prepara, molde: 3, pintura: 'oliva', sal: 5 }), k = mpp * 8; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let q = 0; q < 3; q++) d[((f * (h + G) + y) * W + c * (w + G) + x) * 4 + q] = E.d[((y / k | 0) * E.w + (x / k | 0)) * 4 + q]; }));
+png(process.argv[2], W, H, d, 3);

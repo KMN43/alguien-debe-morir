@@ -1,0 +1,15 @@
+// node prueba.mjs: que el dibujo sale del relieve real y no de la semilla, el agua va por lo hondo, y ../vegetacion sin este módulo sigue igual
+import { registerHooks } from 'node:module'; import { readFileSync } from 'node:fs'; import { adapta } from './adapta.mjs';
+const real = new URL('./relieve.js', import.meta.url).href, inventado = new URL('../vegetacion/relieve.js', import.meta.url).href;
+registerHooks({ resolve(s, c, sig) { const r = sig(s, c); return r.url === inventado ? { ...r, url: real } : r; } });   // lo que hace el importmap en la página
+let n = 0, mal = 0; const ok = (v, t) => { n++; if (!v) { mal++; console.log('MAL', t); } };
+ok(readFileSync(new URL(real), 'utf8') === adapta(), 'relieve.js viejo: node adapta.mjs');
+const { Terreno, AMBIENTES } = await import('../../../juego/web/escena-terreno.js'), { relieve } = await import('../../../juego/web/fortificaciones-relieve.js'), { siembra, lejos, PAISAJES, W, H } = await import('../vegetacion/siembra.js'), { SITIO } = await import('./terreno.js');
+const ter = new Terreno(AMBIENTES.find(a => a.id === 'normal-dia')), R = relieve(ter.P, .25), D = lejos(R), q = PAISAJES.val, A = siembra(q, 1, ter, R, D), B = siembra(q, 2, ter, R, D), L = A.relieve, G = B.relieve;
+let dz = 0, peor = 0, fondo = 0, igual = 0, m = 0, nc = 0, hondo = 0, nr = 0, resto = 0; for (let y = 6; y < 204; y += 2) for (let x = 6; x < 314; x += 2) { const z = L.alto(x, y); peor = Math.max(peor, Math.abs(z - SITIO.cota[y * 321 + x])); dz = Math.max(dz, z); m++; const f = L.borde(x, y) < 0; fondo += f; igual += f === G.borde(x, y) < 0;
+  // hondonada: a los dos lados, en perpendicular a la bajada, el suelo sube. El resto de la ladera sirve de control
+  const g = Math.hypot(L.px(x, y), L.py(x, y)) || 1, a = -L.py(x, y) / g * 8, b = L.px(x, y) / g * 8, h = L.alto(x + a, y + b) > z && L.alto(x - a, y - b) > z; if (L.cauce(x, y) > .6) { nc++; hondo += h; } else if (!f) { nr++; resto += h; } }
+ok(peor < .6, `la cota se aparta ${peor.toFixed(2)} m de la real`); ok(Math.abs(dz - SITIO.desnivel) < 1.5, `desnivel ${dz.toFixed(1)}`); ok(Math.abs(fondo / m - SITIO.fondo) < .03, `fondo ${(fondo / m).toFixed(2)}`); ok(igual / m > .97, 'el fondo cambia con la semilla');
+ok(nc > 60 && hondo / nc > .8 && resto / nr < .5, `cauces por lo hondo: ${hondo} de ${nc}; el resto, ${resto} de ${nr}`); ok(A.plantas.map(p => p.x).join() !== B.plantas.map(p => p.x).join(), 'las plantas no cambian con la semilla'); ok(A.arboles.length > 100, `${A.arboles.length} árboles`); ok(A.arboles.every(p => L.borde(p.x, p.y) > 0), 'árboles en el campo labrado'); ok(L.rutas.length === q.caminos, `${L.rutas.length} caminos`); ok(L.luz.every(Number.isFinite) && new Set(L.luz).size > 40, 'luz plana');
+let tapa = 0; for (let i = 0; i < W * H; i++) if (R.mat[i] && L.luz[i] !== 128) tapa++; ok(!tapa, 'el relieve cambia la trinchera');
+console.log(`cota ${peor.toFixed(2)} m de diferencia como mucho · cauces por lo hondo ${hondo}/${nc}, el resto ${resto}/${nr} · fondo ${(fondo / m * 100).toFixed(0)} % · árboles ${A.arboles.length} · matas ${A.matas.length}`); console.log(`${n} comprobaciones, ${mal} mal`); process.exit(mal ? 1 : 0);

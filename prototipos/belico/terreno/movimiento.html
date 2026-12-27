@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moverse por el terreno: tres variantes (mockup)</title>
+<style>
+  :root { --tinta: #17140f; --papel: #ece6d6; --gris: #8a8270; --rojo: #c8321e; --amarillo: #f2c230; --verde: #6fb04a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tinta); color: var(--papel); font: 14px/1.45 system-ui, sans-serif; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr; height: 100vh; }
+  header { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #3a342a; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 12px 0 0; }
+  #mapa { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  canvas { max-width: 100%; max-height: 100%; cursor: crosshair; }
+  aside { padding: 12px 14px; overflow-y: auto; border-left: 1px solid #3a342a; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--gris); margin: 14px 0 6px; }
+  .botones { display: flex; flex-wrap: wrap; gap: 4px; }
+  button { font: inherit; font-size: 13px; padding: 5px 10px; background: #2a251d; color: var(--papel); border: 1px solid #4a4336; border-radius: 3px; cursor: pointer; }
+  button.si { background: var(--amarillo); color: var(--tinta); border-color: var(--amarillo); }
+  button.accion { background: var(--rojo); border-color: var(--rojo); color: #fff; }
+  .tab { font-weight: 600; }
+  #estado { font-size: 13px; }
+  #estado b { color: var(--amarillo); }
+  #log { font-size: 12.5px; margin: 0; padding-left: 18px; color: #d9d2bf; }
+  #log li { margin-bottom: 4px; }
+  .bien { color: var(--verde); } .mal { color: #ff7a5c; }
+  .nota { font-size: 12.5px; color: #c9c1ad; }
+  .pros li { margin-bottom: 3px; }
+  #hover { font-size: 12.5px; color: #d9d2bf; min-height: 3em; }
+  #cargando { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(23,20,15,.85); font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Moverse por el terreno</h1>
+  <div class="botones" id="tabs">
+    <button class="tab si" data-v="A">A · Lugares y rutas</button>
+    <button class="tab" data-v="B">B · Casillas de 40 m</button>
+    <button class="tab" data-v="C">C · Libre</button>
+  </div>
+  <span style="flex:1"></span>
+  <div class="botones" id="postura">
+    <button data-p="pie" class="si">A pie</button>
+    <button data-p="arrastre">Arrastrándose</button>
+  </div>
+  <div class="botones"><button id="bDron">Dron enemigo: no</button><button id="bVer">Ver lo que ve el enemigo: sí</button><button id="bZoom">Acercar</button><button id="bReinicio" class="accion">Empezar de nuevo</button></div>
+</header>
+<div id="mapa"><canvas id="lienzo"></canvas><div id="cargando">Calculando lo que ve el enemigo…</div></div>
+<aside>
+  <div id="estado"></div>
+  <h2>Cómo se juega esta variante</h2>
+  <div class="nota" id="como"></div>
+  <h2>Bajo el cursor</h2>
+  <div id="hover">—</div>
+  <h2>Diario</h2>
+  <ol id="log"></ol>
+  <h2>Lo bueno y lo malo</h2>
+  <div class="nota" id="pros"></div>
+  <h2>Escenario</h2>
+  <div class="nota">Pastriz con su terreno real (OSM + relieve del IGN). La escuadra sale del suroeste, junto al Ebro (<span style="color:var(--verde)">●</span>), y tiene que llegar a la iglesia (<span style="color:var(--amarillo)">★</span>) sin que la vean. Tres puestos enemigos vigilan desde ventanas de segundo piso: dos casas del borde oeste del pueblo y una granja del noroeste (<span style="color:#ff5a3c">▲</span>). Los números son de prueba: lo que importa es cómo se siente cada forma de moverse.</div>
+</aside>
+<script type="module">
+import { cargarTerreno, visibilidad } from './vision.js';
+
+// ---------- Reglas de prueba (las mismas para las tres variantes) ----------
+const R = {
+  velocidad: { pie: 1.4, arrastre: 0.3 },        // m/s en coste 1 (calle)
+  altura: { pie: 1.7, arrastre: 0.4 },           // lo que asoma
+  llamativo: { pie: 1, arrastre: 0.1 },          // tumbado y despacio se distingue mucho peor
+  lambda: 1 / 150,                                // probabilidad por segundo de que te vean a plena vista y a 400 m
+  distanciaRef: 400,                             // a esta distancia la vista vale la mitad
+  pesoVista: 25,                                 // al buscar rutas, un segundo a la vista pesa como 25 de camino
+  casilla: 40,                                   // m (variante B)
+};
+const MAPA = '41-6204-0-7843';
+const SALIDA = [110, 468], META = [465, 336];
+const PUESTOS = [{ x: 384, y: 426, h: 7.5 }, { x: 390, y: 360, h: 7.5 }, { x: 294, y: 120, h: 7.5 }];   // borde oeste del pueblo y granja del noroeste
+const DRON = { x: 330, y: 260, h: 150 };
+
+const T = await cargarTerreno((n, bin) => fetch(`datos/${MAPA}/` + n).then(r => bin ? r.arrayBuffer() : r.text()));
+const { W, H, mpp, meta } = T, N = W * H, ID = Object.fromEntries(meta.suelos.map((s, i) => [s.clave, i]));
+
+// ---------- Exposición: cuánto te ve el enemigo en cada celda, según la postura ----------
+const atenua = d => 1 / (1 + (d / R.distanciaRef) ** 2);
+function exposicion(postura, conDron) {
+  const obs = PUESTOS.concat(conDron ? [DRON] : []), libre = new Float32Array(N).fill(1);
+  for (const o of obs) {
+    const v = visibilidad(T, o.x, o.y, o.h, R.altura[postura]).vis;
+    for (let i = 0; i < N; i++) if (v[i] > 0) {
+      const d = Math.hypot((i % W - o.x) * mpp, (((i / W) | 0) - o.y) * mpp, o.h > 20 ? o.h : 0);
+      libre[i] *= 1 - v[i] * atenua(d) * R.llamativo[postura];
+    }
+  }
+  return libre.map(x => 1 - x);
+}
+const EXP = {};
+const exp = p => EXP[p + (dron ? '+d' : '')];
+// Lo que cuesta pasar por una celda: segundos y segundos a la vista
+const segundos = (i, p) => { const c = T.coste_pie[i]; return isFinite(c) ? mpp * c / R.velocidad[p] : Infinity; };
+const pOculto = sVista => Math.exp(-R.lambda * sVista);
+// Probabilidad -> tirada de 2d6 equivalente («pasas sin que te vean con 2d6 ≥ n»)
+const P2 = t => { let c = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b >= t) c++; return c / 36; };
+const tirada = p => { let mejor = 2, err = 9; for (let t = 2; t <= 13; t++) { const q = t > 12 ? 0 : P2(t); if (Math.abs(q - p) < err) { err = Math.abs(q - p); mejor = t; } } return mejor; };
+const tira = () => (1 + Math.floor(Math.random() * 6)) + (1 + Math.floor(Math.random() * 6));
+const min = s => s < 90 ? `${Math.round(s)} s` : `${(s / 60).toFixed(s < 600 ? 1 : 0).replace('.', ',')} min`;
+const pct = p => `${Math.round(p * 100)} %`;
+
+// ---------- Rutas: Dijkstra en una malla de 2×2 celdas ----------
+const F = 2, GW = Math.floor(W / F), GH = Math.floor(H / F), GN = GW * GH;
+const gIdx = (x, y) => Math.floor(y / F) * GW + Math.floor(x / F);
+const gCentro = g => [(g % GW) * F + F / 2, Math.floor(g / GW) * F + F / 2];
+function malla(p) {   // segundos y segundos a la vista por celda de la malla
+  const s = new Float32Array(GN), v = new Float32Array(GN), E = exp(p);
+  for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+    let st = 0, sv = 0, inf = 0;
+    for (let dy = 0; dy < F; dy++) for (let dx = 0; dx < F; dx++) { const i = (gy * F + dy) * W + gx * F + dx, t = segundos(i, p); if (!isFinite(t)) { inf++; continue; } st += t; sv += t * E[i]; }
+    const g = gy * GW + gx; if (inf >= 2) { s[g] = Infinity; v[g] = 0; } else { s[g] = st / (F * F - inf); v[g] = sv / (F * F - inf); }
+  }
+  return { s, v };
+}
+function dijkstra(M, origen, hasta = null) {
+  const dist = new Float64Array(GN).fill(Infinity), prev = new Int32Array(GN).fill(-1), hecho = new Uint8Array(GN);
+  const heap = [[0, origen]]; dist[origen] = 0;
+  const push = it => { heap.push(it); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const r = heap[0], u = heap.pop(); if (heap.length) { heap[0] = u; let k = 0; for (;;) { const l = 2 * k + 1, d = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (d < heap.length && heap[d][0] < heap[m][0]) m = d; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return r; };
+  const peso = g => M.s[g] + R.pesoVista * M.v[g];
+  let quedan = hasta ? new Set(hasta) : null;
+  while (heap.length) {
+    const [d, u] = pop(); if (hecho[u]) continue; hecho[u] = 1;
+    if (quedan) { quedan.delete(u); if (!quedan.size) break; }
+    const ux = u % GW, uy = (u / GW) | 0, pu = peso(u);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; const x = ux + dx, y = uy + dy; if (x < 0 || y < 0 || x >= GW || y >= GH) continue;
+      const g = y * GW + x; if (!isFinite(M.s[g])) continue;
+      const nd = d + (pu + peso(g)) / 2 * (dx && dy ? Math.SQRT2 : 1) * F;
+      if (nd < dist[g]) { dist[g] = nd; prev[g] = u; push([nd, g]); }
+    }
+  }
+  return prev;
+}
+function camino(M, prev, destino) {   // celdas de la malla y sus totales
+  const c = []; for (let g = destino; g !== -1; g = prev[g]) c.push(g); c.reverse();
+  let s = 0, v = 0; for (let k = 1; k < c.length; k++) { const a = c[k - 1], b = c[k], f = ((a % GW !== b % GW) && (((a / GW) | 0) !== ((b / GW) | 0)) ? Math.SQRT2 : 1) * F / 2; s += (M.s[a] + M.s[b]) * f; v += (M.v[a] + M.v[b]) * f; }
+  return { celdas: c, s, v };
+}
+// Totales de un segmento recto (variante C)
+function recto(p, x0, y0, x1, y1) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0))), E = exp(p); let s = 0, v = 0, agua = false;
+  for (let k = 0; k < n; k++) {
+    const x = Math.round(x0 + (x1 - x0) * (k + .5) / n), y = Math.round(y0 + (y1 - y0) * (k + .5) / n), i = y * W + x;
+    const t = segundos(i, p) * Math.hypot(x1 - x0, y1 - y0) / n; if (!isFinite(t)) { agua = true; break; } s += t; v += t * E[i];
+  }
+  return { s, v, agua };
+}
+
+// ---------- Fondo del mapa ----------
+const S = 2, lienzo = document.getElementById('lienzo'), g = lienzo.getContext('2d');
+lienzo.width = W * S; lienzo.height = H * S;
+const fondo = document.createElement('canvas'); fondo.width = W; fondo.height = H;
+const COL = { campo: [176, 166, 120], parque: [120, 150, 90], corral: [150, 128, 104], frutal: [100, 130, 70], matorral: [125, 135, 85],
+  arbolado: [52, 92, 50], via: [130, 120, 110], camino: [200, 188, 150], calle: [214, 210, 196], acequia: [70, 140, 170], agua: [50, 90, 160], edificio: [120, 66, 52] };
+function pintarFondo() {
+  const fg = fondo.getContext('2d'), im = fg.createImageData(W, H), d = im.data, E = exp(postura);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, s = (a, b) => T.cota[Math.min(H - 1, Math.max(0, y + b)) * W + Math.min(W - 1, Math.max(0, x + a))] + T.alto_solido[Math.min(H - 1, Math.max(0, y + b)) * W + Math.min(W - 1, Math.max(0, x + a))];
+    const l = 0.75 + Math.max(-0.35, Math.min(0.35, (s(-1, -1) - s(1, 1)) * 0.6));
+    let c = COL[meta.suelos[T.tipo[i]].clave].map(v => v * l);
+    if (ver && E[i] > 0.02) { const a = Math.min(0.75, E[i] * 1.1); c = [c[0] * (1 - a) + 235 * a, c[1] * (1 - a) + 70 * a, c[2] * (1 - a) + 40 * a]; }
+    d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
+  }
+  fg.putImageData(im, 0, 0);
+}
+const P = (x, y) => [x * S, y * S];
+function marcas() {
+  for (const o of PUESTOS) { const [x, y] = P(o.x, o.y); g.fillStyle = '#ff5a3c'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 10, y + 7); g.lineTo(x - 10, y + 7); g.closePath(); g.fill(); g.stroke(); }
+  if (dron) { const [x, y] = P(DRON.x, DRON.y); g.strokeStyle = '#ff5a3c'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y - 9); g.lineTo(x + 9, y + 9); g.moveTo(x + 9, y - 9); g.lineTo(x - 9, y + 9); g.stroke(); g.beginPath(); g.arc(x, y, 14, 0, 7); g.lineWidth = 1.5; g.stroke(); }
+  let [x, y] = P(...SALIDA); g.fillStyle = '#6fb04a'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke();
+  [x, y] = P(...META); g.fillStyle = '#f2c230'; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 6 : 14, a = k * Math.PI / 5 - Math.PI / 2; g.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } g.closePath(); g.fill(); g.stroke();
+}
+function ficha(x, y) { [x, y] = P(x, y); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#000'; g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('E', x, y + 0.5); }
+function trazo(pts, color, ancho = 3) { g.strokeStyle = color; g.lineWidth = ancho; g.lineJoin = g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x * S, y * S) : g.moveTo(x * S, y * S)); g.stroke(); }
+const colorRiesgo = p => p > 0.8 ? '#6fb04a' : p > 0.5 ? '#f2c230' : p > 0.25 ? '#ff9a3c' : '#ff4a2c';
+const nombreCelda = i => { const k = meta.suelos[T.tipo[i]].clave;
+  if (k === 'edificio') return meta.edificios[T.edificio[i]].tipo;
+  if (T.escalon[i] >= 0.6) return `bancal (escalón de ${T.escalon[i].toFixed(1).replace('.', ',')} m)`;
+  return meta.suelos[T.tipo[i]].nombre; };
+
+// ---------- Estado de la partida ----------
+let variante = 'A', postura = 'pie', dron = false, ver = true, est, zoom = 1, vx = 0, vy = 0;
+const log = (html, cls = '') => { const li = document.createElement('li'); li.innerHTML = html; if (cls) li.className = cls; document.getElementById('log').prepend(li); };
+function reiniciar() { est = { x: SALIDA[0], y: SALIDA[1], reloj: 0, oculto: 1, vistos: 0, fin: false, rastro: [[...SALIDA]] }; document.getElementById('log').innerHTML = ''; V[variante].iniciar(); dibujar(); }
+function avanzar(seg, sVista, pts, txt) {
+  const p = pOculto(sVista), t = tirada(p), r = tira(), ok = r >= t || t <= 2;
+  est.reloj += seg; est.oculto *= p; if (!ok) est.vistos++;
+  est.rastro.push(...pts.slice(1));
+  [est.x, est.y] = pts[pts.length - 1];
+  log(`${txt}: ${min(seg)}, ${pct(p)} de no ser vistos → 2d6 ≥ ${t}: sale <b>${r}</b>. ${ok ? 'Nadie os ve.' : '<b>Os han visto.</b> El enemigo sabe por dónde vais.'}`, ok ? 'bien' : 'mal');
+  if (Math.hypot(est.x - META[0], est.y - META[1]) * mpp < 25) { est.fin = true; log(`<b>Llegáis a la iglesia</b> en ${min(est.reloj)}${est.vistos ? `, pero os han visto ${est.vistos} ${est.vistos > 1 ? 'veces' : 'vez'}` : ' sin que nadie os vea'}.`, est.vistos ? 'mal' : 'bien'); }
+}
+function estado() {
+  document.getElementById('estado').innerHTML = `Reloj: <b>${min(est.reloj)}</b> · Postura: <b>${postura === 'pie' ? 'a pie' : 'arrastrándose'}</b><br>Os han visto: <b>${est.vistos}</b> ${est.vistos === 1 ? 'vez' : 'veces'} · Probabilidad acumulada de no haber sido vistos: <b>${pct(est.oculto)}</b>`;
+}
+function dibujar(extra) {
+  // vista: con «Acercar», centrada en la escuadra
+  vx = Math.max(0, Math.min(W - W / zoom, est.x - W / zoom / 2)); vy = Math.max(0, Math.min(H - H / zoom, est.y - H / zoom / 2));
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#17140f'; g.fillRect(0, 0, lienzo.width, lienzo.height);
+  g.setTransform(zoom, 0, 0, zoom, -vx * S * zoom, -vy * S * zoom);
+  g.imageSmoothingEnabled = false; g.drawImage(fondo, 0, 0, W * S, H * S);
+  V[variante].dibujar(); trazo(est.rastro, 'rgba(255,255,255,.85)', 2.5); marcas(); if (extra) extra(); ficha(est.x, est.y);
+  g.setTransform(1, 0, 0, 1, 0, 0); estado();
+}
+
+// ---------- Variante A: lugares y rutas ----------
+const A = {
+  como: 'El sistema elige unos pocos <b>lugares con sentido táctico</b> (casas de las afueras, lindes arboladas, bancales con escalón, corrales) y calcula cada <b>ruta</b> entre ellos con el terreno: cuánto tarda y cuánto os expone. Tocas un lugar unido al tuyo y se tira 2d6. El color de la ruta es el riesgo con la postura elegida.',
+  pros: '<ul class="pros"><li>✔ Vale igual en cartas y tablero físico: cada ruta es un número de tiempo y una tirada.</li><li>✔ Decisiones claras y rápidas; encaja con los lugares de <i>Alguien debe morir</i> y con <code>sim.js</code>.</li><li>✔ Fácil de equilibrar: se pueden simular miles de partidas.</li><li>✘ El jugador no elige el trazado fino: elige entre rutas ya hechas.</li><li>✘ Hay que generar bien los lugares; si faltan, el mapa se siente pobre.</li></ul>',
+  lugares: [], rutas: {},
+  generar() {
+    // candidatos: buena cobertura u ocultación y poca vista enemiga, separados ≥ 170 m
+    const E = exp('pie'), cand = [], AB = Math.hypot(META[0] - SALIDA[0], META[1] - SALIDA[1]);
+    for (let y = 4; y < H - 4; y += 3) for (let x = 4; x < W - 4; x += 3) {
+      const i = y * W + x; if (!isFinite(T.coste_pie[i]) || T.tipo[i] === ID.edificio) continue;
+      if (Math.hypot(x - SALIDA[0], y - SALIDA[1]) + Math.hypot(x - META[0], y - META[1]) > 1.35 * AB) continue;   // dentro del corredor
+      let ed = 0; for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) if (T.tipo[i + b * W + a] === ID.edificio) ed = 1;
+      const val = 0.8 * T.cobertura[i] + 0.7 * T.ocultacion[i] + 0.5 * ed - 1.2 * E[i];
+      if (val > 0.35) cand.push([val, x, y]);
+    }
+    cand.sort((a, b) => b[0] - a[0]);
+    const L = [{ x: SALIDA[0], y: SALIDA[1], n: 'Salida, junto al Ebro' }, { x: META[0], y: META[1], n: 'La iglesia' }], sep = 170 / mpp;
+    const porTipo = {}, tipoDe = n => n.startsWith('bancal') ? 'bancal' : n;   // como mucho 3 de cada tipo
+    for (const [, x, y] of cand) { if (L.length >= 13) break; const n = nombreCelda(y * W + x);
+      if ((porTipo[tipoDe(n)] || 0) >= 3 || !L.every(l => Math.hypot(l.x - x, l.y - y) > sep)) continue;
+      porTipo[tipoDe(n)] = (porTipo[tipoDe(n)] || 0) + 1; L.push({ x, y, n }); }
+    this.lugares = L;
+    // rutas: cada lugar con sus 3 vecinos más cercanos
+    const ar = new Set();
+    L.forEach((a, i) => L.map((b, j) => [Math.hypot(a.x - b.x, a.y - b.y), j]).filter(([, j]) => j !== i).sort((p, q) => p[0] - q[0]).slice(0, 3).forEach(([, j]) => ar.add(Math.min(i, j) + '-' + Math.max(i, j))));
+    // que todo esté unido: se juntan los grupos sueltos por su pareja de lugares más cercana (como un árbol mínimo)
+    const grupo = L.map((_, i) => i), raiz = i => grupo[i] === i ? i : (grupo[i] = raiz(grupo[i]));
+    for (const k of ar) { const [i, j] = k.split('-').map(Number); grupo[raiz(i)] = raiz(j); }
+    const pares = []; L.forEach((a, i) => L.forEach((b, j) => { if (i < j) pares.push([Math.hypot(a.x - b.x, a.y - b.y), i, j]); }));
+    for (const [, i, j] of pares.sort((p, q) => p[0] - q[0])) if (raiz(i) !== raiz(j)) { grupo[raiz(i)] = raiz(j); ar.add(i + '-' + j); }
+    this.aristas = [...ar].map(k => k.split('-').map(Number));
+    this.calcular();
+  },
+  calcular() {   // las rutas dependen de la postura y del dron
+    const clave = postura + (dron ? '+d' : ''); if (this.rutas[clave]) return;
+    const M = malla(postura), L = this.lugares, res = {};
+    L.forEach((a, i) => {
+      const vecinos = this.aristas.filter(e => e.includes(i)).map(e => e[0] === i ? e[1] : e[0]).filter(j => j > i);
+      if (!vecinos.length) return;
+      const prev = dijkstra(M, gIdx(a.x, a.y), vecinos.map(j => gIdx(L[j].x, L[j].y)));
+      for (const j of vecinos) { const c = camino(M, prev, gIdx(L[j].x, L[j].y)); res[i + '-' + j] = { ...c, pts: c.celdas.map(gCentro) }; }
+    });
+    this.rutas[clave] = res;
+  },
+  ruta(i, j) { const r = this.rutas[postura + (dron ? '+d' : '')][Math.min(i, j) + '-' + Math.max(i, j)]; return r && i > j ? { ...r, pts: [...r.pts].reverse() } : r; },
+  iniciar() { if (!this.lugares.length) this.generar(); this.aqui = 0; },
+  vecinos() { return this.aristas.filter(e => e.includes(this.aqui)).map(e => e[0] === this.aqui ? e[1] : e[0]); },
+  dibujar() {
+    this.calcular();
+    for (const [i, j] of this.aristas) { const r = this.ruta(i, j); if (!r) continue; const adj = i === this.aqui || j === this.aqui;
+      trazo(r.pts, adj ? colorRiesgo(pOculto(r.v)) : 'rgba(20,18,14,.55)', adj ? 4 : 2.5); }
+    this.lugares.forEach((l, k) => { const [x, y] = P(l.x, l.y); g.fillStyle = k === this.aqui ? '#fff' : this.vecinos().includes(k) ? '#f2c230' : '#2a251d'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.stroke(); });
+  },
+  cerca(x, y) { let m = null, d = 14 / S; this.lugares.forEach((l, k) => { const e = Math.hypot(l.x - x, l.y - y); if (e < d) { d = e; m = k; } }); return m; },
+  pasar(x, y) {
+    const k = this.cerca(x, y); if (k === null) return 'Pasa el cursor por un lugar (círculo).';
+    const l = this.lugares[k], i = l.y * W + l.x;
+    let t = `<b>${l.n}</b><br>Cobertura ${T.cobertura[i].toFixed(2).replace('.', ',')} · ocultación ${T.ocultacion[i].toFixed(2).replace('.', ',')} · el enemigo lo ve ${pct(exp(postura)[i])}`;
+    if (this.vecinos().includes(k)) { const r = this.ruta(this.aqui, k); t += `<br>Ruta desde aquí: ${min(r.s)}, ${pct(pOculto(r.v))} de no ser vistos (2d6 ≥ ${tirada(pOculto(r.v))})`; }
+    else if (k !== this.aqui) t += '<br>No hay ruta directa desde donde estáis.';
+    return t;
+  },
+  tocar(x, y) {
+    const k = this.cerca(x, y); if (k === null || !this.vecinos().includes(k)) return;
+    const r = this.ruta(this.aqui, k); avanzar(r.s, r.v, r.pts, `${this.lugares[this.aqui].n} → ${this.lugares[k].n}`); this.aqui = k;
+  },
+};
+
+// ---------- Variante B: casillas de 40 m ----------
+const B = {
+  como: 'El mapa se parte en <b>casillas de 40 m</b>. Cada una resume su terreno: cuánto se tarda en cruzarla, cuánto la ve el enemigo, su cobertura. Mueves la ficha a una casilla vecina (también en diagonal) y se tira 2d6 por cada paso. Las casillas vecinas se colorean por riesgo.',
+  pros: '<ul class="pros"><li>✔ Mucho control: el jugador traza su camino paso a paso y aprovecha cada linde y cada bancal.</li><li>✔ Se entiende al momento (como un juego de tablero de guerra).</li><li>✘ Muchas tiradas y muchos turnos: una travesía de 1,5 km son ~35 pasos.</li><li>✘ En físico necesita un tablero con cuadrícula y una ficha de datos por casilla: inviable a mano.</li><li>✘ 40 m es grueso para la ciudad y fino para el campo abierto.</li></ul>',
+  iniciar() {
+    const c = R.casilla / mpp; this.c = c; this.cw = Math.floor(W / c); this.ch = Math.floor(H / c);
+    this.datos = {}; [this.cx, this.cy] = this.casillaDe(...SALIDA); est.x = (this.cx + .5) * c; est.y = (this.cy + .5) * c; est.rastro = [[est.x, est.y]];
+  },
+  casillaDe(x, y) { return [Math.floor(x / this.c), Math.floor(y / this.c)]; },
+  resumen(cx, cy) {   // segundos para cruzarla y segundos a la vista, con la postura y el dron actuales
+    const k = `${cx},${cy},${postura},${dron}`; if (this.datos[k]) return this.datos[k];
+    const E = exp(postura); let s = 0, v = 0, n = 0, inf = 0, cob = 0;
+    for (let y = Math.floor(cy * this.c); y < Math.floor((cy + 1) * this.c); y++) for (let x = Math.floor(cx * this.c); x < Math.floor((cx + 1) * this.c); x++) {
+      const i = y * W + x, t = segundos(i, postura); n++; if (!isFinite(t)) { inf++; continue; } s += t; v += t * E[i]; cob = Math.max(cob, T.cobertura[i]); }
+    const libre = n - inf, r = inf > n / 2 ? null : { s: s / libre * this.c, v: v / libre * this.c, cob, vista: v / s };
+    return (this.datos[k] = r);
+  },
+  dibujar() {
+    const c = this.c * S; g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1;
+    for (let x = 0; x <= this.cw; x++) { g.beginPath(); g.moveTo(x * c, 0); g.lineTo(x * c, this.ch * c); g.stroke(); }
+    for (let y = 0; y <= this.ch; y++) { g.beginPath(); g.moveTo(0, y * c); g.lineTo(this.cw * c, y * c); g.stroke(); }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; const r = this.resumen(this.cx + dx, this.cy + dy); if (!r) continue;
+      const f = dx && dy ? Math.SQRT2 : 1; g.strokeStyle = colorRiesgo(pOculto(r.v * f)); g.lineWidth = 3; g.strokeRect((this.cx + dx) * c + 2, (this.cy + dy) * c + 2, c - 4, c - 4);
+    }
+  },
+  pasar(x, y) {
+    const [cx, cy] = this.casillaDe(x, y), r = this.resumen(cx, cy); if (!r) return 'Casilla de agua: no se cruza.';
+    const i = Math.round(y) * W + Math.round(x);
+    let t = `Casilla ${cx},${cy} · ${nombreCelda(i)}<br>Cruzarla: ${min(r.s)} · el enemigo la ve ${pct(r.vista)} · cobertura máx. ${r.cob.toFixed(2).replace('.', ',')}`;
+    if (Math.max(Math.abs(cx - this.cx), Math.abs(cy - this.cy)) === 1) { const f = cx !== this.cx && cy !== this.cy ? Math.SQRT2 : 1; t += `<br>Paso hasta ella: ${pct(pOculto(r.v * f))} de no ser vistos (2d6 ≥ ${tirada(pOculto(r.v * f))})`; }
+    return t;
+  },
+  tocar(x, y) {
+    const [cx, cy] = this.casillaDe(x, y); if (Math.max(Math.abs(cx - this.cx), Math.abs(cy - this.cy)) !== 1) return;
+    const r = this.resumen(cx, cy); if (!r) return; const f = cx !== this.cx && cy !== this.cy ? Math.SQRT2 : 1;
+    this.cx = cx; this.cy = cy; avanzar(r.s * f, r.v * f, [[est.x, est.y], [(cx + .5) * this.c, (cy + .5) * this.c]], `Paso a la casilla ${cx},${cy}`);
+  },
+};
+
+// ---------- Variante C: libre ----------
+const C = {
+  como: 'Te mueves <b>libremente</b>: tocas un punto del mapa y la escuadra va en línea recta hasta allí. El tiempo y el riesgo salen del terreno que cruza la línea (el agua no se cruza). Antes de tocar, la línea de vista previa te dice el riesgo. Se tira 2d6 por cada tramo.',
+  pros: '<ul class="pros"><li>✔ Lo más realista y lo más libre: se aprovecha exactamente cada escalón y cada linde.</li><li>✔ Pocas tiradas si se hacen tramos largos.</li><li>✘ Solo digital: en físico no hay forma de calcular un tramo libre.</li><li>✘ Más difícil de equilibrar y de leer de un vistazo: el riesgo no se ve hasta trazar.</li><li>✘ Invita a tramos muy cortos para exprimir el terreno (más lento de jugar).</li></ul>',
+  iniciar() { this.prev = null; },
+  dibujar() {},
+  pasar(x, y) {
+    const r = recto(postura, est.x, est.y, x, y), i = Math.round(y) * W + Math.round(x);
+    this.prev = [x, y, r];
+    return `${nombreCelda(i)}<br>${r.agua ? 'El tramo cruza agua: no se puede.' : `Tramo de ${Math.round(Math.hypot(x - est.x, y - est.y) * mpp)} m: ${min(r.s)}, ${pct(pOculto(r.v))} de no ser vistos (2d6 ≥ ${tirada(pOculto(r.v))})`}`;
+  },
+  tocar(x, y) { const r = recto(postura, est.x, est.y, x, y); if (r.agua) return; avanzar(r.s, r.v, [[est.x, est.y], [x, y]], `Tramo de ${Math.round(Math.hypot(x - est.x, y - est.y) * mpp)} m`); this.prev = null; },
+  extra() { if (!this.prev || this.prev[2].agua) return; const l = [[est.x, est.y], this.prev.slice(0, 2)];
+    trazo(l, 'rgba(0,0,0,.8)', 7); trazo(l, colorRiesgo(pOculto(this.prev[2].v)), 3.5); },
+};
+const V = { A, B, C };
+
+// ---------- Interfaz ----------
+const coord = e => { const r = lienzo.getBoundingClientRect(); return [vx + (e.clientX - r.left) / r.width * W / zoom, vy + (e.clientY - r.top) / r.height * H / zoom]; };
+lienzo.addEventListener('mousemove', e => { if (est.fin) return; const [x, y] = coord(e); if (x < 0 || y < 0 || x >= W || y >= H) return;
+  document.getElementById('hover').innerHTML = V[variante].pasar(x, y); if (variante === 'C') dibujar(() => C.extra()); });
+lienzo.addEventListener('click', e => { if (est.fin) return; const [x, y] = coord(e); V[variante].tocar(x, y); dibujar(); });
+const grupo = (id, attr, f) => document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { document.querySelectorAll(`#${id} button`).forEach(x => x.classList.remove('si')); b.classList.add('si'); f(b.dataset[attr]); });
+function textos() { document.getElementById('como').innerHTML = V[variante].como; document.getElementById('pros').innerHTML = V[variante].pros; }
+grupo('tabs', 'v', v => { variante = v; textos(); reiniciar(); });
+grupo('postura', 'p', p => { postura = p; preparar().then(() => { pintarFondo(); dibujar(); }); });
+document.getElementById('bDron').onclick = e => { dron = !dron; e.target.textContent = 'Dron enemigo: ' + (dron ? 'sí' : 'no'); preparar().then(() => { pintarFondo(); dibujar(); }); };
+document.getElementById('bVer').onclick = e => { ver = !ver; e.target.textContent = 'Ver lo que ve el enemigo: ' + (ver ? 'sí' : 'no'); pintarFondo(); dibujar(); };
+document.getElementById('bReinicio').onclick = reiniciar;
+document.getElementById('bZoom').onclick = e => { zoom = zoom === 1 ? 3 : 1; e.target.classList.toggle('si', zoom > 1); dibujar(); };
+async function preparar() {
+  const falta = ['pie', 'arrastre'].map(p => p + (dron ? '+d' : '')).filter(k => !EXP[k]);
+  if (!falta.length) return;
+  const c = document.getElementById('cargando'); c.style.display = 'flex'; await new Promise(r => setTimeout(r, 30));
+  for (const k of falta) EXP[k] = exposicion(k.split('+')[0], k.endsWith('+d'));
+  c.style.display = 'none';
+}
+await preparar(); pintarFondo(); textos(); reiniciar();
+window.M = { T, A, B, C, R, EXP };
+</script>
+</body>
+</html>

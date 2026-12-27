@@ -119,7 +119,7 @@ function mapa(nombre) {
    página los pide con su versión (?v=): si uno cambia, cambia su dirección. VERSION es para los que se cargan desde un script */
 const conVersion = f => `/${f}?v=${comprimido(f).etag.replace(/\W/g, '')}`;
 /* los módulos de War Assets que carga su trabajador: ahí no hay importmap, así que llevan todos la versión del conjunto (?g=) */
-const DE_WAR = ARCHIVOS.filter(f => /^web\/((war-assets|vehiculos|disparos|fortificaciones|explosiones)-\w+|three[\w.]*)\.js$/.test(f)); let grupo = { v: '', gz: new Map() };
+const DE_WAR = ARCHIVOS.filter(f => /^web\/((war-assets|vehiculos|disparos|fortificaciones|explosiones|escena)-\w+|three[\w.]*)\.js$/.test(f)); let grupo = { v: '', gz: new Map() };
 function conjunto() { const v = crypto.createHash('sha1').update(DE_WAR.map(conVersion).join()).digest('hex').slice(0, 12); if (v !== grupo.v) grupo = { v, gz: new Map() }; return grupo; }
 function deConjunto(f) { const { v, gz } = conjunto(); if (!gz.has(f)) gz.set(f, { etag: `"${v}"`, gz: zlib.gzipSync(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/from '\.\/([\w-]+\.js)'/g, `from './$1?g=${v}'`)) }); return gz.get(f); }
 const versiones = html => html.replace(/\b(src|href)="\/?((?:web\/)?[\w-]+\.\w+)"/g, (m, a, f) => ARCHIVOS.includes(f) ? `${a}="${conVersion(f)}"` : m)
@@ -165,6 +165,9 @@ function atiende(req, res) {
   if (ruta === '/proyectos/explosiones') return pagina(res, web('explosiones.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries(['recetas', 'pintor', 'patron'].map(f => `web/explosiones-${f}.js`).map(f => ['/' + f, conVersion(f)])) }))
     .replace('/*ARCHIVOS*/', () => JSON.stringify(Object.fromEntries(ARCHIVOS.filter(f => /^web\/(mapa-demo|explosion-)/.test(f)).map(f => [f.slice(4), conVersion(f)])))));
   if (ruta === '/proyectos/war-assets') return pagina(res, web('war-assets.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries(DE_WAR.map(f => ['/' + f, conVersion(f)])) })).replace('/*OBRERO*/', () => JSON.stringify(`/web/war-assets-obrero.js?g=${conjunto().v}`)));
+  /* en el archivo las rutas son relativas, para abrirlo también sin este servidor */
+  if (ruta === '/proyectos/war-assets/escena') return pagina(res, web('escena.html').replace('../fuente.js', '/fuente.js').replace('"escena-pantalla.js"', '"/web/escena-pantalla.js"').replace(/href="[^"]*boceto\.html"/, 'href="/proyectos/war-assets"')
+    .replace('<script type="importmap">{}', () => '<script type="importmap">' + JSON.stringify({ imports: Object.fromEntries(DE_WAR.map(f => ['/' + f, conVersion(f)])) })));
   if (ruta === '/tutorial') return pagina(res, tutorial());
   if (ruta === '/qr' && !u.searchParams.has('s')) return pagina(res, paginaCrear());
   const cod = ruta === '/qr' ? u.searchParams.get('s') : /^\/([a-z]{4})$/i.exec(ruta)?.[1];

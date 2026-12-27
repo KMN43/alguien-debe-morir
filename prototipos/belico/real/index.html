@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Territorio real</title>
+<script>
+// La página de ../vegetacion tal cual, con el relieve real en lugar del inventado: ?sitio=val-torrecilla&paisaje=val&semilla=N
+fetch('../vegetacion/index.html').then(r => r.text()).then(t => { const aqui = location.pathname.replace(/[^/]*$/, ''), veg = new URL('../vegetacion/', location.href).pathname;
+  const mapa = { imports: { [veg + 'relieve.js']: aqui + 'relieve.js' } }; document.open();
+  document.write(t.replace('<meta charset="utf-8">', `<meta charset="utf-8"><base href="${veg}"><script type="importmap">${JSON.stringify(mapa)}<\/script>`).replace(/<title>.*?<\/title>/, '<title>Territorio real</title>')); document.close(); });
+</script>

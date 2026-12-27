@@ -24,6 +24,7 @@ Primero el sistema y luego el dibujo: las capas y elementos que se pongan sobre 
 - `node prueba.mjs [mapa]`: comprueba la visibilidad.
 - Visor: servidor `alguien-debe-morir` (8840), `prototipos/belico/terreno/visor.html?mapa=<id>`. En «Visibilidad», toca el mapa para poner al observador.
 - Para un sitio nuevo: primero el visor de capas (`python mapa-barrio/visor.py`) lo da de alta en el índice, luego `python terreno.py <id>`.
+- Mockup de cómo moverse (lugares y rutas, casillas o libre) sobre el terreno de Pastriz: `movimiento.html`.
 - Alturas, costes, cobertura y ocultación por tipo: `alturas.json` (valores estimados, para ajustar).
 
 ## Cualquier mapa

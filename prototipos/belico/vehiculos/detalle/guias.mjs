@@ -1,0 +1,8 @@
+// node guias.mjs: guías planas (sin luz ni sombra) para que PixelLab pinte encima. 16 px por metro, morro arriba.
+// PixelLab devuelve la misma silueta; su claro y oscuro entra como `mapa` en ejes del vehículo y la luz la sigue calculando el sistema.
+import { vehiculo } from '../../../../juego/web/vehiculos-recetas.js'; import { monta, RAMPAS } from '../../../../juego/web/vehiculos-volumen.js'; import { relieve } from '../../../../juego/web/fortificaciones-relieve.js'; import { planoVacio } from '../../../../juego/web/vehiculos-escena.js'; import { png } from '../../fortificaciones/png.mjs'; import { t90 } from './t90.js';
+import { mkdirSync } from 'node:fs'; const dir = new URL('./guias/', import.meta.url), PPM = 16, NOM = Object.keys(RAMPAS); mkdirSync(dir, { recursive: true });
+for (const [nombre, torre, w, h, morro] of [['t90-casco', false, 64, 128, 3.6], ['t90-torre', true, 64, 160, 6.5]]) {   // morro: metros del borde de arriba al centro de los ejes
+  const V = vehiculo('carro', 'intacto', 2, { x: w / PPM / 2, y: morro, ang: 0, modelo: t90, pintura: 'oliva', molde: 3 }), f = V.marcos.find(m => !!m.torre === torre); V.marcos = [{ ...f, x: w / PPM / 2, y: morro, z: 0 }]; V.plan.rodadas = [];
+  const R = monta(relieve(planoVacio([w / PPM, h / PPM]), 1 / PPM), V), d = new Uint8ClampedArray(w * h * 4); R.mat.forEach((m, i) => { if (m < 32) return; const r = RAMPAS[NOM[m - 32]], t = Math.max(0, Math.min(1, .5 + (R.tono[i] - .5) * .25)) * 3, k = Math.min(2, Math.floor(t)); for (let c = 0; c < 3; c++) d[i * 4 + c] = r[k][c] + (r[k + 1][c] - r[k][c]) * (t - k); d[i * 4 + 3] = 255; });
+  png(new URL(nombre + '.png', dir), w, h, d); png(new URL(nombre + '-x5.png', dir), w, h, d, 5); console.log(nombre, w, h); }

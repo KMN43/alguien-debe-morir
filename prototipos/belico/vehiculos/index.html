@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehículos destruidos · juego bélico</title>
+<script src="../../../juego/fuente.js"></script>
+<style>
+:root{--f:#141311;--t:#231a16;--t2:#3b2d25;--c:#f2e7cc;--a:#c8b27c;--m:#a39b89;--r:#b3261e;--y:#e0ae3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--f);color:var(--c);font:16px/1.35 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:2;background:var(--t);padding:10px 14px;display:flex;flex-direction:column;gap:9px;border-bottom:3px solid #000}
+h1{font-size:18px;font-weight:400;margin:0;color:var(--y)} h2{font-size:17px;font-weight:400;margin:22px 0 8px;color:var(--y)} h2:first-child{margin-top:0}
+.fila{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+button{min-height:32px;padding:3px 11px;background:none;border:0;box-shadow:inset 0 0 0 2px var(--m);cursor:pointer}
+button[aria-pressed=true]{background:var(--y);color:var(--t);box-shadow:none}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.rojo{background:var(--r);box-shadow:none}
+select{background:var(--t2);border:0;padding:4px;min-height:32px}
+label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--a)}
+input[type=range]{width:120px;accent-color:var(--y)}
+main{padding:14px;max-width:1500px}
+.rej{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.rej.cuatro{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.rej.tres{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+figure{margin:0;background:var(--t);display:flex;flex-direction:column}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+figcaption{padding:7px 9px 10px} figcaption b{font-weight:400;color:var(--y)} figcaption span{display:block;font-size:13px;color:var(--a)} figcaption button{margin-top:8px}
+#nota{margin:0 0 12px;color:var(--a);max-width:80ch}
+table{border-collapse:collapse;margin-top:12px} td,th{font-weight:400;text-align:left;padding:4px 16px 4px 0;border-bottom:2px solid var(--t2)} td:nth-child(n+2){color:var(--y)}
+[hidden]{display:none!important}
+@media(max-width:700px){header{position:static}}
+.tabla{overflow-x:auto}.tabla table{margin:0}.tabla td,.tabla th{padding:3px;border:0;color:var(--a);font-size:13px}.tabla th{max-width:110px}
+.tabla td button{padding:0;min-height:0;box-shadow:none;display:block;width:130px}.tabla td button[aria-pressed=true]{background:none;outline:3px solid var(--y)}
+#hoja>figure{max-width:1040px}.rej{align-items:start}
+</style></head><body>
+<header>
+  <div class="fila"><h1>Vehículos destruidos</h1><span id="vistas" class="fila"></span></div>
+  <div class="fila">
+    <label>Clase <select id="clase"></select></label><label>Daño <select id="dano"></select></label><label>Fuego <select id="estado"></select></label>
+    <label>Casco <select id="acabado"></select></label><label>Llamas <select id="llamas"></select></label><label>Suelo <select id="suelo"></select></label>
+  </div>
+  <div class="fila">
+    <button id="otra" class="rojo">Otro ejemplar</button><button id="noche" aria-pressed="false">Noche</button><button id="para" aria-pressed="false">Parar</button>
+    <label>Mira hacia <input id="ang" type="range" min="0" max="345" step="15" value="60"><span id="v-ang"></span></label>
+    <label>Viento hacia <input id="vdir" type="range" min="0" max="345" step="15" value="75"><span id="v-vdir"></span></label>
+    <label>Fuerza <input id="vfu" type="range" min="0" max="12" step="1" value="3"><span id="v-vfu"></span></label>
+  </div>
+</header>
+<main><p id="nota"></p><div id="hoja"></div></main>
+<script type="module">
+import { CLASES, DANOS, ESTADOS, vale } from './recetas.js';
+import { ACABADOS } from './volumen.js';
+import { LLAMAS, pintaFuego } from './fuego.js';
+import { escena, tizna } from './escena.js';
+import { SUELOS, pieza } from '../fortificaciones/recetas.js';
+import { capaMapa, ponCapa, suelo as campo } from '../fortificaciones/pintor.js';
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const S = { clase: 'carro', dano: 'torreta', estado: 'ardiendo', acabado: 'partes', llamas: 'ratos', suelo: 'caliza', semilla: 5, vista: 'uno', noche: false, para: false };
+for (const k of Object.keys(S)) if (q.has(k)) S[k] = typeof S[k] === 'number' ? +q.get(k) : typeof S[k] === 'boolean' ? q.get(k) === '1' : q.get(k);
+const VISTAS = { uno: ['De cerca', 'Sobre campo, junto a una trinchera y a escala de mapa.'], tabla: ['Clases × daños', 'Toca uno para verlo de cerca. Los huecos son combinaciones que no tienen sentido.'], fuego: ['Estados de fuego', 'El mismo vehículo, de recién alcanzado a frío.'], elige: ['Para elegir', 'Las mismas escenas con cada acabado y cada manera de arder.'] };
+const llena = (id, O) => { $(id).innerHTML = Object.entries(O).map(([k, v]) => `<option value="${k}">${v.nombre}</option>`).join(''); };
+llena('clase', CLASES); llena('estado', ESTADOS); llena('acabado', ACABADOS); llena('llamas', LLAMAS); llena('suelo', SUELOS);
+$('vistas').innerHTML = Object.entries(VISTAS).map(([k, [n]]) => `<button data-v="${k}">${n}</button>`).join('');
+const viento = () => { const a = $('vdir').value * Math.PI / 180, f = +$('vfu').value; return [Math.sin(a) * f, -Math.cos(a) * f]; };
+let vivos = [], t = 20, ult = 0;   // lienzos que se mueven
+function lienzo(E, o = {}) { const c = document.createElement('canvas'); c.width = E.w; c.height = E.h; const g = c.getContext('2d'), img = g.createImageData(E.w, E.h), pon = t => { img.data.set(E.d); pintaFuego(img.data, E.w, E.h, [{ V: E.V, x: E.x, y: E.y }], t, { ppm: 4, viento: viento(), noche: S.noche, suelo: S.suelo, llamas: o.llamas || S.llamas }); g.putImageData(img, 0, 0); }; pon(t); if (E.V.estado !== 'frio') vivos.push({ pon, c }); return c; }
+const ficha = (c, b, s) => { const f = document.createElement('figure'), p = document.createElement('figcaption'); p.innerHTML = `<b>${b}</b><span>${s}</span>`; f.append(c, p); return f; };
+const base = m => ({ suelo: S.suelo, ang: +$('ang').value, estado: S.estado, acabado: S.acabado, ...m }), hace = (clase, dano, m) => escena(clase, vale(clase, dano) ? dano : 'quemado', S.semilla, base(m));
+const titulo = x => { const h = document.createElement('h2'); h.textContent = x; $('hoja').append(h); }, rejilla = (n, l) => { const d = document.createElement('div'); d.className = 'rej ' + n; d.append(...l); $('hoja').append(d); };
+// a escala de mapa: el mismo relieve, reducido
+function lejos(E, esc, z) { const W = 78, H = 44, d = campo(W, H, S.suelo, 3, esc), C = capaMapa(E.R, esc, 0); tizna(d, W, H, E.V, ((W - C.w) >> 1) + E.V.x / esc, ((H - C.h) >> 1) + E.V.y / esc, { ppm: 1 / esc }); ponCapa(d, W, H, C, (W - C.w) >> 1, (H - C.h) >> 1); const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(d, W, H), 0, 0); return c; }
+function dibuja() {
+  vivos = []; for (const k of ['clase', 'dano', 'estado', 'acabado', 'llamas', 'suelo']) if (k !== 'dano') $(k).value = S[k];
+  $('dano').innerHTML = Object.entries(DANOS).filter(([k]) => vale(S.clase, k)).map(([k, v]) => `<option value="${k}">${v.nombre}</option>`).join(''); if (!vale(S.clase, S.dano)) S.dano = 'quemado'; $('dano').value = S.dano;
+  for (const k of ['ang', 'vdir']) $('v-' + k).textContent = $(k).value + '°'; $('v-vfu').textContent = $('vfu').value + ' m/s'; $('noche').setAttribute('aria-pressed', S.noche); $('para').setAttribute('aria-pressed', S.para);
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.vista)); $('nota').textContent = VISTAS[S.vista][1]; const hoja = $('hoja'); hoja.innerHTML = '';
+  if (S.vista === 'uno') { const E = hace(S.clase, S.dano, { tam: [44, 30], y: 19 }), c = lienzo(E); c.id = 'grande'; hoja.append(ficha(c, CLASES[S.clase].nombre + ' · ' + DANOS[E.V.dano].nombre, ESTADOS[S.estado].nombre + '. ' + ESTADOS[S.estado].nota + ' Ejemplar ' + S.semilla + '.'));
+    const P = pieza('isla', S.semilla, { suelo: S.suelo, fase: 4, uso: .7 }), T = (P.tam = [38, 25], P.zanjas[0].pts.push([41, P.zanjas[0].pts.at(-1)[1] - 1]), hace)(S.clase, S.dano, { plano: P, x: 26, y: 18.5, ang: $('ang').value }); titulo('Con el terreno'); rejilla('tres', [ficha(lienzo(T), 'Junto a una trinchera', 'El mismo sol y la misma tierra que las fortificaciones.'), ficha(lejos(E, 1.69), 'En la animación · 1,69 m por píxel', 'Ampliado.'), ficha(lejos(E, 3.38), 'En el mapa entero · 3,38 m por píxel', 'Ampliado.')]); }
+  if (S.vista === 'tabla') { const w = document.createElement('div'); w.className = 'tabla'; const tb = document.createElement('table'), h = tb.insertRow(); h.append(document.createElement('th'), ...Object.values(DANOS).map(D => { const x = document.createElement('th'); x.textContent = D.nombre; return x; }));
+    for (const c in CLASES) { const f = tb.insertRow(), n = document.createElement('th'); n.textContent = CLASES[c].nombre; f.append(n); for (const d in DANOS) { const x = f.insertCell(); if (!vale(c, d)) continue; const b = document.createElement('button'); b.setAttribute('aria-label', CLASES[c].nombre + ', ' + DANOS[d].nombre); b.setAttribute('aria-pressed', c === S.clase && d === S.dano); b.append(lienzo(escena(c, d, S.semilla, base({ tam: [22, 18], y: 10 })))); b.onclick = () => { S.clase = c; S.dano = d; S.vista = 'uno'; dibuja(); scrollTo(0, 0); }; x.append(b); } } w.append(tb); hoja.append(w); }
+  if (S.vista === 'fuego') rejilla('', Object.keys(ESTADOS).map(e => ficha(lienzo(hace(S.clase, S.dano, { estado: e, tam: [30, 26], y: 17 })), ESTADOS[e].nombre, ESTADOS[e].nota)));
+  if (S.vista === 'elige') { titulo('Casco, ya frío'); const ej = [['carro', 'torreta'], ['bmp', 'quemado'], ['camion', 'calcinada']]; for (const [c, d] of ej) rejilla('tres', Object.entries(ACABADOS).map(([k, A]) => ficha(lienzo(hace(c, d, { acabado: k, estado: 'frio', tam: [26, 19], y: 11 })), A.nombre, c === 'carro' ? A.nota : CLASES[c].nombre)));
+    titulo('Cómo arde'); for (const e of ['alcanzado', 'ardiendo']) rejilla('tres', Object.entries(LLAMAS).map(([k, L]) => ficha(lienzo(hace(S.clase, S.dano, { estado: e, tam: [26, 20], y: 14 }), { llamas: k }), L.nombre, e === 'alcanzado' ? L.nota : ESTADOS[e].nombre))); }
+}
+function bucle(a) { requestAnimationFrame(bucle); if (a - ult < 80) return; const dt = Math.min(.2, (a - ult) / 1000); ult = a; if (S.para || document.hidden) return; t += dt; for (const v of vivos) { const b = v.c.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth) v.pon(t); } }
+for (const k of ['clase', 'dano', 'estado', 'acabado', 'llamas', 'suelo']) $(k).onchange = e => { S[k] = e.target.value; dibuja(); };
+$('ang').oninput = dibuja; for (const k of ['vdir', 'vfu']) $(k).oninput = () => { for (const j of ['vdir', 'vfu']) $('v-' + j).textContent = $(j).value + (j === 'vfu' ? ' m/s' : '°'); for (const v of vivos) v.pon(t); };
+$('otra').onclick = () => { S.semilla = S.semilla * 31 % 9973 + 1; dibuja(); }; $('noche').onclick = () => { S.noche = !S.noche; dibuja(); }; $('para').onclick = () => { S.para = !S.para; $('para').setAttribute('aria-pressed', S.para); };
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { S.vista = b.dataset.v; dibuja(); });
+document.fonts.ready.then(dibuja); requestAnimationFrame(bucle); window.VH = { S, dibuja, get vivos() { return vivos; }, en: x => { t = x; for (const v of vivos) v.pon(t); } };
+</script></body></html>

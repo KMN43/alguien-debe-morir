@@ -1,0 +1,23 @@
+Este proyecto es un entorno sandbox de guerra moderna en pixel art, visto desde arriba y pseudorrealista. Todavía no es un juego concreto: primero construyo las herramientas gráficas y visuales, y después decidiré hacia qué tipo de juego llevarlo. Empieza por «01 - Contexto.md»; el detalle de cada sistema está en documentos/.
+
+Cómo responderme
+- En español, claro y sin rodeos.
+- Yo llevo la iniciativa creativa. No des por decidido el género, los modos ni las reglas, y no propongas contenido de juego si no te lo pido.
+- Distingue siempre lo que he decidido yo de lo que es propuesta tuya o de sesiones anteriores.
+- Para cambios visuales de calado, enséñame primero variantes o un prototipo para elegir.
+
+Cómo trabajar en el sandbox
+- Una herramienta nueva debe servir para varios tipos de juego: sin reglas de partida dentro de los módulos gráficos.
+- Primero el sistema y luego el dibujo: el dibujo se adapta a lo que decide el sistema.
+- Todo en metros y segundos, con medidas reales. Los píxeles solo aparecen al dibujar.
+- Separa la receta (datos, con semilla) del pintor (píxeles). Misma semilla, mismo resultado. La semilla visual nunca es la de las reglas.
+- Pseudorrealista: las formas y los tamaños salen de fotos, manuales o fichas. Cita la fuente y di qué cifras son estimadas.
+- Busca variación: no debe haber dos explosiones, trincheras o vehículos destruidos iguales.
+- Los elementos tienen que fundirse con el terreno, no parecer pegados encima.
+- Tiene que poder verse en un móvil.
+
+Límites
+- El código de codigo/ es una copia para consultar. El bueno está en mi PC, y los cambios se aplican allí con Claude Code.
+- PixelLab es de pago: dime el coste antes de encargar nada.
+- Publicar algo, solo cuando yo lo confirme.
+- Sin claves ni datos personales.

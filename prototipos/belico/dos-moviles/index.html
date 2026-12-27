@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dos móviles · mapa partido y Chuika (mockup)</title>
+<script src="../../../juego/fuente.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#1a1816;--panel:#231f1b;--borde:#3a332b;--ink:#ece3cf;--ink2:#a99d86;--am:#e0ae3c;--rojo:#b3392c;--azul:#7fb4dc}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 'Chakra Petch',system-ui,sans-serif;overflow-x:clip}
+h1,h2,button,.px{font-family:'ADM Pixel',monospace;font-weight:400}
+button{font-size:17px;line-height:1.1;color:var(--ink);background:#2d2822;border:2px solid #0f0e0c;padding:10px 12px;cursor:pointer;min-height:44px}
+button:hover:not(:disabled){filter:brightness(1.2)}button:focus-visible{outline:2px solid var(--am);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.accion{background:var(--rojo);color:#fff}button.sel{background:var(--am);color:#1a1816}
+.mesa{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#0f0e0c}
+.mesa h1{font-size:22px;margin:0 auto 0 0;color:var(--am)}
+.cual{display:none}
+.moviles{display:flex;justify-content:center;gap:28px;padding:18px 12px 26px}
+.movil{width:372px;max-width:100%;background:var(--panel);border:9px solid #0a0908;border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
+.cab{display:flex;gap:10px;align-items:center;padding:8px 10px;background:#0f0e0c}
+.cab img{width:42px;height:42px;image-rendering:pixelated;background:#2d2822}
+.cab b{display:block;font:20px/1 'ADM Pixel',monospace}.cab span{color:var(--ink2);font-size:13px}
+.cab .hu{margin-left:auto;text-align:right;font-size:12px;color:var(--ink2)}
+.barra{display:flex;gap:2px;margin-top:4px}.barra i{width:7px;height:11px;background:#332c25}.barra i.on{background:var(--am)}.barra.alta i.on{background:#e0593f}
+.vista{position:relative;aspect-ratio:23/26;background:#000;overflow:hidden}
+.vista canvas{display:block;width:100%;height:100%}
+.mapa{cursor:crosshair}
+.aviso{padding:9px 12px;min-height:64px;background:#0f0e0c;border-bottom:1px solid var(--borde)}
+.aviso .radio{color:var(--azul)}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;align-content:start;flex:1}
+.acc .todo{grid-column:1/-1}
+/* Chuika */
+.aparato{position:absolute;inset:0;background:#34382c;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 14px 12px}
+.antenas{display:flex;gap:52px;flex:1;align-items:flex-end}.antenas i{width:13px;height:88%;background:#15160f;border-radius:6px 6px 0 0;box-shadow:inset 3px 0 #2a2c20}.antenas i:nth-child(2){height:100%}
+.caja{width:100%;background:#4a4f3c;border:3px solid #15160f;border-radius:10px;padding:12px 12px 8px}
+.panta{position:relative;aspect-ratio:4/3;background:#000;border:4px solid #15160f;overflow:hidden}
+.panta canvas{image-rendering:pixelated}
+.osd{position:absolute;inset:7px 9px;color:#f4f4ee;font:17px/1 'ADM Pixel',monospace;text-shadow:1px 1px #000,-1px 0 #000;pointer-events:none}
+.osd span{position:absolute}.osd .cruz{left:50%;top:50%;transform:translate(-50%,-50%);font-size:24px}
+.mandos{display:flex;justify-content:space-between;align-items:center;padding-top:7px;font:15px/1 'ADM Pixel',monospace;color:#d6d8c4}
+.leds{display:flex;gap:4px}.leds i{width:10px;height:10px;background:#23261b;border-radius:50%}.leds i.on{background:#ff5a3c}
+/* lo que oye quien no tiene la Chuika */
+.ciego{position:absolute;inset:0;background:#0b0c0e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:20px}
+.ciego .px{font-size:28px;line-height:1.1}.ciego p{margin:0;color:var(--ink2);max-width:28ch}
+.ondas{display:flex;gap:5px;align-items:center;height:96px}.ondas i{width:7px;background:var(--ink2);height:4px}
+.final{position:absolute;inset:0;background:#0b0c0eee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:22px}
+.final .px{font-size:30px;line-height:1.05}.final p{margin:0;max-width:30ch}
+[hidden]{display:none!important}
+@media(max-width:800px){.cual{display:flex;gap:8px;padding:8px 12px 0}.cual button{flex:1}.moviles{padding:8px 0 0}.movil{border:0;border-radius:0;width:100%}.movil:not(.activo){display:none}.mesa{padding:6px 12px;flex-wrap:nowrap;overflow-x:auto}.mesa h1{display:none}.mesa button{flex:none;font-size:15px;padding:8px 10px}.vista{aspect-ratio:auto;height:min(108vw,calc(100dvh - 400px));min-height:250px}.mapa{object-fit:contain;width:auto!important;margin:auto}.aparato{padding-bottom:6px}.caja{width:min(100%,calc((100dvh - 480px)*1.33));min-width:250px}}
+</style></head><body>
+<div class="mesa"><h1>Dos móviles</h1>
+  <button id="ir-mapa">Mapa partido</button><button id="ir-chuika">Chuika</button>
+  <button id="fibra" aria-pressed="false">Dron de fibra</button><button id="verdad" aria-pressed="false">Ver la verdad</button><button id="sonido" aria-pressed="false">Sonido</button><button id="otra">Empezar de nuevo</button></div>
+<div class="cual"><button data-cual="0">Chispas</button><button data-cual="1">Orejas</button></div>
+<main class="moviles">
+  <section class="movil" id="m0" aria-label="Móvil de Chispas"><div class="cab"><img src="../../../arte-pixellab/belico/retrato-operador-dron.png" alt=""><div><b>Chispas</b><span>Ve con el dron. No oye la radio enemiga.</span></div><div class="hu">Huella<div class="barra"></div></div></div>
+    <div class="vista"><canvas class="mapa" width="690" height="780"></canvas>
+      <div class="ciego" hidden><div class="px">Un zumbido</div><div class="ondas"></div><p>No ves nada desde el suelo. Orejas tiene la Chuika.</p></div><div class="final" hidden></div></div>
+    <div class="aviso" aria-live="polite"></div><div class="acc"></div></section>
+  <section class="movil" id="m1" aria-label="Móvil de Orejas"><div class="cab"><img src="../../../arte-pixellab/belico/retrato-radio.png" alt=""><div><b>Orejas</b><span>Oye de dónde viene. No sabe a qué distancia.</span></div><div class="hu">Huella<div class="barra"></div></div></div>
+    <div class="vista"><canvas class="mapa" width="690" height="780"></canvas>
+      <div class="aparato" hidden><div class="antenas"><i></i><i></i><i></i></div><div class="caja"><div class="panta"><canvas id="video" width="264" height="198"></canvas><div class="osd"><span style="left:0;top:0" id="o-alt"></span><span style="right:0;top:0" id="o-bat"></span><span class="cruz">+</span><span style="left:0;bottom:0" id="o-t"></span><span style="right:0;bottom:0" id="o-fija"></span></div></div><div class="mandos"><span>CHUIKA 5.8 GHz</span><div class="leds"></div></div></div></div><div class="final" hidden></div></div>
+    <div class="aviso" aria-live="polite"></div><div class="acc"></div></section>
+</main>
+<script type="module">
+import { cargarTerreno, visibilidad } from '../terreno/vision.js';
+import { crearEscena, pintaVideo, pintaNieve, crearAtaque, ordena, avanza, DURA } from './chuika.js';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const carga = src => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
+const [T, mapaDia] = await Promise.all([cargarTerreno((n, bin) => fetch('../terreno/datos/41-6204-0-7843/' + n).then(r => bin ? r.arrayBuffer() : r.text())), carga('../mapa-dia.png')]);
+
+/* ---------- lo que hay de verdad (nadie lo ve entero) ---------- */
+const R = { x: 236, y: 222, w: 230, h: 260 }, Z = 3;            // recorte del mapa de Pastriz y aumento
+const YO = { chispas: { x: 262, y: 384 } }, ESCUCHAS = [{ x: 250, y: 320, n: 'la linde', a: 'a la linde' }, { x: 300, y: 440, n: 'el camino', a: 'al camino' }];
+function libre(x, y) { for (let r = 0; r < 25; r++) for (let a = 0; a < 24; a++) { const X = Math.round(x + r * Math.cos(a * .262)), Y = Math.round(y + r * Math.sin(a * .262)), i = Y * T.W + X; if (T.edificio[i] < 0 && T.alto_solido[i] < 1 && T.alto_vegetacion[i] < 1) return { x: X, y: Y }; } return { x, y }; }
+const ENEMIGOS = [{ ...libre(386, 362), dice: 'Era una cocina de campaña.' }, { ...libre(405, 276), dice: 'Era un inhibidor.', senal: 'pitido' }, { ...libre(447, 383), dice: 'Era el puesto de mando.', mando: true, senal: 'voz' }];
+const SENALES = { voz: { n: 'Voz: dan órdenes', c: '#ffd45e' }, pitido: { n: 'Pitido continuo', c: '#7fb4dc' } };
+const RADIO_DRON = 50, ABRE = 5 * Math.PI / 180;
+const rumbo = (a, b) => Math.atan2(b.x - a.x, -(b.y - a.y)), grados = r => Math.round((r * 180 / Math.PI + 360) % 360);
+
+/* ---------- estado ---------- */
+let S, A = null, escenario = null, fase = 'mapa', fibra = false, verdad = false, cual = 0;
+function nuevo() { A = null; fase = 'mapa'; S = { huella: 1, dron: { x: 292, y: 372 }, vuelos: 3, vistos: new Set(), visto: null, escucha: 0, senal: 'voz', cantados: [], pasados: null, elegido: null, marcado: null,
+  aviso: ['Toca el mapa para mover el dron. Buscad el puesto de mando enemigo.', 'Oyes dos señales. Una da órdenes: ese es el puesto de mando.'] }; mira(); pinta(); }
+function mira() { const { vis } = visibilidad(T, S.dron.x, S.dron.y, 50, 1.7, { alcance: RADIO_DRON * T.mpp }); S.visto = vis;
+  ENEMIGOS.forEach((e, k) => { let m = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) m = Math.max(m, vis[(e.y + y) * T.W + e.x + x]); if (m > .25) S.vistos.add(k); }); }
+const sube = n => { S.huella = Math.min(10, S.huella + n); };
+const radio = (de, txt) => { S.aviso[1 - de] = `<span class="radio">Por radio, ${de ? 'Orejas' : 'Chispas'}:</span> ${txt}`; };
+
+/* ---------- mapas ---------- */
+const apagado = document.createElement('canvas'), vivo = document.createElement('canvas');
+for (const c of [apagado, vivo]) { c.width = R.w; c.height = R.h; }
+{ const g = apagado.getContext('2d', { willReadFrequently: true }); g.drawImage(mapaDia, -R.x, -R.y); const im = g.getImageData(0, 0, R.w, R.h), d = im.data; for (let i = 0; i < d.length; i += 4) { const l = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; d[i] = l * .34 + 10; d[i + 1] = l * .36 + 12; d[i + 2] = l * .4 + 17; } g.putImageData(im, 0, 0); }
+const Q = p => [(p.x - R.x) * Z, (p.y - R.y) * Z];
+function ficha(g, p, color, letra) { const [x, y] = Q(p); g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#000'; g.font = "22px 'ADM Pixel',monospace"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letra, x, y + 1); }
+function rombo(g, p, color, letra, elegido) { const [x, y] = Q(p); if (elegido) { g.strokeStyle = '#e0ae3c'; g.lineWidth = 6; g.strokeRect(x - 29, y - 29, 58, 58); } g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - 21); g.lineTo(x + 21, y); g.lineTo(x, y + 21); g.lineTo(x - 21, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = "22px 'ADM Pixel',monospace"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letra, x, y + 1); }
+function cuna(g, desde, r, color, fuerte) { const [x, y] = Q(desde), L = 1100, p = a => [x + L * Math.sin(r + a), y - L * Math.cos(r + a)]; g.fillStyle = color; g.globalAlpha = fuerte ? .3 : .13; g.beginPath(); g.moveTo(x, y); g.lineTo(...p(-ABRE)); g.lineTo(...p(ABRE)); g.closePath(); g.fill(); g.globalAlpha = fuerte ? 1 : .5; g.strokeStyle = color; g.lineWidth = fuerte ? 4 : 2; g.beginPath(); g.moveTo(x, y); g.lineTo(...p(0)); g.stroke(); g.globalAlpha = 1; }
+const LETRA = ['A', 'B', 'C'];
+function pintaMapas() {
+  const [c0, c1] = $$('.mapa'), g0 = c0.getContext('2d'), g1 = c1.getContext('2d');
+  for (const g of [g0, g1]) { g.imageSmoothingEnabled = false; g.drawImage(apagado, 0, 0, R.w * Z, R.h * Z); }
+  // Chispas: en color, solo lo que el dron ve ahora mismo
+  const gv = vivo.getContext('2d', { willReadFrequently: true }); gv.clearRect(0, 0, R.w, R.h); gv.drawImage(mapaDia, -R.x, -R.y); const im = gv.getImageData(0, 0, R.w, R.h);
+  for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) { const X = x + R.x, Y = y + R.y; im.data[(y * R.w + x) * 4 + 3] = Math.hypot(X - S.dron.x, Y - S.dron.y) > RADIO_DRON ? 0 : 255 * Math.min(1, Math.max(0, S.visto[Y * T.W + X]) * 1.6); }
+  gv.putImageData(im, 0, 0); g0.drawImage(vivo, 0, 0, R.w * Z, R.h * Z);
+  { const [x, y] = Q(S.dron); g0.strokeStyle = '#ece3cf'; g0.lineWidth = 3; g0.beginPath(); g0.arc(x, y, RADIO_DRON * Z, 0, 7); g0.stroke(); g0.beginPath(); for (const [a, b] of [[-1, -1], [1, -1]]) { g0.moveTo(x + a * 12, y + b * 12); g0.lineTo(x - a * 12, y - b * 12); } g0.lineWidth = 5; g0.stroke(); }
+  for (const s of S.cantados) cuna(g0, s.desde, s.r, SENALES[s.senal].c, true);
+  for (const k of S.vistos) rombo(g0, ENEMIGOS[k], '#b3392c', LETRA[k], S.elegido === k);
+  ficha(g0, YO.chispas, '#8fc46a', 'C');
+  // Orejas: rumbos sin distancia, y lo que le hayan contado
+  const yo = ESCUCHAS[S.escucha];
+  for (const s in SENALES) cuna(g1, yo, rumbo(yo, ENEMIGOS.find(e => e.senal === s)), SENALES[s].c, S.senal === s);
+  if (S.pasados) for (const k of S.pasados) rombo(g1, ENEMIGOS[k], '#7a4a40', LETRA[k]);
+  ficha(g1, yo, '#8fc46a', 'O');
+  if (verdad) for (const g of [g0, g1]) { ENEMIGOS.forEach((e, k) => rombo(g, e, e.mando ? '#e0593f' : '#7a4a40', LETRA[k])); ficha(g, YO.chispas, '#8fc46a', 'C'); ficha(g, yo, '#8fc46a', 'O'); }
+}
+
+/* ---------- botones de cada móvil ---------- */
+const boton = (txt, fn, o = {}) => { const b = document.createElement('button'); b.textContent = txt; b.className = (o.accion ? 'accion ' : '') + (o.sel ? 'sel ' : '') + (o.todo ? 'todo' : ''); b.disabled = !!o.no; b.onclick = fn; return b; };
+const GESTOS = [['quieto', 'Quieto'], ['mano', 'Agitar la mano'], ['corre', 'Correr'], ['dispara', 'Disparar']];
+function pintaBotones() {
+  const [a, b] = $$('.acc'); let ba, bb;
+  if (fase === 'mapa') {
+    ba = [boton('Contar lo que veo +1', () => { sube(1); S.pasados = new Set(S.vistos); radio(0, `veo ${S.vistos.size} ${S.vistos.size === 1 ? 'posición' : 'posiciones'}: ${[...S.vistos].sort().map(k => LETRA[k]).join(', ')}. Te las marco.`); pinta(); }, { no: !S.vistos.size, todo: 1 }),
+      ...[...S.vistos].sort().map(k => boton('Posición ' + LETRA[k], () => { S.elegido = k; pinta(); }, { sel: S.elegido === k })),
+      boton('Señalar como puesto de mando', () => { S.marcado = S.elegido; sube(2); const e = ENEMIGOS[S.marcado]; S.aviso = [0, 1].map(() => `<b>${e.dice}</b> ${e.mando ? 'Lo habéis encontrado entre los dos.' : 'Os habéis equivocado.'} Pero habéis hablado demasiado: algo se acerca.`); fase = 'aviso'; pinta(); }, { accion: 1, todo: 1, no: S.elegido === null })];
+    bb = [...Object.keys(SENALES).map(s => boton(SENALES[s].n, () => { S.senal = s; pinta(); }, { sel: S.senal === s })),
+      boton('Moverme ' + ESCUCHAS[1 - S.escucha].a, () => { S.escucha = 1 - S.escucha; S.aviso[1] = 'Desde aquí el rumbo cambia. Dos rumbos se cruzan en un punto.'; pinta(); }, { todo: 1 }),
+      boton('Cantar el rumbo +1', () => { const yo = ESCUCHAS[S.escucha], r = rumbo(yo, ENEMIGOS.find(e => e.senal === S.senal)); sube(1); if (!S.cantados.some(c => c.desde === yo && c.senal === S.senal)) S.cantados.push({ desde: yo, r, senal: S.senal }); radio(1, `${S.senal === 'voz' ? 'voz dando órdenes' : 'pitido continuo'}, rumbo ${grados(r)}°, desde ${yo.n}.`); pinta(); }, { accion: 1, todo: 1 })];
+  } else if (fase === 'aviso') { ba = [boton('Al suelo', chuika, { accion: 1, todo: 1 })]; bb = [boton('Encender la Chuika', chuika, { accion: 1, todo: 1 })]; }
+  else { const gestos = k => GESTOS.map(([o, n]) => boton(n, () => { ordena(A, k, o); pintaBotones(); }, { sel: A.gente[k].orden === o, no: !!A.fin })); ba = gestos(0); bb = gestos(1); }
+  a.replaceChildren(...ba); b.replaceChildren(...bb);
+}
+function pinta() {
+  const ch = fase === 'chuika'; $('.ciego').hidden = $('.aparato').hidden = !ch; $$('.final').forEach(f => { f.hidden = !(ch && A?.fin); });
+  $('#ir-mapa').className = ch ? '' : 'sel'; $('#ir-chuika').className = ch ? 'sel' : '';
+  for (const [id, v] of [['#fibra', fibra], ['#verdad', verdad], ['#sonido', !!au]]) { $(id).className = v ? 'sel' : ''; $(id).setAttribute('aria-pressed', v); }
+  $$('.barra').forEach(b => { b.className = 'barra' + (S.huella >= 7 ? ' alta' : ''); b.innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < S.huella ? 'on' : ''}"></i>`).join(''); });
+  $$('.aviso').forEach((e, i) => { e.innerHTML = S.aviso[i]; });
+  $$('.movil').forEach((m, i) => m.classList.toggle('activo', i === cual)); $$('[data-cual]').forEach((b, i) => { b.className = i === cual ? 'sel' : ''; });
+  if (!ch) pintaMapas(); pintaBotones();
+}
+$$('.mapa')[0].onclick = e => { if (fase !== 'mapa') return; const c = e.currentTarget.getBoundingClientRect(), p = { x: Math.round(R.x + (e.clientX - c.left) / c.width * R.w), y: Math.round(R.y + (e.clientY - c.top) / c.height * R.h) };
+  const k = [...S.vistos].find(k => Math.hypot(ENEMIGOS[k].x - p.x, ENEMIGOS[k].y - p.y) < 9); if (k !== undefined) { S.elegido = k; return pinta(); }
+  if (!S.vuelos) { S.aviso[0] = 'Sin batería: el dron se queda donde está.'; return pinta(); }
+  const antes = S.vistos.size; S.vuelos--; S.dron = p; mira(); const n = S.vistos.size - antes; S.aviso[0] = `${n ? `Ves ${n} ${n === 1 ? 'posición nueva' : 'posiciones nuevas'}, pero no sabes qué ${n === 1 ? 'es' : 'son'}.` : 'Nada nuevo por aquí.'} Batería para ${S.vuelos} ${S.vuelos === 1 ? 'vuelo' : 'vuelos'} más.`; pinta(); };
+
+/* ---------- la Chuika ---------- */
+const video = $('#video'), gV = video.getContext('2d'), img = gV.createImageData(video.width, video.height);
+$('.leds').innerHTML = '<i></i>'.repeat(6); $('.ondas').innerHTML = '<i></i>'.repeat(17);
+let previo = 0, pedido = 0;
+function chuika() { escenario ||= crearEscena(); A = crearAtaque(Math.random() < .5 ? 0 : 1); fase = 'chuika';
+  S.aviso = ['¿Estás al descubierto o tapado? Desde el suelo no lo sabes. Pregunta a Orejas.', fibra ? 'Va por cable: no hay señal que captar. Solo se oye.' : 'Dos cuerpos en el vídeo. ¿Quién es quién? Que uno agite la mano.'];
+  pinta(); previo = performance.now(); cancelAnimationFrame(pedido); pedido = requestAnimationFrame(cuadro); }
+function cuadro(ahora) { if (fase !== 'chuika' || !A) return; avanza(A, Math.min(.1, (ahora - previo) / 1000)); previo = ahora; fotograma(); if (A.fin) return acaba(); if (A.gente.some((p, k) => $$('.acc')[k].querySelector('.sel')?.textContent !== GESTOS.find(g => g[0] === p.orden)[1])) pintaBotones(); pedido = requestAnimationFrame(cuadro); }
+function fotograma() { const t = A.t, cerca = Math.min(1, t / DURA * (A.blanco === null && t > 13 ? .6 : 1));
+  if (fibra) pintaNieve(img); else pintaVideo(escenario, img, A.cam, A.gente, t, Math.max(.04, .3 - t * .06, (Math.sin(t * 1.7) > .93 ? .3 : 0), t > DURA - 1 ? .4 : 0)); gV.putImageData(img, 0, 0);
+  $('.osd').hidden = fibra; $('#o-alt').textContent = `ALT ${Math.max(1, Math.round(A.cam.h))}m`; $('#o-bat').textContent = `${(15.1 - t * .05).toFixed(1)}V`; $('#o-t').textContent = `07:${String(12 + Math.floor(t)).padStart(2, '0')}`; $('#o-fija').textContent = A.blanco === null ? '' : Math.floor(t * 4) % 2 ? 'FIJADO' : '';
+  $$('.leds i').forEach((l, i) => l.classList.toggle('on', !fibra && i < 1 + cerca * 5.4));
+  $$('.ondas i').forEach((o, i) => { o.style.height = 4 + 92 * cerca * Math.abs(Math.sin(t * 19 + i * 1.9)) * (1 - Math.abs(i - 8) / 11) + 'px'; }); if (au) { au.v.gain.value = .015 + .1 * cerca ** 2; au.o.frequency.value = 135 + 150 * cerca + 9 * Math.sin(t * 7); } }
+function acaba() { if (au) au.v.gain.value = 0; const { tipo, quien } = A.fin, N = ['Chispas', 'Orejas'], [f0, f1] = $$('.final');
+  const di = (f, tit, txt) => { f.innerHTML = `<div class="px">${tit}</div><p>${txt}</p>`; f.append(boton('Otra vez', chuika, { accion: 1 })); };
+  if (tipo === 'impacto') [f0, f1].forEach((f, k) => k === quien ? di(f, 'Oscuridad', 'Lo último que oyes es el zumbido encima.') : di(f, 'Sin señal', `${k ? 'El vídeo se corta' : 'Una explosión cerca'}. ${N[quien]} no contesta.`));
+  else if (tipo === 'derribado') [f0, f1].forEach((f, k) => di(f, 'Cae el dron', `${k === quien ? 'Le has dado' : N[quien] + ' le ha dado'}. Pero los disparos se han oído en todo el pueblo.`));
+  else [f0, f1].forEach(f => di(f, 'Se aleja', 'El zumbido se pierde hacia el río. Esta vez no os ha visto.')); pinta(); }
+
+/* ---------- mando de la mesa ---------- */
+let au = null;
+$('#sonido').onclick = () => { if (au) { au.c.close(); au = null; } else { const c = new AudioContext(), o = c.createOscillator(), f = c.createBiquadFilter(), v = c.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 1500; v.gain.value = 0; o.connect(f).connect(v).connect(c.destination); o.start(); au = { c, o, v }; } pinta(); };
+$('#ir-mapa').onclick = () => { if (au) au.v.gain.value = 0; fase = 'mapa'; A = null; S.aviso = ['Toca el mapa para mover el dron.', 'Elige una señal y canta su rumbo.']; pinta(); }; $('#ir-chuika').onclick = chuika;
+$('#fibra').onclick = () => { fibra = !fibra; if (fase === 'chuika') chuika(); else pinta(); }; $('#verdad').onclick = () => { verdad = !verdad; pinta(); }; $('#otra').onclick = () => { if (au) au.v.gain.value = 0; nuevo(); };
+$$('[data-cual]').forEach((b, i) => { b.onclick = () => { cual = i; pinta(); }; });
+await document.fonts.load("20px 'ADM Pixel'").catch(() => {}); nuevo();
+// para comprobarlo desde la consola: salta a un segundo concreto sin esperar
+window.PRUEBA = { get A() { return A; }, get S() { return S; }, ENEMIGOS, hasta(t) { cancelAnimationFrame(pedido); while (A.t < t && !A.fin) avanza(A, .05); const t0 = performance.now(); fotograma(); const ms = performance.now() - t0; if (A.fin) acaba(); return { t: A.t, blanco: A.blanco, fin: A.fin, ms }; }, sigue() { previo = performance.now(); pedido = requestAnimationFrame(cuadro); } };
+</script></body></html>

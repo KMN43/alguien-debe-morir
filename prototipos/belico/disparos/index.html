@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disparos e impactos</title>
+<script src="../../../juego/fuente.js"></script>
+<style>
+:root{--f:#141311;--t:#231a16;--t2:#3b2d25;--c:#f2e7cc;--a:#c8b27c;--m:#a39b89;--r:#b3261e;--y:#e0ae3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--f);color:var(--c);font:16px/1.35 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+button,select,input{font:inherit;color:inherit}
+header{background:var(--t);padding:10px 14px;display:flex;flex-direction:column;gap:9px;border-bottom:3px solid #000}
+h1{font-size:18px;font-weight:400;margin:0;color:var(--y)}
+.fila{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+button{min-height:36px;padding:3px 11px;background:none;border:0;box-shadow:inset 0 0 0 2px var(--m);cursor:pointer}
+button[aria-pressed=true]{background:var(--y);color:var(--t);box-shadow:none}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.rojo{background:var(--r);box-shadow:none}
+select{background:var(--t2);border:0;padding:4px;min-height:36px;max-width:100%}
+label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--a)}
+main{padding:14px}
+#nota{margin:0 0 12px;color:var(--a);max-width:80ch}
+#rejilla{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,288px),1fr))}
+#rejilla.tres{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+figure{margin:0;background:var(--t)}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:crosshair}
+figcaption{padding:7px 9px 9px}
+figcaption b{font-weight:400;color:var(--y)}
+figcaption span{display:block;font-size:13px;color:var(--a)}
+#marco{overflow:auto;max-width:960px}
+#marco canvas{width:960px;touch-action:pan-x pan-y}
+#suceso{min-height:2.7em;color:var(--a);font-size:14px;margin:8px 0 0}
+[hidden]{display:none!important}
+@media(max-width:700px){#marco canvas{width:640px}#rejilla:not(.tres){grid-template-columns:1fr 1fr}#rejilla:not(.tres) figcaption span{display:none}main{padding:10px}}
+</style></head><body>
+<header>
+  <div class="fila"><h1>Disparos e impactos</h1><span id="vistas" class="fila"></span></div>
+  <div class="fila" id="variantes"></div>
+  <div class="fila">
+    <label>Arma <select id="arma"></select></label>
+    <label id="l-modo">Fuego <select id="modo"></select></label>
+    <label id="l-sup">Da en <select id="sup"></select></label>
+    <label>Velocidad <select id="vel"><option value="1">Real</option><option value="0.25">¼</option><option value="0.05">1/20</option><option value="0.01">1/100</option></select></label>
+    <button id="noche" aria-pressed="false">Noche</button><button id="pausa" aria-pressed="false">Pausa</button><button id="otra" class="rojo">Disparar</button>
+  </div>
+</header>
+<main><p id="nota"></p><div id="rejilla"></div><section id="escena" hidden><div id="marco"><canvas id="lienzo"></canvas></div><p id="suceso" aria-live="polite"></p></section></main>
+<script type="module">
+import { ARMAS, SUPERFICIES } from './recetas.js';
+import { tanda } from './recorrido.js';
+import { muestra, MUESTRAS, crea, ESCENA, toca, PPM } from './mundo.js';
+import { pinta, pintaMarcas, VARIANTES } from './pintor.js';
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), MODOS = { tiro: 'Tiro a tiro', corta: 'Ráfaga corta', larga: 'Ráfaga larga' };
+const VISTAS = { variantes: ['Comparar aspecto', 'El mismo disparo con los tres aspectos. Elige arma y superficie.'], superficies: ['Superficies', 'La misma arma contra cada superficie.'], armas: ['Armas', 'Cada arma contra la misma superficie.'], escena: ['Escena', 'Toca donde quieras que vaya el disparo. Las armas ligeras tiran desde el nido; las pesadas, desde abajo.'] };
+const E = { vista: VISTAS[q.get('vista')] ? q.get('vista') : 'variantes', variante: VARIANTES[q.get('variante')] ? q.get('variante') : 'dron', arma: ARMAS[q.get('arma')] ? q.get('arma') : 'canon', modo: '', sup: SUPERFICIES[q.get('sup')] ? q.get('sup') : 'blindaje', noche: q.has('noche'), pausa: false, vel: 1, sem: +q.get('semilla') || 1 };
+const mundos = {}, mundo = s => mundos[s] ||= muestra(s); let fichas = [], ESC = null, vivos = [], cola = 0, ult = 0;
+const opciones = (s, o, v) => { s.replaceChildren(...Object.entries(o).map(([k, t]) => new Option(t, k))); s.value = v; };
+opciones($('arma'), Object.fromEntries(Object.entries(ARMAS).map(([k, a]) => [k, a.nombre])), E.arma); opciones($('sup'), Object.fromEntries(Object.entries(SUPERFICIES).map(([k, a]) => [k, a.nombre])), E.sup);
+const boton = (t, on, f) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', on); b.onclick = f; return b; };
+function carga(f) { f.sim = tanda(f.W, f.arma, f.M.de, f.M.a, { modo: E.modo, semilla: E.sem + f.vez * 101 }); f.t = Math.max(0, (f.sim.sucesos[0]?.t || 0) - .12); }   // empieza justo antes del primer toque
+function monta() {
+  $('vistas').replaceChildren(...Object.entries(VISTAS).map(([k, [t]]) => boton(t, E.vista === k, () => { E.vista = k; monta(); })));
+  $('variantes').replaceChildren(...Object.entries(VARIANTES).map(([k, v]) => boton(v.nombre, E.variante === k, () => { E.variante = k; monta(); }))); $('variantes').hidden = E.vista === 'variantes';
+  const ms = Object.keys(ARMAS[E.arma].modos); if (!ms.includes(E.modo)) E.modo = ms[0]; opciones($('modo'), Object.fromEntries(ms.map(m => [m, MODOS[m]])), E.modo); $('l-modo').hidden = E.vista === 'armas' || ms.length < 2; $('l-sup').hidden = E.vista === 'superficies' || E.vista === 'escena'; $('arma').parentElement.hidden = E.vista === 'armas';
+  $('nota').textContent = VISTAS[E.vista][1] + (E.vista === 'variantes' || E.vista === 'armas' ? '' : ' ' + VARIANTES[E.variante].nota); $('rejilla').hidden = E.vista === 'escena'; $('escena').hidden = E.vista !== 'escena'; $('rejilla').className = E.vista === 'variantes' ? 'tres' : '';
+  const l = E.vista === 'variantes' ? Object.entries(VARIANTES).map(([k, v]) => [v, k, E.arma, E.sup]) : E.vista === 'superficies' ? Object.entries(SUPERFICIES).map(([k, v]) => [v, E.variante, E.arma, k]) : E.vista === 'armas' ? Object.entries(ARMAS).map(([k, v]) => [v, E.variante, k, E.sup]) : [];
+  fichas = l.map(([v, variante, arma, sup]) => { const W = mundo(sup), f = { W, M: MUESTRAS[sup], variante, arma, vez: 0 }, F = document.createElement('figure'), c = document.createElement('canvas'), p = document.createElement('figcaption'), b = document.createElement('b'), s = document.createElement('span'); c.width = W.w; c.height = W.h; c.setAttribute('role', 'img'); c.setAttribute('aria-label', v.nombre); b.textContent = v.nombre; s.textContent = v.nota; p.append(b, s); F.append(c, p); f.F = F; f.g = c.getContext('2d'); f.img = new ImageData(W.w, W.h); c.onclick = () => { f.vez++; carga(f); }; carga(f); return f; }); $('rejilla').replaceChildren(...fichas.map(f => f.F));
+  vivos = []; if (E.vista === 'escena') { if (!ESC) { ESC = crea(ESCENA.tam, ESCENA.op); ESC.limpio = ESC.d.slice(); const c = $('lienzo'); c.width = ESC.w; c.height = ESC.h; ESC.img = new ImageData(ESC.w, ESC.h); } cola = .3; }
+  window.PRUEBA = { E, fichas, ESC, vivos: () => vivos, dibuja, dispara }; dibuja(0); }
+function dispara(a) { E.sem++; const lig = E.arma === 'fusil' || E.arma === 'ametralladora', b = a || ESCENA.blancos[E.sem % ESCENA.blancos.length], sim = tanda(ESC, E.arma, ESCENA.desde[lig ? 'ligera' : 'pesada'], b, { modo: E.modo, semilla: E.sem }); vivos.push({ sim, t: 0 }); cola = 3; cuenta(sim); }
+function cuenta(sim) { const s = sim.sucesos.find(s => s.sup !== 'hojas') || sim.sucesos[0]; if (!s) { $('suceso').textContent = 'No toca nada.'; return; } const A = ARMAS[sim.arma]; $('suceso').textContent = `${A.nombre}: ${sim.tiros.length} ${sim.tiros.length > 1 ? 'disparos' : 'disparo'}. El primero da en ${SUPERFICIES[s.sup].nombre.toLowerCase()} a ${Math.round(Math.hypot(s.x - sim.tiros[0].de[0], s.y - sim.tiros[0].de[1]))} m, a ${Math.round(s.v)} m/s y con ${Math.round(s.ang)}° de inclinación${s.rebota ? ': rebota' : s.perfora ? ': lo atraviesa' : s.explosion ? ': estalla' : ''}.`; }
+function dibuja(cuadro) {
+  for (const f of fichas) { f.img.data.set(f.W.d); pinta(f.img.data, f.W, [f], { variante: f.variante, noche: E.noche, cuadro }); f.g.putImageData(f.img, 0, 0); }
+  if (E.vista === 'escena' && ESC) { ESC.img.data.set(ESC.d); pinta(ESC.img.data, ESC, vivos, { variante: E.variante, noche: E.noche, cuadro }); $('lienzo').getContext('2d').putImageData(ESC.img, 0, 0); } }
+function bucle(ahora) { const real = Math.min(.05, (ahora - (ult || ahora)) / 1000); ult = ahora; const dt = E.pausa ? 0 : real * E.vel;
+  if (dt) { for (const f of fichas) { f.t += dt; if (f.t > Math.min(f.sim.fin, (f.sim.sucesos.at(-1)?.t || 0) + (ARMAS[f.arma].estalla ? 5 : 2.2))) { f.vez++; carga(f); } }
+    if (E.vista === 'escena') { for (const v of vivos) { v.t += dt; if (v.t > v.sim.fin) { pintaMarcas(ESC.d, ESC, v.sim); v.fin = 1; } } vivos = vivos.filter(v => !v.fin); if ((cola -= dt) < 0 && !vivos.length) dispara(); }
+    dibuja(dt); } requestAnimationFrame(bucle); }
+$('arma').onchange = e => { E.arma = e.target.value; monta(); }; $('modo').onchange = e => { E.modo = e.target.value; monta(); }; $('sup').onchange = e => { E.sup = e.target.value; monta(); }; $('vel').onchange = e => { E.vel = +e.target.value; };
+$('noche').onclick = () => { E.noche = !E.noche; $('noche').setAttribute('aria-pressed', E.noche); dibuja(0); }; $('pausa').onclick = () => { E.pausa = !E.pausa; $('pausa').setAttribute('aria-pressed', E.pausa); };
+$('otra').onclick = () => { if (E.vista === 'escena') dispara(); else for (const f of fichas) { f.vez++; carga(f); } dibuja(0); };
+$('lienzo').onclick = e => { const r = e.target.getBoundingClientRect(); dispara(toca(ESC, (e.clientX - r.left) / r.width * ESC.w, (e.clientY - r.top) / r.height * ESC.h)); };
+$('noche').setAttribute('aria-pressed', E.noche); monta(); requestAnimationFrame(bucle);
+</script></body></html>

@@ -1,0 +1,21 @@
+// node prueba.mjs: los modelos en volumen, sin tarjeta gráfica (la vista es de mentira). Lo que se ve: prueba-pantalla.js, en el navegador
+import * as T from '../../../../juego/web/three.module.min.js';
+import * as M from '../../../../juego/web/vehiculos-3d.js';
+import { quita } from '../../../../juego/web/vehiculos-modelos3d.js';
+import { RAMPAS } from '../../../../juego/web/vehiculos-volumen.js';
+let mal = 0, n = 0; const ok = (c, t) => { n++; if (!c && ++mal < 25) console.log('FALLO', t); }, W = 88, H = 88, NOM = Object.keys(RAMPAS);
+class Falsa { constructor() { this.coche = new T.Group(); } terreno() {} tira() {} vacia() { this.coche.clear(); } sobre() { return 1; } malla(g, tipo, pintura) { const p = g.attributes.position.array, k = g.attributes.mt.array; ok(p.length && p.every(Number.isFinite), 'malla con puntos malos'); ok(k.every((v, i) => i % 2 || v === 31 || NOM[v]), 'malla con un material que no existe'); ok(NOM.includes(pintura), 'pintura ' + pintura); const m = new T.Mesh(g, { uniforms: {} }); this.coche.add(m); return m; } }
+const nuevo = (id, o) => M.vehiculo(id, { w: W, h: H, suelo: 'caliza', tema: 'normal', ang: 60, molde: 3, vista: new Falsa(), ...o }), foto = (S, t, o) => { const d = new Uint8ClampedArray(W * H * 4); M.pintaVehiculo(d, S, t, { viento: [3, -1], ...o }); return d; }, igual = (a, b) => a.every((v, i) => v === b[i]);
+const sitio = S => [S.m.casco, S.m.torre, S.m.atras, ...S.m.resto].filter(Boolean).flatMap(m => [...m.position.toArray(), ...m.quaternion.toArray()]);
+ok(Object.keys(M.MODELOS).length === 11, 'once modelos');
+for (const [id, m] of Object.entries(M.MODELOS)) { const S = nuevo(id), sano = foto(S, 0), quieto = sitio(S), caja = new T.Box3().setFromObject(S.m.casco, true), t = caja.getSize(new T.Vector3());
+  if (!m.pieza) { S.m.casco.rotation.set(0, 0, 0); S.m.casco.updateMatrixWorld(true); const q = new T.Box3().setFromObject(S.m.casco, true).getSize(new T.Vector3()); ok(Math.abs(q.y - m.L) < m.L * .14 && Math.abs(q.x - m.W) < m.W * .22, `${id}: mide ${q.y.toFixed(2)} × ${q.x.toFixed(2)} y son ${m.L} × ${m.W}`); foto(S, 0); }
+  const D = Object.keys(M.danosDe(id)); ok(D.length >= 6, id + ': seis daños o más');
+  for (const dano of D) for (const semilla of [1, 2, 3]) { const q = `${id}/${dano}/${semilla}`, G = M.ataca(S, { dano, semilla }); ok(G.dano === dano, q + ': sale el pedido'); for (const t of [0, .05, .3, 1, 2.5, 6.5, 17, 29, 39]) { foto(S, t); ok(sitio(S).every(Number.isFinite), q + ': posición en ' + t); }
+    ok(!!S.m.atras === (dano === 'partido'), q + ': dos mitades solo si se parte'); const a = foto(S, M.finDe(S)), sa = sitio(S), b = foto(S, M.finDe(S) + 9); ok(igual(a, b) && sitio(S).every((v, i) => Math.abs(v - sa[i]) < 1e-3), q + ': al final se queda quieto'); ok(!igual(a, sano), q + ': y se nota');
+    foto(S, 1); const s1 = sitio(S), Z = nuevo(id); M.ataca(Z, { dano, impacto: G.impacto, semilla }); foto(Z, 1); ok(sitio(Z).every((v, i) => v === s1[i]), q + ': misma semilla, mismo destrozo, aunque se rebobine'); M.repara(S); ok(igual(foto(S, 0), sano) && sitio(S).every((v, i) => v === quieto[i]), q + ': como nuevo'); }
+  const salen = new Set(); for (let s = 1; s <= 60; s++) salen.add(M.ataca(S, { semilla: s }).dano); ok(salen.size === D.length, id + ': al azar salen todos'); ok(M.vale(id, M.ataca(S, { dano: 'nada', semilla: 1 }).dano), id + ': uno que no vale se cambia');
+  const pin = new Set(); for (let k = 1; k < 40; k++) pin.add(nuevo(id, { molde: k }).base.V.pintura); ok(pin.size === m.pinturas.length, id + ': salen todos sus colores'); }
+const area = g => { const p = g.attributes.position.array; let s = 0; for (let i = 0; i < p.length; i += 9) { const v = k => new T.Vector3(p[i + k * 3], p[i + k * 3 + 1], p[i + k * 3 + 2]); s += v(1).sub(v(0)).cross(v(2).sub(v(0))).length() / 2; } return s; };
+{ const g = M.MODELOS.bmp2.casco({}).geometria(), a = quita(g, [-99, .4, -99, 99, -99]), b = quita(g, [.4, 99, -99, 99, -99]); ok(Math.abs(area(a) + area(b) - area(g)) < .01, 'al partir no se pierde ni sobra chapa'); ok(a.attributes.position.array.every((v, i) => i % 3 !== 1 || v > .399) && b.attributes.position.array.every((v, i) => i % 3 !== 1 || v < .401), 'y cada mitad queda en su lado'); }
+console.log(mal ? `${mal} fallos de ${n}` : `Todo bien: ${n} comprobaciones`); process.exitCode = mal ? 1 : 0;

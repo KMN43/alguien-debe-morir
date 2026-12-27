@@ -31,11 +31,18 @@ Radeon RX 6650 XT, 1280 × 800, mapa entero a la vista. Milisegundos: mediana / 
 - Las huellas se marcan cada 4 pasos. El borde de los cráteres usa otro sorteo. Se guardan 16 cráteres (la web, 60).
 - Sin probar en móvil ni exportado a web o Android.
 
-## Campo con hierba y viento (`campo.tscn`, aparte de la escena)
+## Campo con hierba, árboles y viento (`campo.tscn`, aparte de la escena)
 Jorge (27-12-2026): el juego será para PC; primero, un trozo de campo en Godot, sin probar en móvil.
 
 - **Abrir:** `Abrir campo.cmd`. Rueda: acercar. Botón derecho: mover. Deslizadores de viento y «Parar».
-- **Qué es:** `sombreado/campo.gdshader` es `F_CAMPO` de `../vegetacion/pintor.js`; `exporta-campo.mjs [val|yesos|soto] [semilla]` saca el suelo y la hierba ya sembrados (`datos/campo-*`), y la siembra sigue en la web. Las rampas de color (`datos/campo-rampas.json`) se copiaron una vez de `HIERBA`.
-- **Contra la web:** val, semilla 7, a 0, 1,5 y 3 s: iguales todos los píxeles (`python compara-campo.py`, con `ref/web-campo-*.png` sin plantas, carro ni sombras). Las dos dibujadas con el procesador (SwiftShader, en Godot por Vulkan «mobile»).
-- **En la Radeon RX 6650 XT** (27-12-2026, con permiso de Jorge): 1-2 píxeles distintos de la web por instante y sin cuelgues apuntados por Windows. Fotograma completo a 1280 × 800, mapa entero: 0,36 ms de mediana y 0,48 de percentil 97 (`-- --mide`, 600 fotogramas, dos pasadas). Sesiones cortas, de segundos. Un sombreador nuevo se mira antes con el procesador: `-- --solo-cpu` cierra si iba a dibujar una gráfica; ojo, Godot salta solo a ella si Vulkan falla, salvo con `rendering_device/fallback_to_*=false`.
-- **Falta:** árboles y matas con sus sombras, vehículos destruidos (se dibujan en 3D en el navegador), rodadas, fuego, Ceniza, Óxido, noche, onda de las explosiones sobre la hierba y unirlo a los carros.
+- **Datos:** `exporta-campo.mjs [val|yesos|soto] [semilla]` saca de la web el suelo, la hierba, las plantas, sus dibujos y sus sombras (`datos/campo-*`). La siembra sigue en la web. Las rampas de la hierba (`campo-rampas.json`) se copiaron una vez de `HIERBA`.
+- **Sombreadores**, de `../vegetacion/pintor.js`: `campo` (`F_CAMPO`), `planta` (`V_PLANTA`, `F_PLANTA`), `planta_sombra` (`V_SOMBRA`, `F_SOMBRA`) y `viento.gdshaderinc`, con la ráfaga y el vaivén que comparten los tres.
+- **Plantas:** se dibujan todas de una vez (`MultiMesh`), ordenadas de arriba abajo del mapa; cada una lee su sitio en `campo-plantas.bin` y su dibujo en `campo-fichas.bin`. Para meter un carro entre ellas habrá que partir el dibujo en dos por su altura, como `mundo()` en la web.
+- **Sombras:** la web las junta por máximo y Godot no tiene esa mezcla en 2D. El suelo solo distingue cuatro niveles, así que cada canal guarda si se pasa un umbral (0, sí) y se multiplican: da lo mismo.
+- **Contra la web:** iguales todos los píxeles a 0, 1,5 y 3 s, y a 1,5 s con los cuatro mandos cambiados, en val semilla 7 (13.631 plantas) y soto semilla 3 (12.049). Las dos dibujadas con el procesador (SwiftShader, en Godot por Vulkan «mobile»), sin carro ni vehículos destruidos.
+- **Mandos:** `-- --manos` prueba deslizadores, «Parar», rueda, arrastre y que sombras y copas no vayan un fotograma por detrás.
+- **Repetir la comparación:** con el servidor 8840 y `node web.mjs` en marcha, desde `../vegetacion`: `node ver-sin-grafica.mjs 9337 "paisaje=val&semilla=7" x "import('/prototipos/belico/godot/web-campo.js').then(m => m.fotos())"`; luego `-- --fotos` en Godot y `python compara-campo.py`. Para otro paisaje, `m.fotos('soto', 3)` y los mismos datos exportados.
+- **Con el procesador:** `-- --solo-cpu` cierra si iba a dibujar una gráfica; ojo, Godot salta solo a ella si Vulkan falla, salvo con `rendering_device/fallback_to_*=false`.
+- **En la Radeon RX 6650 XT** (27-12-2026, con permiso de Jorge, OpenGL): 1-15 píxeles distintos de la web por foto, `--manos` bien y sin errores de la gráfica apuntados por Windows. Sesiones cortas, de segundos.
+- **Tiempos** (fotograma completo, 1280 × 800, mapa entero, `-- --mide`, 600 fotogramas, dos pasadas): 0,56 ms de mediana y 0,75-0,80 de percentil 97. Solo suelo y hierba eran 0,36 y 0,48.
+- **Falta:** vehículos destruidos (se dibujan en 3D en el navegador), rodadas, fuego (y con él las plantas que arden), árboles que caen, Ceniza, Óxido, noche, onda de las explosiones y unirlo a los carros.

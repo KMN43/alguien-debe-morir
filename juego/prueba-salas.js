@@ -137,6 +137,8 @@ async function limites() {
   /* War Assets: todo lo que importa cada módulo está en el mapa y se sirve */
   const wa = await w('proyectos/war-assets'), im2 = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(wa.c)?.[1] || '{}').imports || {};
   if (wa.e !== 200 || !pr.c.includes('href="/proyectos/war-assets"') || !im2['/web/war-assets-motor.js']) mal('no se llega a War Assets');
+  const es = await w('proyectos/war-assets/escena'), im3 = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(es.c)?.[1] || '{}').imports || {};
+  if (es.e !== 200 || !wa.c.includes('href="/proyectos/war-assets/escena"') || !im3['/web/escena-mundo.js'] || !im3['/web/three.module.min.js'] || !/src="\/web\/escena-pantalla\.js\?v=/.test(es.c) || es.c.includes('../')) mal('no se llega a la escena');
   for (const f of Object.values(im2)) { const x = await w(f.slice(1)); if (x.e !== 200 || !/\?v=\w+/.test(f)) mal('no se sirve ' + f); for (const [, q] of x.c.matchAll(/from '\.\/([\w-]+\.js)'/g)) if (!im2['/web/' + q]) mal(`${f} pide ${q}, que no va con versión`); }
   /* y lo que carga su trabajador lleva la versión del conjunto, hasta el último */
   const ob = /OBRERO = "\/([^"]+)"/.exec(wa.c)?.[1] || 'nada', vistos = new Set([ob]); for (const f of vistos) { const x = await w(f); if (x.e !== 200 || !/\?g=\w+$/.test(f)) mal('el trabajador no carga ' + f); for (const [, q] of x.c.matchAll(/from '\.\/([^']+)'/g)) vistos.add('web/' + q); } if (vistos.size < 6) mal('al trabajador le faltan módulos');

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fortificaciones · juego bélico</title>
+<script src="../../../juego/fuente.js"></script>
+<style>
+:root{--f:#141311;--t:#231a16;--t2:#3b2d25;--c:#f2e7cc;--a:#c8b27c;--m:#a39b89;--r:#b3261e;--y:#e0ae3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--f);color:var(--c);font:16px/1.35 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:2;background:var(--t);padding:10px 14px;display:flex;flex-direction:column;gap:9px;border-bottom:3px solid #000}
+h1{font-size:18px;font-weight:400;margin:0;color:var(--y)} h2{font-size:17px;font-weight:400;margin:22px 0 8px;color:var(--y)} h2:first-child{margin-top:0}
+.fila{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+button{min-height:32px;padding:3px 11px;background:none;border:0;box-shadow:inset 0 0 0 2px var(--m);cursor:pointer}
+button[aria-pressed=true]{background:var(--y);color:var(--t);box-shadow:none}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.rojo{background:var(--r);box-shadow:none}
+select{background:var(--t2);border:0;padding:4px;min-height:32px}
+label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--a)}
+input[type=range]{width:120px;accent-color:var(--y)}
+main{padding:14px;max-width:1500px}
+.rej{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.rej.cuatro{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.rej.tres{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+figure{margin:0;background:var(--t);display:flex;flex-direction:column}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+figcaption{padding:7px 9px 10px} figcaption b{font-weight:400;color:var(--y)} figcaption span{display:block;font-size:13px;color:var(--a)} figcaption button{margin-top:8px}
+#nota{margin:0 0 12px;color:var(--a);max-width:80ch}
+table{border-collapse:collapse;margin-top:12px} td,th{font-weight:400;text-align:left;padding:4px 16px 4px 0;border-bottom:2px solid var(--t2)} td:nth-child(n+2){color:var(--y)}
+[hidden]{display:none!important}
+@media(max-width:700px){header{position:static}}
+</style></head><body>
+<header>
+  <div class="fila"><h1>Fortificaciones</h1><span id="vistas" class="fila"></span></div>
+  <div class="fila">
+    <label id="l-que">Conjunto <select id="que"><option value="posicion">Punto fuerte</option><option value="bateria">Batería</option></select></label>
+    <label id="l-pieza">Pieza <select id="pieza"></select></label>
+    <label id="l-estilo">Dibujo <select id="estilo"></select></label>
+    <label id="l-forma">Terraplén <select id="forma"></select></label>
+    <label id="l-suelo">Suelo <select id="suelo"></select></label>
+    <label id="l-fase">Fase <select id="fase"></select></label>
+  </div>
+  <div class="fila">
+    <button id="otra" class="rojo">Otra tanda</button>
+    <label id="l-frente">Enemigo hacia <input id="frente" type="range" min="0" max="345" step="15" value="0"><span id="v-frente"></span></label>
+    <label id="l-reparto">Tierra delante <input id="reparto" type="range" min="0.2" max="0.8" step="0.05" value="0.5"><span id="v-reparto"></span></label>
+    <label id="l-uso">Uso <input id="uso" type="range" min="0" max="1" step="0.1" value="0.7"><span id="v-uso"></span></label>
+    <label id="l-edad">Edad <input id="edad" type="range" min="0" max="1" step="0.1" value="0"><span id="v-edad"></span></label>
+    <label id="l-impactos">Impactos <input id="impactos" type="range" min="0" max="40" step="1" value="0"><span id="v-impactos"></span></label>
+    <button id="agua" aria-pressed="false">Encharcada</button>
+  </div>
+</header>
+<main><p id="nota"></p><div id="hoja"></div></main>
+<script type="module">
+import { PIEZAS, SUELOS, FORMAS, FASES, pieza, posicion, bateria } from './recetas.js';
+import { RODADAS } from './detalles.js';
+import { relieve, M, hash } from './relieve.js';
+import { pinta, pintaMapa, suelo, ESTILOS, TIERRA } from './pintor.js';
+const $ = i => document.getElementById(i), q = new URLSearchParams(location.search), num = (v, d = 0) => v.toFixed(d).replace('.', ',');
+const VISTAS = {
+  variantes: ['Elegir', 'Dos decisiones: cómo se dibuja y cómo queda la tierra. La posición es la misma en todas.', 'que suelo fase frente uso edad impactos'],
+  posicion: ['Posición', 'Las piezas encajadas. Toca el terreno para que caiga un impacto.', 'que estilo forma suelo fase frente reparto uso edad impactos agua'],
+  piezas: ['Piezas', 'El catálogo, a la misma escala. Gira el enemigo: la luz sigue viniendo del noroeste.', 'estilo forma suelo fase frente uso edad agua'],
+  detalles: ['Detalles', 'Basura, munición, deterioro y rodadas. Cada resto sale de lo que se hace en ese sitio.', 'estilo suelo agua'],
+  seccion: ['Sección', 'Corte de norte (izquierda) a sur por el centro de la pieza, medido en el relieve.', 'pieza forma suelo reparto edad agua'],
+  tiempo: ['Fases y edad', 'Cómo se construye, cómo envejece y cómo cambia con el suelo.', 'estilo forma suelo frente'],
+  mapa: ['En el mapa', 'Pastriz, a las dos escalas del juego. Aquí se decide si se lee desde lejos.', 'forma fase frente edad'] };
+const E = { vista: q.get('vista') || 'variantes', semilla: +(q.get('semilla') || 2), golpes: [] };
+const llena = (id, o, f) => { for (const [k, v] of Object.entries(o)) $(id).add(new Option(f(v), k)); };
+llena('pieza', PIEZAS, v => v.nombre); llena('estilo', ESTILOS, v => v.nombre); llena('forma', FORMAS, v => v.nombre); llena('suelo', SUELOS, v => v.nombre); FASES.forEach((n, i) => i && $('fase').add(new Option(i + ' · ' + n, i)));
+$('estilo').value = 'altura'; $('fase').value = 4; const CONTROLES = ['que', 'pieza', 'estilo', 'forma', 'suelo', 'fase', 'frente', 'reparto', 'uso', 'edad', 'impactos'];
+for (const k of CONTROLES) if (q.get(k)) $(k).value = q.get(k);
+for (const k in VISTAS) { const b = document.createElement('button'); b.textContent = VISTAS[k][0]; b.dataset.v = k; b.onclick = () => { E.vista = k; monta(); }; $('vistas').append(b); }
+const RUMBO = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], agua = () => $('agua').getAttribute('aria-pressed') === 'true';
+const op = m => ({ suelo: $('suelo').value, forma: $('forma').value, fase: +$('fase').value, frente: +$('frente').value, reparto: +$('reparto').value, uso: +$('uso').value, edad: +$('edad').value, impactos: +$('impactos').value, agua: agua(), ...m });
+
+const guardado = new Map();   // el relieve no depende del estilo: se calcula una vez
+function conjunto(m, golpes = []) { const o = op(m), clave = JSON.stringify([$('que').value, E.semilla, o, golpes]); if (!guardado.has(clave)) { if (guardado.size > 14) guardado.clear(); const P = ($('que').value === 'bateria' ? bateria : posicion)(E.semilla, o); P.crateres.push(...golpes); guardado.set(clave, relieve(P)); } return guardado.get(clave); }
+function lienzo(R, estilo, rec) { const d = suelo(R.w, R.h, R.suelo, 5), c = document.createElement('canvas'); pinta(d, R, { estilo }); c.width = R.w; c.height = R.h; c.getContext('2d').putImageData(new ImageData(d, R.w, R.h), 0, 0); if (!rec) return c;
+  const k = document.createElement('canvas'); [k.width, k.height] = [rec[2], rec[3]]; k.getContext('2d').drawImage(c, -rec[0], -rec[1]); return k; }
+function ficha(caja, c, titulo, texto, boton) { const f = document.createElement('figure'), p = document.createElement('figcaption'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', titulo); p.innerHTML = '<b></b><span></span>'; p.firstChild.textContent = titulo; p.lastChild.textContent = texto || ''; if (boton) { const b = document.createElement('button'); b.textContent = boton[0]; b.onclick = boton[1]; p.append(b); } f.append(c, p); caja.append(f); return f; }
+function grupo(titulo, clase = '') { if (titulo) { const h = document.createElement('h2'); h.textContent = titulo; $('hoja').append(h); } const g = document.createElement('div'); g.className = 'rej ' + clase; $('hoja').append(g); return g; }
+const cuentas = c => `Se cavan ${num(c.excavado)} m³; suelta ocupa ${num(c.suelta)}: ${num(c.lados)} a los lados${c.techos > .5 ? `, ${num(c.techos)} en techos` : ''} y ${num(c.esparcida)} esparcida.`;
+
+const V = {
+  variantes() { const mitad = $('que').value === 'bateria' ? [150, 60, 170, 130] : [60, 95, 160, 110], ver = (k, v) => () => { $(k).value = v; E.vista = 'posicion'; monta(); };
+    let g = grupo('1 · El dibujo', 'tres'); for (const k in ESTILOS) ficha(g, lienzo(conjunto({ reparto: .5 }), k, mitad), ESTILOS[k].nombre, ESTILOS[k].nota, ['Verlo entero', ver('estilo', k)]);
+    g = grupo('2 · La tierra echada', 'tres'); for (const k in FORMAS) ficha(g, lienzo(conjunto({ forma: k, reparto: .5 }), $('estilo').value, mitad), FORMAS[k].nombre, FORMAS[k].nota, ['Verlo entero', ver('forma', k)]); },
+  posicion() { const R = conjunto({}, E.golpes), c = lienzo(R, $('estilo').value), g = grupo(''); g.style.gridTemplateColumns = '1fr'; c.style.cursor = 'crosshair'; ficha(g, c, $('que').selectedOptions[0].text, `120 × 88 m. ${cuentas(R.cuentas)}`);
+    c.onclick = ev => { const b = c.getBoundingClientRect(); E.golpes.push({ x: (ev.clientX - b.left) / b.width * 120, y: (ev.clientY - b.top) / b.height * 88, radio: 1 + hash(E.golpes.length, E.semilla) * 2 }); monta(); }; },
+  piezas() { const g = grupo(''), e = $('estilo').value; Object.entries(PIEZAS).forEach(([k, T], i) => { const R = relieve(pieza(k, E.semilla + i, op())); const f = ficha(g, lienzo(R, e), T.nombre, `${T.nota} (${T.de}). ${cuentas(R.cuentas)}`); });
+    const h = grupo('Lo que hay hoy en la vista táctica (PixelLab)'); for (const [n, t] of [['nido-ametralladora', 'Nido'], ['refugio', 'Refugio'], ['pozo-mortero', 'Pozo de mortero']]) { const im = new Image(), w = 96, H = 80, c = document.createElement('canvas'); c.width = w; c.height = H; c.getContext('2d').putImageData(new ImageData(suelo(w, H, $('suelo').value, 5), w, H), 0, 0); im.onload = () => c.getContext('2d').drawImage(im, 32, 24); im.src = `../../../arte-pixellab/belico/mapa/${n}.png`; ficha(h, c, t, 'Lleva su propia tierra y su propia luz: no se une a la zanja ni puede girar.'); } },
+  detalles() { const e = $('estilo').value, S = E.semilla, vacio = (tam, m) => ({ tam, zanjas: [], pozos: [], techos: [], aspilleras: [], objetos: [], redes: [], crateres: [], derrumbes: [], rodadas: [], manchas: [], focos: [], ...op({ edad: 0 }), semilla: S, ...m });
+    let g = grupo('Rodadas', 'cuatro'); const via = (y, d = 0) => [[-2, y], [8, y + 1.4 + d], [17, y - .8], [26, y + .6]], suave = p => { for (let n = 3; n; n--) { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i]; o.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } o.push(p.at(-1)); p = o; } return p; }, rod = (t, n, ...r) => ficha(g, lienzo(relieve(vacio([24, 20], { rodadas: r.map((q, i) => ({ sal: S * 31 + i * 7, pasadas: 1, ...q })) })), e), t, n);
+    rod('Una pasada de cada', `Arriba coche, en medio camión, abajo tanque: ${Object.values(RODADAS).map(r => num(r.via, 1) + ' m').join(', ')} entre huellas.`, { tipo: 'coche', pts: suave(via(4)) }, { tipo: 'camion', pts: suave(via(9.5)) }, { tipo: 'oruga', pts: suave(via(15.5)) });
+    rod('Ruta usada', 'Ninguna pasada pisa la anterior: se trenzan y revuelven toda la franja (ref-2, ref-4).', { tipo: 'camion', pts: suave(via(9)), pasadas: 5 }, { tipo: 'oruga', pts: suave(via(10.5, 1)), pasadas: 2 });
+    rod('Media vuelta', 'El bucle de ref-5: donde se descarga.', { tipo: 'camion', pts: suave([[-2, 13], [8, 13], [15, 11.6], [20.5, 8.6], [18.6, 3.4], [12.6, 4.4], [12.4, 9.4], [6, 13.8], [-2, 14.6]]), pasadas: 2 });
+    { const P = vacio([24, 20], { agua: true, suelo: 'negra', rodadas: [{ tipo: 'oruga', pts: suave(via(10)), pasadas: 3, sal: S }] }); ficha(g, lienzo(relieve(P), e), 'Barro', 'Más hondas y con charcos.'); }
+    g = grupo('Quién ha estado aquí', 'cuatro'); for (const [k, t, n] of [['canon', 'Cañón', 'Vainas amontonadas a la derecha, cajas llenas apiladas y vacías tiradas por detrás.'], ['mortero', 'Mortero', 'Cajas y tubos de carga, detrás.'], ['nido', 'Nido', 'Casquillos a la derecha del arma.'], ['refugio', 'Refugio', 'Un corro de basura junto a la boca, tablas y a veces una lona.']]) ficha(g, lienzo(relieve(pieza(k, S, op({ uso: 1, edad: 0, fase: 4, frente: 0 }))), e), t, n);
+    g = grupo('El mismo sitio, con más uso', 'tres'); for (const [u, t] of [[0, 'Sin estrenar'], [.5, 'Días'], [1, 'Semanas']]) ficha(g, lienzo(relieve(posicion(S, op({ uso: u, edad: 0, fase: 4, frente: 0, impactos: 0 }))), e, [140, 100, 250, 180]), t, u ? '' : 'Solo la obra.'); },
+  seccion() { const id = $('pieza').value, m = .05, R = relieve({ ...pieza(id, E.semilla, op({ frente: 0, fase: 3, uso: 0 })) }, m), x = Math.round(R.w * ({ quiebro: .3, puestos: .5 }[id] || .5)), col = y => y * R.w + x, S = 64, ancho = 13, alto = 5.4, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = ancho * S; c.height = alto * S;
+    let hondo = 0, yc = R.h >> 1; for (let y = 60; y < R.h - 60; y++) if (R.hoyo[col(y)] > hondo + .02) { hondo = R.hoyo[col(y)]; } const fondo = []; for (let y = 60; y < R.h - 60; y++) if (R.hoyo[col(y)] > hondo * .9) fondo.push(y); if (fondo.length) { let a = fondo[0], b = a; for (const y of fondo) { if (y - b > 3) break; b = y; } yc = (a + b) >> 1; }
+    const suelo0 = 2.7, Y0 = yc * m - ancho / 2, T = TIERRA[R.suelo], css = a => `rgb(${a})`; g.fillStyle = '#8f9a94'; g.fillRect(0, 0, c.width, c.height);
+    for (let px = 0; px < c.width; px += 4) { const y = Math.round((Y0 + px / S) / m); if (y < 0 || y >= R.h) continue; const i = col(y), z = R.z[i], ter = z > .04 && R.mat[i] === M.TIERRA, sy = Math.round((suelo0 - z) * S / 4) * 4, s0 = suelo0 * S | 0; g.fillStyle = css(T[1]); g.fillRect(px, sy, 4, c.height - sy); g.fillStyle = css(T[0]); for (let k = 0; k < 9; k++) if (hash(px, k) < .3) g.fillRect(px, s0 + 24 + k * 16 > sy ? s0 + 24 + k * 16 : sy, 4, 4); if (z > .04) { g.fillStyle = css(ter ? T[3] : [110, 84, 60]); g.fillRect(px, sy, 4, s0 - sy); g.fillStyle = css(T[4]); g.fillRect(px, sy, 4, 4); if (R.hoyo[i] > .2) { g.fillStyle = '#17110e'; g.fillRect(px, s0, 4, R.hoyo[i] * S); } } else if (z > -.02) { g.fillStyle = '#7d8350'; g.fillRect(px, sy, 4, 5); } }
+    // una persona de 1,75 m de pie en el fondo
+    const hx = c.width / 2 - 8, pie = (suelo0 + hondo) * S; g.fillStyle = '#1c2418'; g.fillRect(hx - 6, pie - 88, 28, 48); g.fillRect(hx - 4, pie - 42, 10, 42); g.fillRect(hx + 10, pie - 42, 10, 42); g.fillStyle = '#4d5a38'; g.fillRect(hx - 2, pie - 112, 20, 22);
+    // medidas a cada lado
+    const lado = s => { let max = 0, w = 0, area = 0, vac = 0; for (let k = 0; k < 6.4 / m; k++) { const i = col(yc + s * k); if (i < 0 || i >= R.z.length) break; const t = R.tierra[i]; if (t > .05) { max = Math.max(max, t); w++; area += t * m; vac = 0; } else if (w && ++vac > 8) break; } return { max, w: w * m, area }; }; let an = 0, cav = 0; for (let k = -6.4 / m | 0; k < 6.4 / m; k++) { const v = R.hoyo[col(yc + k)] || 0; if (v > .1) an++; cav += v * m; }
+    const N = lado(-1), Z = lado(1); g.fillStyle = '#141311'; g.font = '16px "ADM Pixel"'; g.textAlign = 'center'; g.fillText('enemigo', 60, 26); g.fillText('propio', c.width - 60, 26); g.fillText(num(N.max, 2) + ' m', c.width / 2 - 150, 90); g.fillText(num(Z.max, 2) + ' m', c.width / 2 + 150, 90);
+    const G = grupo(''); G.style.gridTemplateColumns = '1fr'; ficha(G, c, PIEZAS[id].nombre, 'La figura mide 1,75 m.'); const t = document.createElement('table'); t.innerHTML = '<tr><th></th><th>Delante</th><th>Zanja</th><th>Detrás</th></tr>' + [['Ancho', num(N.w, 1) + ' m', num(an * m, 1) + ' m', num(Z.w, 1) + ' m'], ['Alto / hondo', num(N.max, 2) + ' m', num(hondo, 2) + ' m', num(Z.max, 2) + ' m'], ['Área del corte', num(N.area, 2) + ' m²', num(cav, 2) + ' m²', num(Z.area, 2) + ' m²'], ['Del fondo a la cima', num(hondo + N.max, 2) + ' m', '', num(hondo + Z.max, 2) + ' m']].map(f => `<tr>${f.map(v => `<td>${v}</td>`).join('')}</tr>`).join(''); $('hoja').append(t); const p = document.createElement('p'); p.id = 'nota'; p.textContent = `En la pieza entera: ${cuentas(R.cuentas)} En un corte suelto no tiene por qué cuadrar: la tierra va a montones.`; p.style.marginTop = '12px'; $('hoja').append(p); },
+  tiempo() { const e = $('estilo').value, hace = (g, id, m, t, n, s = E.semilla) => { const R = relieve(pieza(id, s, op({ edad: 0, agua: false, reparto: .5, uso: .3, ...m }))); ficha(g, lienzo(R, e), t, n); };
+    let g = grupo('Fases de la trinchera', 'cuatro'); [['', ''], ['Un pozo por tirador, con su tierra alrededor.'], ['Se unen los pozos: media profundidad, agachado.'], ['Hondo completo: de pie sin asomar.'], ['Sacos en los puestos.']].forEach(([n], i) => i && hace(g, 'puestos', { fase: i }, i + ' · ' + FASES[i], n));
+    g = grupo('Fases del cañón', 'cuatro'); [['', ''], ['La pieza en el suelo y la tierra marcada.'], ['Medio pozo y munición en hoyos.'], ['Anillo completo.'], ['Munición bajo techo.']].forEach(([n], i) => i && hace(g, 'canon', { fase: i }, i + ' · ' + FASES[i].replace('Pozos de tirador', 'Emplazado').replace('Zanja somera', 'Anillo bajo').replace('Zanja completa', 'Anillo completo'), n));
+    g = grupo('Edad', 'cuatro'); [[0, 'Recién cavada', 'Tierra viva, bordes duros.'], [.4, 'Semanas', 'Se asienta y pierde color.'], [.7, 'Meses', 'Empieza la hierba; la zanja se cierra.'], [1, 'Abandonada', 'Un surco entre dos lomos que ya son campo.']].forEach(([v, t, n]) => hace(g, 'cruce', { edad: v, fase: 3 }, t, n));
+    g = grupo('Suelo', 'cuatro'); for (const k in SUELOS) hace(g, 'isla', { suelo: k, fase: 3 }, SUELOS[k].nombre, `Al cavarla crece un ${num((SUELOS[k].esponja - 1) * 100)} %.`); hace(g, 'isla', { suelo: 'negra', fase: 3, agua: true }, 'Tierra negra encharcada', 'Agua en el fondo.');
+    g = grupo('Impactos', 'cuatro'); [['Sin impacto', []], ['Mortero al lado', [{ x: 16.5, y: 6.8, radio: 1 }]], ['Mortero dentro', [{ x: 14, y: 10, radio: 1.1 }]], ['Artillería', [{ x: 14, y: 9.4, radio: 2.4 }]], ['Artillería pesada', [{ x: 13, y: 9.6, radio: 3.6 }]]].forEach(([t, c], i) => { const P = pieza('tramo', E.semilla, op({ edad: 0, agua: false, fase: 3, frente: 0, uso: 0 })); P.crateres.push(...c); ficha(g, lienzo(relieve(P), e), t, ['', 'Muerde el terraplén; la zanja aguanta.', 'Hunde un tramo de un par de metros.', 'La corta: hay que rodear o volver a cavar.', 'Borra 7 m con sus dos terraplenes.'][i]); }); },
+  async mapa() { const lee = n => new Promise((ok, mal) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); ok(g.getImageData(0, 0, c.width, c.height)); }; im.onerror = mal; im.src = `../trincheras/datos/${n}.png`; }), vista = E.vista, [s, ...mal] = await Promise.all(['suelo', 'edificios', 'calle', 'agua', 'monte'].map(lee)); if (E.vista !== vista) return; $('hoja').replaceChildren();
+    const X0 = 330, Y0 = 170, W = 260, H = 150, W0 = s.width, ocupa = (x, y) => mal.some(m => m.data[(y * W0 + x) * 4] > 60), sitios = []; for (let k = 0; k < 900 && sitios.length < 4; k++) { const x = 2 + hash(k, E.semilla) * (W - 40) | 0, y = 2 + hash(k + 999, E.semilla) * (H - 30) | 0; if (sitios.some(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 30)) continue; let mal2 = 0; for (let v = 4; v < 22; v += 2) for (let u = 4; u < 32; u += 2) if (ocupa(X0 + x + u, Y0 + y + v)) mal2++; if (mal2 < 4) sitios.push({ x, y }); }
+    const Rs = sitios.map((_, i) => { const P = (i === 3 ? bateria : posicion)(E.semilla + i, op({ suelo: 'caliza', impactos: 14 })); P.rodadas = []; return relieve(P); });
+    for (const [esc, k, t] of [[3.38, 1, 'Mapa entero · 3,38 m por píxel'], [1.69, 2, 'Animación · 1,69 m por píxel']]) { const w = W * k, h = H * k, d = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = ((Y0 + (y / k | 0)) * W0 + X0 + (x / k | 0)) * 4; d.set(s.data.subarray(j, j + 4), (y * w + x) * 4); } sitios.forEach((q, i) => pintaMapa(d, w, h, Rs[i], q.x * k, q.y * k, esc)); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); const g = grupo(''); g.style.gridTemplateColumns = '1fr'; g.style.marginBottom = '14px'; ficha(g, c, t, `${sitios.length} posiciones en terreno libre, puestas al azar: aquí no se busca cobertura, eso lo hace trincheras.`); } } };
+let pend = 0; function monta() { if (!VISTAS[E.vista]) E.vista = 'variantes'; const [, nota, usa] = VISTAS[E.vista], u = usa.split(' '); $('nota').textContent = nota; for (const b of $('vistas').children) b.setAttribute('aria-pressed', b.dataset.v === E.vista); for (const k of [...CONTROLES, 'agua']) ($('l-' + k) || $(k)).hidden = !u.includes(k);
+  $('v-frente').textContent = RUMBO[Math.round($('frente').value / 45) % 8]; $('v-reparto').textContent = num($('reparto').value * 100) + ' %'; $('v-uso').textContent = +$('uso').value === 0 ? 'sin estrenar' : $('uso').value < .4 ? 'poco' : $('uso').value < .8 ? 'días' : 'semanas'; $('v-impactos').textContent = $('impactos').value; $('v-edad').textContent = +$('edad').value === 0 ? 'recién cavada' : $('edad').value < .5 ? 'semanas' : $('edad').value < 1 ? 'meses' : 'abandonada'; $('hoja').replaceChildren(); return V[E.vista](); }
+for (const k of CONTROLES) $(k).oninput = () => { clearTimeout(pend); pend = setTimeout(monta, 60); };
+$('que').addEventListener('input', () => { E.golpes = []; });
+$('otra').onclick = () => { E.semilla++; E.golpes = []; monta(); }; $('agua').onclick = () => { $('agua').setAttribute('aria-pressed', !agua()); monta(); };
+await document.fonts?.load?.('16px "ADM Pixel"').catch(() => {}); window.F = { E, monta }; monta();
+</script></body></html>

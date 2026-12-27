@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trincheras · generador</title>
+<meta name="claude:search" content="Generador procedural de trincheras y defensas sobre un mapa real en pixel art: traza la línea por la cobertura, elige puntos fuertes, cava en zigzag, añade refugios, nidos, morteros, zanja antitanque, dientes de dragón, alambrada, minas, cráteres y vehículos quemados. Vista del mapa entero y vista táctica de cerca, con deslizadores para cada regla.">
+<script src="../../../juego/fuente.js"></script>
+<style>
+:root{--f:#141311;--t:#231a16;--t2:#3b2d25;--c:#f2e7cc;--a:#c8b27c;--m:#8f8878;--r:#b3261e;--y:#e0ae3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--f);color:var(--c);font:15px/1.35 'ADM Pixel',monospace;-webkit-font-smoothing:none}
+button,select,input{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:100vh}
+#vista{position:relative;overflow:auto;background:#000}
+#vista canvas{display:block;image-rendering:pixelated;transform-origin:0 0}
+#barra{position:sticky;top:0;left:0;z-index:2;display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:#0d0c0bdd}
+#barra button{padding:3px 10px;background:none;border:0;box-shadow:0 0 0 2px var(--m);cursor:pointer}
+#barra button[aria-pressed=true]{background:var(--y);color:var(--t);box-shadow:0 0 0 2px var(--y)}
+#barra .sep{width:10px}
+#panel{background:var(--t);overflow:auto;padding:10px 12px 30px;border-left:3px solid #000}
+h1{font-size:18px;font-weight:400;margin:0 0 4px;color:var(--y)}
+h2{font-size:14px;font-weight:400;color:var(--a);margin:14px 0 4px;border-bottom:1px solid var(--t2)}
+.d{display:grid;grid-template-columns:1fr 52px;gap:0 6px;align-items:center;font-size:13px;margin:3px 0}
+.d input{grid-column:1/3;width:100%;accent-color:var(--y);height:18px}
+.d b{font-weight:400;text-align:right;color:var(--y)}
+.capas{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
+.capas label{display:flex;gap:4px;align-items:center}
+select{background:var(--t2);border:0;padding:3px}
+.nota{font-size:12px;color:var(--m);margin-top:10px}
+#info{font-size:12px;color:var(--a);margin-top:6px;white-space:pre-line}
+.rojo{background:var(--r)!important;box-shadow:0 0 0 2px #000!important}
+@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:60vh auto;height:auto}#panel{border-left:0}}
+</style></head><body>
+<div id="app">
+  <section id="vista">
+    <div id="barra">
+      <button data-v="op" aria-pressed="true">Mapa entero</button><button data-v="tac" aria-pressed="false">Vista táctica</button><button data-v="anim" aria-pressed="false">Animación</button>
+      <select id="pf" aria-label="Qué se mira de cerca" style="max-width:100%"></select>
+      <span class="sep"></span>
+      <button data-z="1" aria-pressed="false">×1</button><button data-z="2" aria-pressed="true">×2</button><button data-z="3" aria-pressed="false">×3</button>
+      <span class="sep"></span>
+      <button id="otra" class="rojo">Otra semilla</button><button id="copiar">Copiar ajustes</button>
+    </div>
+    <canvas id="lienzo"></canvas>
+  </section>
+  <aside id="panel">
+    <h1>Trincheras y defensas</h1>
+    <div class="nota">Pastriz, 3,38 m por píxel. Reglas en reglas.md.</div>
+    <h2>Capas</h2><div class="capas" id="capas"></div>
+    <div id="deslizadores"></div>
+    <div id="info"></div>
+    <div class="nota" id="ayuda-anim">En «Animación», toca el mapa para lanzar:</div>
+    <select id="lanza" aria-label="Explosión que se lanza al tocar"><option value="">Al azar</option></select>
+    <div class="capas" style="margin-top:6px"><button id="b-estalla" class="rojo" style="border:0;padding:3px 8px">Estalla un blindado</button><button id="b-cortina" class="rojo" style="border:0;padding:3px 8px">Cortina de humo</button><button id="b-columna" class="rojo" style="border:0;padding:3px 8px">Columna blindada</button></div>
+  </aside>
+</div>
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const W = 888, H = 497, MPP = 3.38, TAC = 0.25;   // metros por píxel: mapa y vista táctica
+const ARTE = '../../../arte-pixellab/belico/mapa/';
+
+/* ---------- ajustes ---------- */
+const DEF = [
+  ['Frente', [['enemigo', 'Enemigo viene del (grados)', 0, 359, 1, 40], ['dist', 'Distancia al pueblo (m)', 100, 1500, 10, 560], ['ancho', 'Anchura del frente (m)', 300, 2400, 20, 1500], ['desvio', 'Desvío máximo de la recta (m)', 20, 400, 5, 170], ['apego', 'Apego a la cobertura', 0, 1, 0.05, 0.8]]],
+  ['Puntos fuertes', [['npf', 'Cuántos', 1, 9, 1, 5], ['sep', 'Separación mínima (m)', 100, 800, 10, 320], ['cont', 'Continuidad (0 aislados, 1 línea)', 0, 1, 0.05, 0.35], ['largo', 'Largo de cada uno (m)', 60, 400, 10, 190]]],
+  ['Forma', [['estilo', 'Estilo: 0 zigzag, 1 greca, 2 onda', 0, 2, 1, 0], ['tramo', 'Tramo (m)', 3, 24, 0.5, 12], ['amp', 'Amplitud (m)', 0.5, 8, 0.25, 4], ['ruido', 'Irregularidad', 0, 1, 0.05, 0.35]]],
+  ['Detrás', [['refugio', 'Un refugio cada (m)', 10, 80, 2, 26], ['comu', 'Trincheras de comunicación', 0, 1, 1, 1], ['mortero', 'Morteros por punto fuerte', 0, 3, 1, 1], ['red', 'Posiciones con red (%)', 0, 100, 5, 45]]],
+  ['Obstáculos', [['obst', 'Distancia por delante (m)', 0, 1200, 20, 420], ['dientes', 'Filas de dientes de dragón', 0, 6, 1, 4], ['alambre', 'Alambrada', 0, 1, 1, 1], ['minas', 'Campo de minas (m de fondo)', 0, 200, 10, 60]]],
+  ['Animación', [['viento', 'Viento hacia (grados)', 0, 359, 5, 110], ['vfuerza', 'Fuerza del viento', 0, 10, 0.5, 3], ['ritmo', 'Impactos por minuto', 0, 120, 5, 40], ['velo', 'Velocidad', 0.25, 3, 0.25, 1], ['tiros', 'Ráfagas por minuto (trazadoras)', 0, 120, 5, 30], ['noche', 'Noche: 0 día, 1 noche', 0, 1, 1, 0], ['oscuro', 'Oscuridad de la noche', 0.5, 0.95, 0.05, 0.8], ['fxesc', 'Tamaño de las explosiones', 0.25, 1.2, 0.05, 0.7]]],
+  ['Guerra', [['arti', 'Artillería', 0, 1, 0.05, 0.45], ['sigma', 'Dispersión (m)', 10, 200, 5, 55], ['vehic', 'Vehículos quemados', 0, 12, 1, 5], ['edad', 'Edad de la tierra (0 recién cavada)', 0, 1, 0.05, 0.35]]],
+];
+const CAPAS = [['trinch', 'Trincheras'], ['comu', 'Comunicación'], ['refug', 'Refugios'], ['nidos', 'Nidos'], ['morteros', 'Morteros'], ['obst', 'Obstáculos'], ['minas', 'Minas'], ['crater', 'Cráteres'], ['vehic', 'Vehículos'], ['red', 'Redes']];
+let P = {}, capa = {}, semilla = 7, vista = 'op', zoom = 2, pfSel = 0;   // pfSel: puesto en FOCOS (puntos fuertes y, detrás, vehículos)
+let FOCOS = [];
+for (const [, ds] of DEF) for (const [k, , , , , v] of ds) P[k] = v;
+for (const [k] of CAPAS) capa[k] = true;
+try { const g = JSON.parse(localStorage.getItem('trincheras') || 'null'); if (g) { Object.assign(P, g.P); Object.assign(capa, g.capa); semilla = g.semilla ?? semilla; } } catch {}
+const guarda = () => { try { localStorage.setItem('trincheras', JSON.stringify({ P, capa, semilla })); } catch {} };
+
+$('deslizadores').innerHTML = DEF.map(([t, ds]) => `<h2>${t}</h2>` + ds.map(([k, n, a, b, s]) => `<label class="d">${n}<b id="v-${k}"></b><input type="range" id="s-${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('')).join('');
+$('capas').innerHTML = CAPAS.map(([k, n]) => `<label><input type="checkbox" id="c-${k}" ${capa[k] ? 'checked' : ''}>${n}</label>`).join('');
+const etiquetas = () => { for (const [, ds] of DEF) for (const [k] of ds) $('v-' + k).textContent = k === 'estilo' ? ['zigzag', 'greca', 'onda'][P[k]] : P[k]; };
+
+/* ---------- utilidades ---------- */
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gauss = r => { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const carga = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+const pixeles = im => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, W, H).data; };
+
+/* ---------- datos del mapa ---------- */
+const M = {}; let SUELO, SPR = {};
+async function inicio() {
+  const [rec, pin, ada, fpi, fue, esc] = await Promise.all([import('../explosiones/recetas.js'), import('../explosiones/pintor.js'), import('./adaptador.js'), import('../fortificaciones/pintor.js'), import('../vehiculos/fuego.js'), import('../vehiculos/escena.js')]); EX = { ...rec, ...pin }; FO = { ...ada, ponCapa: fpi.ponCapa, tizna: esc.tizna, cuerpoFuego: fue.cuerpoFuego, brilloFuego: fue.brilloFuego };
+  for (const [k, T] of Object.entries(EX.TIPOS)) $('lanza').add(new Option(T.nombre, k));
+  const n = ['suelo', 'calle', 'edificios', 'monte', 'caminos', 'acequias', 'agua', 'parque'];
+  const ims = await Promise.all(n.map(k => carga('datos/' + k + '.png')));
+  n.forEach((k, i) => { const d = pixeles(ims[i]); if (k === 'suelo') SUELO = d; else { const m = new Uint8Array(W * H); for (let j = 0; j < W * H; j++) m[j] = d[j * 4] > 60 ? 1 : 0; M[k] = m; } });
+  // cobertura: monte, parque, lindes, acequias y borde de edificio; y la distancia a ella (en píxeles, hasta 8)
+  const cub = new Uint8Array(W * H), E = M.edificios;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x;
+    const borde = E[i] && (!E[i - 1] || !E[i + 1] || !E[i - W] || !E[i + W]);
+    if (M.monte[i] || M.parque[i] || M.caminos[i] || M.acequias[i] || borde) cub[i] = 1; }
+  M.cub = cub; M.dc = new Uint8Array(W * H).fill(9);
+  let fr = []; for (let i = 0; i < W * H; i++) if (cub[i]) { M.dc[i] = 0; fr.push(i); }
+  for (let d = 1; d <= 8; d++) { const nf = []; for (const i of fr) for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && M.dc[j] > d) { M.dc[j] = d; nf.push(j); } fr = nf; }
+  // centro del pueblo: media de los edificios
+  let sx = 0, sy = 0, c = 0; for (let i = 0; i < W * H; i++) if (E[i]) { const x = i % W, y = (i / W) | 0; if (Math.hypot(x - 470, y - 300) < 120) { sx += x; sy += y; c++; } }
+  M.centro = [sx / c, sy / c];
+  const nombres = ['erizo'];
+  const sp = await Promise.all(nombres.map(k => carga(ARTE + k + '.png')));
+  nombres.forEach((k, i) => SPR[k] = sp[i]);
+  genera();
+}
+
+/* ---------- caminos más baratos (Dijkstra con montículo) ---------- */
+function coste(i) { if (M.agua[i]) return Infinity; if (M.edificios[i]) return 60; if (M.calle[i]) return 6; const d = M.dc[i]; return d <= 2 ? 1 : d <= 4 ? 2.5 : 4; }
+function busca(ini, esMeta, extra, radio) {
+  const N = W * H, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), hecho = new Uint8Array(N), heap = [];
+  const push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return t; };
+  const [x0, y0] = ini; const s = Math.round(y0) * W + Math.round(x0); dist[s] = 0; push(0, s);
+  const V = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  while (heap.length) {
+    const [d, i] = pop(); if (hecho[i] || d > dist[i]) continue; hecho[i] = 1;
+    const x = i % W, y = (i / W) | 0;
+    if (esMeta(x, y, i)) { const r = []; for (let k = i; k >= 0; k = prev[k]) r.push([k % W, (k / W) | 0]); return r.reverse(); }
+    if (radio && Math.hypot(x - x0, y - y0) > radio) continue;
+    for (const [dx, dy, l] of V) { const nx = x + dx, ny = y + dy; if (nx < 1 || ny < 1 || nx >= W - 1 || ny >= H - 1) continue;
+      const j = ny * W + nx, c = coste(j) + extra(nx, ny); if (!isFinite(c)) continue;
+      const nd = d + c * l; if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(nd, j); } }
+  }
+  return null;
+}
+
+/* ---------- polilíneas ---------- */
+function rdp(p, e) { if (p.length < 3) return p; const [a, b] = [p[0], p[p.length - 1]]; let mx = 0, k = 0; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  for (let i = 1; i < p.length - 1; i++) { const d = Math.abs((b[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (b[1] - a[1])) / L; if (d > mx) { mx = d; k = i; } }
+  return mx > e ? [...rdp(p.slice(0, k + 1), e).slice(0, -1), ...rdp(p.slice(k), e)] : [a, b]; }
+const chaikin = p => p.length < 3 ? p : [p[0], ...p.slice(0, -1).flatMap((a, i) => { const b = p[i + 1]; return [[a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]]; }), p[p.length - 1]];
+function medida(p) { const s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return s; }
+function en(p, s, t) { let i = 1; while (i < p.length - 1 && s[i] < t) i++; const a = p[i - 1], b = p[i], l = s[i] - s[i - 1] || 1, f = Math.max(0, Math.min(1, (t - s[i - 1]) / l));
+  const tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l; return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, tx, ty }; }
+function tramoDe(p, s, a, b) { const r = []; for (let t = a; t < b; t += 1) { const q = en(p, s, t); r.push([q.x, q.y]); } const q = en(p, s, b); r.push([q.x, q.y]); return r; }
+// forma: zigzag, greca u onda; u = hacia el enemigo (para orientar la greca)
+function forma(p, tramo, amp, estilo, ruido, u, r) {
+  const s = medida(p), L = s[s.length - 1], paso = tramo / MPP, A = amp / MPP, o = [];
+  if (L < paso) return p;
+  let k = 0, prev = 0;
+  for (let t = 0; t <= L + 1e-6; t += paso, k++) {
+    const q = en(p, s, Math.min(t, L)); let nx = -q.ty, ny = q.tx; if (nx * u[0] + ny * u[1] < 0) { nx = -nx; ny = -ny; }
+    const j = (r() - .5) * 2 * ruido * A;
+    let off = estilo === 0 ? (k % 2 ? A : -A) : estilo === 1 ? ((k >> 0) % 2 ? A : -A) : A * Math.sin(t / paso * Math.PI);
+    off += j;
+    if (estilo === 1) o.push([q.x + nx * prev, q.y + ny * prev]);
+    o.push([q.x + nx * off, q.y + ny * off]); prev = off;
+  }
+  return o;
+}
+
+/* ---------- generación ---------- */
+let G = null;
+function genera() {
+  const T0 = performance.now(), marca = n => console.log('genera', n, Math.round(performance.now() - T0), 'ms');
+  const r = rng(semilla), [cx, cy] = M.centro, th = P.enemigo * Math.PI / 180;
+  const u = [Math.sin(th), -Math.cos(th)], v = [Math.cos(th), Math.sin(th)];
+  const d = P.dist / MPP, w = P.ancho / 2 / MPP, dv = P.desvio / MPP;
+  const fuera = (x, y) => (x - cx) * u[0] + (y - cy) * u[1] - d, lado = (x, y) => (x - cx) * v[0] + (y - cy) * v[1];
+  const pA = [cx + u[0] * d - v[0] * w, cy + u[1] * d - v[1] * w], pB = [cx + u[0] * d + v[0] * w, cy + u[1] * d + v[1] * w];
+  const dentro = ([x, y]) => x > 2 && y > 2 && x < W - 3 && y < H - 3;
+  const clamp = ([x, y]) => [Math.max(3, Math.min(W - 4, x)), Math.max(3, Math.min(H - 4, y))];
+  const A0 = clamp(pA), B0 = clamp(pB);
+  const k = 2 + (1 - P.apego) * 30;
+  const traza = busca(A0, (x, y) => Math.hypot(x - B0[0], y - B0[1]) < 1.5, (x, y) => { const o = fuera(x, y); if (Math.abs(o) > dv) return Infinity; const l = lado(x, y); if (l < -w - 8 || l > w + 8) return Infinity; return k * (o / dv) ** 2 + (1 - P.apego) * 2; });
+  marca('traza'); if (!traza) { G = null; dibuja(); return; }
+  let L = chaikin(chaikin(rdp(traza, 1.1)));
+  const sL = medida(L), LL = sL[sL.length - 1];
+  // puntos fuertes: cobertura + campo de tiro hacia el enemigo
+  const cand = [];
+  for (let t = 4; t < LL - 4; t += 3) { const q = en(L, sL, t), i = Math.round(q.y) * W + Math.round(q.x);
+    let ab = 0, n = 0; for (let a = -25; a <= 25; a += 8.3) { const an = th + a * Math.PI / 180, ux = Math.sin(an), uy = -Math.cos(an);
+      for (let rr = 4; rr <= 150 / MPP * 1; rr += 3) { const x = Math.round(q.x + ux * rr), y = Math.round(q.y + uy * rr); if (x < 0 || y < 0 || x >= W || y >= H) continue; const j = y * W + x; n++; if (!M.edificios[j] && !M.monte[j]) ab++; } }
+    cand.push({ t, x: q.x, y: q.y, p: 0.7 / (1 + M.dc[i]) + (n ? ab / n : 0) + r() * 0.15 }); }
+  cand.sort((a, b) => b.p - a.p);
+  const pfs = [];
+  for (const c of cand) { if (pfs.length >= P.npf) break; if (pfs.every(p => Math.abs(p.t - c.t) >= P.sep / MPP)) pfs.push(c); }
+  pfs.sort((a, b) => a.t - b.t);
+  // tramos cavados
+  const largo = (P.largo + P.cont * Math.max(0, P.sep * 2)) / MPP, tramos = [];
+  for (const p of pfs) { let a = Math.max(0, p.t - largo / 2), b = Math.min(LL, p.t + largo / 2);
+    const prevT = tramos[tramos.length - 1]; if (prevT && a <= prevT.b + 2) { prevT.b = b; continue; } tramos.push({ a, b }); }
+  if (P.cont >= 0.99) { tramos.length = 0; tramos.push({ a: 0, b: LL }); }
+  const trinch = tramos.map(({ a, b }) => ({ eje: tramoDe(L, sL, a, b), a, b }));
+  trinch.forEach(tr => tr.linea = forma(tr.eje, P.tramo, P.amp, +P.estilo, P.ruido, u, r));
+  marca('puntos fuertes');
+  // refugios, nidos y morteros
+  const refug = [], nidos = [], morteros = [];
+  for (const tr of trinch) { const s = medida(tr.eje), l = s[s.length - 1];
+    for (let t = P.refugio / MPP / 2; t < l; t += P.refugio / MPP) { const q = en(tr.eje, s, t); let nx = -q.ty, ny = q.tx; if (nx * u[0] + ny * u[1] > 0) { nx = -nx; ny = -ny; }
+      refug.push({ x: q.x + nx * 4.5 / MPP * 1.6, y: q.y + ny * 4.5 / MPP * 1.6, bx: q.x, by: q.y, red: r() * 100 < P.red }); }
+    for (const e of [0, l]) { const q = en(tr.eje, s, e), sg = e ? 1 : -1; nidos.push({ x: q.x + u[0] * 9 / MPP + q.tx * sg * 6 / MPP, y: q.y + u[1] * 9 / MPP + q.ty * sg * 6 / MPP, red: r() * 100 < P.red }); } }
+  for (const p of pfs) for (let m = 0; m < P.mortero; m++) { const dd = (100 + r() * 100) / MPP, ll = (r() - .5) * 120 / MPP; const x = p.x - u[0] * dd + v[0] * ll, y = p.y - u[1] * dd + v[1] * ll, i = Math.round(y) * W + Math.round(x);
+    if (dentro([x, y]) && !M.agua[i] && !M.edificios[i]) morteros.push({ x, y, red: r() * 100 < P.red, pf: p }); }
+  // uniones: ramal corto de la trinchera a cada refugio y nido; senda pisada hasta cada mortero
+  const ramales = [], sendas = [];
+  const cerca = (x, y) => { let b = null, bd = 1e9; for (const tr of trinch) for (const q of tr.linea) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < bd) { bd = d; b = q; } } return b; };
+  for (const f of refug) { const q = cerca(f.x, f.y); if (q) ramales.push([q, [f.x, f.y]]); }
+  for (const n of nidos) { const q = cerca(n.x, n.y); if (q) ramales.push([q, [(q[0] + n.x) / 2 + (r() - .5), (q[1] + n.y) / 2 + (r() - .5)], [n.x, n.y]]); }
+  for (const mo of morteros) { const q = cerca(mo.x, mo.y); if (!q) continue; const a = [mo.x, mo.y], pts = [a];
+    for (let k = 1; k < 6; k++) { const f = k / 6; pts.push([a[0] + (q[0] - a[0]) * f + gauss(r) * 0.8, a[1] + (q[1] - a[1]) * f + gauss(r) * 0.8]); } pts.push(q); sendas.push(chaikin(pts)); }
+  marca('refugios, nidos, morteros');
+  // comunicación hacia atrás
+  const comu = [];
+  if (+P.comu) for (const p of pfs) { const ruta = busca([p.x - u[0] * 2, p.y - u[1] * 2], (x, y, i) => (M.calle[i] || M.edificios[i - 1] || M.edificios[i + 1] || M.monte[i] || M.caminos[i]) && (x - p.x) * u[0] + (y - p.y) * u[1] < -45 / MPP, (x, y) => ((x - p.x) * u[0] + (y - p.y) * u[1] > 0 ? 3 : 0), 110);
+    if (ruta && ruta.length > 4) comu.push(forma(chaikin(rdp(ruta, 1.2)), 6, 1.5, 0, P.ruido, u, r)); }
+  marca('comunicación');
+  // obstáculos: paralela por delante, en tramos rectos largos
+  let obst = null, pasos = [];
+  if (P.obst > 0) { const off = P.obst / MPP; const par = [];
+    for (let t = 0; t <= LL; t += 2) { const q = en(L, sL, t); par.push([q.x + u[0] * off, q.y + u[1] * off]); }
+    obst = rdp(par, 7);
+    // pasos en los caminos: dónde la paralela cruza una calle
+    const so = medida(obst), lo = so[so.length - 1];
+    for (let t = 0; t < lo; t += 1) { const q = en(obst, so, t), i = Math.round(q.y) * W + Math.round(q.x); if (dentro([q.x, q.y]) && M.calle[i] && !pasos.some(p => Math.abs(p.t - t) < 6)) pasos.push({ t, x: q.x, y: q.y }); }
+    obst = { linea: obst, s: so, L: lo }; }
+  // artillería: cráteres alrededor de las posiciones
+  const pos = [...trinch.flatMap(t => t.eje.filter((_, i) => i % 6 === 0)), ...nidos.map(n => [n.x, n.y]), ...morteros.map(m => [m.x, m.y]), ...refug.map(f => [f.x, f.y])];
+  const crat = [], nc = Math.round(P.arti * 520);
+  for (let i = 0; i < nc && pos.length; i++) { let x, y;
+    if (r() < 0.72) { const [px, py] = pos[Math.floor(r() * pos.length)]; x = px + gauss(r) * P.sigma / MPP; y = py + gauss(r) * P.sigma / MPP; }
+    else { const tt = r() * LL, q = en(L, sL, tt), a = (r() * 1.4 - 0.5) * (P.obst + 300) / MPP; x = q.x + u[0] * a + gauss(r) * 6; y = q.y + u[1] * a + gauss(r) * 6; }
+    const rad = (1.5 + r() ** 2 * 7) / MPP; if (dentro([x, y]) && !M.agua[Math.round(y) * W + Math.round(x)]) crat.push({ x, y, r: rad }); }
+  // vehículos quemados en los caminos delante de los obstáculos
+  const vehic = [], tipos = ['carro-quemado', 'blindado-quemado', 'camion-quemado', 'coche-quemado'];
+  const calles = []; for (let y = 3; y < H - 3; y += 1) for (let x = 3; x < W - 3; x += 1) { const i = y * W + x; if (!M.calle[i]) continue; const o = fuera(x, y); if (o > (P.obst + 20) / MPP && o < (P.obst + 260) / MPP && Math.abs(lado(x, y)) < w) calles.push([x, y]); }
+  for (let i = 0; i < P.vehic && calles.length; i++) { const [x, y] = calles[Math.floor(r() * calles.length)]; vehic.push({ x, y, tipo: tipos[Math.floor(r() * tipos.length)], ang: th + (r() - .5) * .6 }); }
+  marca('fin');
+  G = { u, v, th, L, pfs, trinch, refug, nidos, morteros, ramales, sendas, comu, obst, pasos, crat, vehic };
+  ponFocos();
+  const mt = trinch.reduce((a, t) => a + medida(t.linea).pop() * MPP, 0) + comu.reduce((a, c) => a + medida(c).pop() * MPP, 0);
+  $('info').textContent = `${pfs.length} puntos fuertes · ${Math.round(mt)} m de trinchera\n${refug.length} refugios · ${nidos.length} nidos · ${morteros.length} morteros\n${crat.length} cráteres · ${vehic.length} vehículos · ${pasos.length} pasos con erizos`;
+  dibuja();
+}
+
+/* ---------- pintar píxeles ---------- */
+const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g, g.createImageData(w, h)]; }
+function pinta(img, x, y, col, a = 1) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= img.width || y >= img.height) return; const i = (y * img.width + x) * 4, d = img.data;
+  d[i] += (col[0] - d[i]) * a; d[i + 1] += (col[1] - d[i + 1]) * a; d[i + 2] += (col[2] - d[i + 2]) * a; d[i + 3] = 255; }
+function trazo(img, pts, col, a, ox = 0, oy = 0, esc = 1, grosor = 1, desp = 0, u = null, salta = null) {
+  for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1;
+    let nx = -(y1 - y0) / l, ny = (x1 - x0) / l; if (u && nx * u[0] + ny * u[1] < 0) { nx = -nx; ny = -ny; }
+    const n = Math.ceil(l * esc * 2) + 1;
+    for (let k = 0; k <= n; k++) { const f = k / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f; if (salta && salta(x, y)) continue;
+      const X = (x - ox) * esc + nx * desp, Y = (y - oy) * esc + ny * desp;
+      if (grosor <= 1) pinta(img, X, Y, col, a); else { const g2 = grosor / 2; for (let yy = -g2; yy < g2; yy++) for (let xx = -g2; xx < g2; xx++) if (xx * xx + yy * yy <= g2 * g2) pinta(img, X + xx, Y + yy, col, a); } } }
+}
+const C = { hueco: hx('#231b15'), tierra: hx('#f1ead9'), tierraV: hx('#a39477'), sombra: hx('#6b5a45'), pared: hx('#5a4634'), tabla: hx('#7a6248'), zanja: hx('#2e251d'), diente: hx('#c9c4b8'), alambre: hx('#6f685d'), mina: hx('#b3261e'), quemado: hx('#1b1714'), hollin: hx('#2a2622'), red: hx('#55603c'), saco: hx('#a8946a') };
+
+/* ---------- mezcla con el suelo ----------
+   Nada se pinta con color propio: cada elemento solo oscurece (hueco, sombra, hollín) o aclara
+   (tierra removida, polvo) el suelo que tiene debajo. Las capas se combinan con el máximo, no se suman,
+   así las uniones (trinchera con ramal, cráter sobre parapeto) no hacen costura. Las capas «suaves» se
+   difuminan antes de mezclar. */
+function capas(w, h) { const n = w * h; return { w, h, osc: new Float32Array(n), cla: new Float32Array(n), oscS: new Float32Array(n), claS: new Float32Array(n) }; }
+function pon(b, k, X, Y, v) { X = Math.round(X); Y = Math.round(Y); if (X < 0 || Y < 0 || X >= b.w || Y >= b.h) return; const i = Y * b.w + X; if (b[k][i] < v) b[k][i] = v; }
+function disco(b, k, X, Y, R, v, borde = 0.5) { for (let y = Math.floor(-R - 1); y <= R + 1; y++) for (let x = Math.floor(-R - 1); x <= R + 1; x++) { const d = Math.hypot(x, y); if (d <= R) pon(b, k, X + x, Y + y, v * Math.min(1, (R - d) / Math.max(0.01, R * borde) + 0.12)); } }
+function raya(b, k, pts, v, ox, oy, esc, grosor = 1, desp = 0, u = null, salta = null, hueco = 0) {
+  for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0) || 1;
+    let nx = -(y1 - y0) / l, ny = (x1 - x0) / l; if (u && nx * u[0] + ny * u[1] < 0) { nx = -nx; ny = -ny; }
+    const n = Math.ceil(l * esc * 1.5) + 1;
+    for (let q = 0; q <= n; q++) { const f = q / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f; if (salta && salta(x, y)) continue;
+      const X = (x - ox) * esc + nx * desp, Y = (y - oy) * esc + ny * desp;
+      if (hueco && hash(Math.round(X), Math.round(Y)) < hueco) continue;
+      if (grosor <= 1) pon(b, k, X, Y, v); else { const g2 = grosor / 2; for (let yy = Math.floor(-g2); yy <= g2; yy++) for (let xx = Math.floor(-g2); xx <= g2; xx++) if (xx * xx + yy * yy <= g2 * g2) pon(b, k, X + xx, Y + yy, v); } } }
+}
+function difumina(a, w, h, r) { if (r < 1) return; const t = new Float32Array(a.length);
+  for (let pas = 0; pas < 2; pas++) {
+    for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += a[o + Math.max(0, Math.min(w - 1, x))];
+      for (let x = 0; x < w; x++) { t[o + x] = s / (2 * r + 1); s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.max(0, Math.min(h - 1, y)) * w + x];
+      for (let y = 0; y < h; y++) { a[y * w + x] = s / (2 * r + 1); s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; } } } }
+// mezcla: el hueco tira a sombra cálida del propio suelo; la tierra removida, al subsuelo calizo
+function mezcla(b, d, rad, grano, gana = 1) {
+  difumina(b.oscS, b.w, b.h, rad); difumina(b.claS, b.w, b.h, rad);
+  const fT = 1 - P.edad * 0.65;
+  for (let i = 0, n = b.w * b.h; i < n; i++) { const o = Math.min(1, Math.max(b.osc[i], b.oscS[i]));
+    let c = Math.min(1, Math.max(b.cla[i], b.claS[i]) * gana) * fT * (1 - o * 0.8); if (!o && !c) continue;
+    if (c) c *= 1 - grano + grano * 2 * hash((i % b.w) >> 1, (i / b.w | 0) >> 1);
+    const j = i * 4, r = d[j], g = d[j + 1], bl = d[j + 2], l = (r + g + bl) / 3;
+    // sombra: el mismo suelo, más oscuro y algo más cálido
+    let R = r + (r * 0.36 - r) * o, G = g + (g * 0.32 - g) * o, B = bl + (bl * 0.28 - bl) * o;
+    // tierra removida: hacia un ocre pálido que sale del propio suelo
+    // siempre más clara que el suelo: sube hacia el blanco y pierde algo de color (caliza, yeso)
+    const tR = r + (247 - r) * 0.5 + (l - r) * 0.25, tG = g + (240 - g) * 0.5 + (l - g) * 0.25, tB = bl + (222 - bl) * 0.5 + (l - bl) * 0.25;
+    R += (tR - R) * c; G += (tG - G) * c; B += (tB - B) * c;
+    d[j] = R; d[j + 1] = G; d[j + 2] = B; } }
+
+/* ---------- relieve ----------
+   Lo cavado (zanjas, terraplenes, pozos, cráteres, detalles) sale de ../fortificaciones: adaptador.js pasa el trazado a un plano
+   en metros y obrero.js lo cava y lo pinta aparte, a trozos. Lo calculado se guarda hasta que cambia el trazado o una capa. */
+let FO = null; const RE = { G: null, sello: '', clave: 0, plano: null, trozos: new Map(), faltan: 0, tac: new Map(), obreros: [], fondo: null, ms: 0, t0: 0, tarda: 0, pide: 0 };
+const enMetros = m => (x, y) => { const mx = Math.floor(x / MPP), my = Math.floor(y / MPP); return mx >= 0 && my >= 0 && mx < W && my < H && m[my * W + mx] === 1; };
+function ponFocos() {   // rehace el selector. Se queda en el mismo número de punto o de vehículo; si el vehículo ya no está, en el punto fuerte más cercano
+  const era = FOCOS[pfSel]; FOCOS = FO.focosDe(G, { mpp: MPP, tam: [W * MPP, H * MPP], semilla, camino, vista: [888 * TAC, 497 * TAC], vehic: capa.vehic });
+  const op = (f, i) => `<option value="${i}">${f.nombre}</option>`, n = G.pfs.length; $('pf').innerHTML = `<optgroup label="Puntos fuertes">${FOCOS.slice(0, n).map(op).join('')}</optgroup>` + (FOCOS.length > n ? `<optgroup label="Vehículos">${FOCOS.slice(n).map((f, i) => op(f, i + n)).join('')}</optgroup>` : '');
+  if (era?.v === undefined) pfSel = Math.max(0, Math.min(pfSel, n - 1)); else { const k = FOCOS.findIndex(f => f.v === era.v); pfSel = k >= 0 ? k : cercano(FOCOS.slice(0, n), era.x, era.y); } $('pf').value = pfSel; }
+const cercano = (l, x, y) => { let k = 0, bd = 1e9; l.forEach((p, i) => { const q = p.v === undefined ? p : G.vehic[p.v], d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; k = i; } }); return k; };
+function frente() {   // sitio de la línea desde donde se cuentan la cortina y la columna; con un vehículo elegido, enfrente de él. d: a qué distancia queda
+  const f = FOCOS[pfSel] || G.pfs[0]; if (f.v === undefined) return f; const q = G.vehic[f.v], lado = p => (q.x - p.x) * G.v[0] + (q.y - p.y) * G.v[1], p = G.pfs.reduce((a, b) => Math.abs(lado(b)) < Math.abs(lado(a)) ? b : a), l = lado(p);
+  return { x: p.x + G.v[0] * l, y: p.y + G.v[1] * l, d: (q.x - p.x) * G.u[0] + (q.y - p.y) * G.u[1] }; }
+function camino(x, y) {   // hacia dónde va la calle que pasa por aquí (radianes, 0 = norte), o nada si es una plaza
+  const cx = x / MPP, cy = y / MPP; let n = 0, a = 0, b = 0, c = 0, mx = 0, my = 0; const l = []; for (let j = Math.round(cy) - 5; j <= cy + 5; j++) for (let i = Math.round(cx) - 5; i <= cx + 5; i++) if (i >= 0 && j >= 0 && i < W && j < H && M.calle[j * W + i] && Math.hypot(i - cx, j - cy) <= 5.5) { l.push([i, j]); mx += i; my += j; n++; }
+  if (n < 5) return null; mx /= n; my /= n; for (const [i, j] of l) { a += (i - mx) ** 2; b += (i - mx) * (j - my); c += (j - my) ** 2; } if (Math.hypot(a - c, 2 * b) < .35 * (a + c)) return null; const g = .5 * Math.atan2(2 * b, a - c); return Math.atan2(Math.cos(g), -Math.sin(g)); }
+function cava() {   // pone al día el plano y reparte los trozos; si nada ha cambiado, no hace nada
+  const sello = JSON.stringify([capa, P.edad, P.estilo, P.obst, semilla]); if (RE.G === G && RE.sello === sello) return;
+  const ed = enMetros(M.edificios), ag = enMetros(M.agua), ca = enMetros(M.calle), mo = enMetros(M.monte), pa = enMetros(M.parque), dentro = (x, y) => x > 0 && y > 0 && x < W * MPP && y < H * MPP;
+  VI.aviva.clear(); Object.assign(RE, { G, sello, clave: RE.clave + 1, trozos: new Map(), tac: new Map(), fondo: null, ms: 0, tarda: 0, t0: performance.now() });
+  RE.plano = FO.planoDe(G, { mpp: MPP, tam: [W * MPP, H * MPP], semilla, edad: P.edad, greca: +P.estilo === 1, capa: { ...capa, obst: capa.obst && P.obst > 0 },
+    obstaculo: (x, y) => ed(x, y) || ag(x, y) || G.pasos.some(q => Math.hypot(q.x * MPP - x, q.y * MPP - y) < 8.5), tapado: (x, y) => ed(x, y) || ag(x, y), arbolado: (x, y) => mo(x, y) || pa(x, y), campo: (x, y) => dentro(x, y) && !ed(x, y) && !ag(x, y) && !ca(x, y) && !mo(x, y) && !pa(x, y), camino });
+  if (!RE.obreros.length) for (let i = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)); i > 0; i--) { const o = new Worker('obrero.js', { type: 'module' }); o.onmessage = recibe; o.onerror = e => { console.error('obrero:', e.message || 'no arranca'); RE.faltan = 0; }; o.postMessage({ suelo: { d: SUELO, w: W, h: H } }); RE.obreros.push(o); }
+  const p = FOCOS[pfSel], l = FO.trozosDe(RE.plano, MPP).sort((a, b) => cerca(a, p) - cerca(b, p)); RE.faltan = l.length;   // primero, lo de al lado de lo elegido
+  RE.obreros.forEach((o, i) => o.postMessage({ clave: RE.clave, plano: RE.plano, mpp: MPP, fino: FO.FINO, trozos: l.filter((_, k) => k % RE.obreros.length === i) })); }
+const cerca = ([a, b], p) => p ? Math.hypot((a + .5) * FO.LADO - p.x, (b + .5) * FO.LADO - p.y) : 0;
+function recibe({ data: q }) { if (q.clave !== RE.clave) return;   // de un trazado que ya no está
+  if (q.tac !== undefined) { const t = RE.tac.get(q.tac); t.px = q.px; t.ms = q.ms; if (vista === 'tac' && pfSel === q.tac) dibuja(); return; }
+  RE.trozos.set(q.a + ',' + q.b, q); RE.ms += q.ms; if (!--RE.faltan) RE.tarda = performance.now() - RE.t0;
+  if (vista === 'anim' && AN.base) ponTrozo(AN.base, AN.w, AN.h, q, AN.X);
+  else if (vista === 'op' && !RE.pide) RE.pide = setTimeout(() => { RE.pide = 0; if (vista === 'op') dibuja(); }, 80); }
+const ponTrozo = (d, w, h, q, X) => FO.ponCapa(d, w, h, X === 1 ? q.op : q.anim, q.a * FO.LADO * X, q.b * FO.LADO * X, (x, y) => { const i = (y / X | 0) * W + (x / X | 0); return (M.edificios[i] || M.agua[i]) && !FO.enVehiculo(RE.plano.vehs, (x + .5) * MPP / X, (y + .5) * MPP / X, .4 * MPP / X); });   // la tierra no tapa casas ni agua
+const quemaSuelo = (d, w, h, X) => { for (const V of RE.plano.vehs) FO.tizna(d, w, h, V, V.x * X / MPP, V.y * X / MPP, { ppm: X / MPP }); };
+
+/* ---------- vista del mapa entero ---------- */
+function dibujaOp() {
+  const [c, g, img] = lienzo(W, H); if (!G) { img.data.set(SUELO); g.putImageData(img, 0, 0); return c; }
+  cava(); img.data.set(RE.fondo ||= fondoOp()); quemaSuelo(img.data, W, H, 1); for (const q of RE.trozos.values()) ponTrozo(img.data, W, H, q, 1);
+  g.putImageData(img, 0, 0); return c;
+}
+function fondoOp() {   // el suelo y lo que no se cava: dientes, alambrada, minas y sendas
+  const img = { data: new Uint8ClampedArray(SUELO) }, b = capas(W, H), { u } = G, E = (k, pts, v, gr = 1, ds = 0, sl = null, hu = 0) => raya(b, k, pts, v, 0, 0, 1, gr, ds, ds ? u : null, sl, hu);
+  if (G.obst && capa.obst) { const o = G.obst.linea, so = G.obst.s, lo = G.obst.L;
+    const libre = (x, y) => { const i = Math.round(y) * W + Math.round(x); return M.agua[i] || M.edificios[i] || G.pasos.some(p => Math.hypot(p.x - x, p.y - y) < 2.5); };
+    for (let f = 0; f < P.dientes; f++) for (let t = (f % 2) * 0.7; t < lo; t += 1.4) { const q = en(o, so, t), x = q.x - u[0] * (3.4 + f * 0.75), y = q.y - u[1] * (3.4 + f * 0.75); if (!libre(x, y)) pon(b, 'cla', x, y, 0.42); }
+    if (+P.alambre) { const off = P.obst / MPP * 0.45 + 3; for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 1) if ((t | 0) % 2 === 0) { const q = en(tr.eje, s, t); pon(b, 'osc', q.x + u[0] * off, q.y + u[1] * off, 0.22); } } }
+    for (const p of G.pasos) for (const [a, d] of [[-1, 0], [1, 0], [0, 0]]) pon(b, 'osc', p.x + a, p.y + d, 0.5);
+    if (capa.minas && P.minas) for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 1.3) { const q = en(tr.eje, s, t); for (let a = 8 / MPP; a < (8 + P.minas) / MPP; a += 1.3) if (hash(Math.round(t * 7), Math.round(a * 7)) < 0.05) pon(b, 'osc', q.x + u[0] * a, q.y + u[1] * a, 0.15); } }
+  }
+  if (capa.morteros) for (const sd of G.sendas) E('cla', sd, 0.22, 1, 0, null, 0.35);
+  mezcla(b, img.data, 1, 0.2); return img.data;
+}
+
+/* ---------- vista táctica de un punto fuerte ---------- */
+const VUELO = 32;   // píxeles de más a cada lado: sombras y alturas que entran desde fuera del cuadro
+function dibujaTac() {
+  const p = G && FOCOS[pfSel]; if (!p) return lienzo(888, 497)[0]; cava();
+  let t = RE.tac.get(pfSel); if (t?.hecho) return t.hecho;
+  if (!t) { t = fondoTac(p); RE.tac.set(pfSel, t); const px = t.fondo.slice(); RE.obreros[pfSel % RE.obreros.length].postMessage({ clave: RE.clave, tac: { id: pfSel, fondo: px, w: t.TW, h: t.TH, x0: t.x0, y0: t.y0, mpp: TAC } }, [px.buffer]); }
+  const [c, g, img] = lienzo(888, 497), px = t.px || t.fondo; for (let y = 0; y < 497; y++) img.data.set(px.subarray(((y + VUELO) * t.TW + VUELO) * 4, ((y + VUELO) * t.TW + VUELO + 888) * 4), y * 888 * 4);
+  if (t.px) for (let y = 0; y < 497; y++) for (let x = 0; x < 888; x++) { const i = Math.floor((t.y0 + (y + VUELO) * TAC) / MPP) * W + Math.floor((t.x0 + (x + VUELO) * TAC) / MPP); if ((M.edificios[i] || M.agua[i]) && !FO.enVehiculo(RE.plano.vehs, t.x0 + (x + VUELO) * TAC, t.y0 + (y + VUELO) * TAC)) for (let j = (y * 888 + x) * 4, k = ((y + VUELO) * t.TW + x + VUELO) * 4, n = 0; n < 3; n++) img.data[j + n] = t.fondo[k + n]; }
+  g.putImageData(img, 0, 0); encimaTac(g, img.data, t); if (t.px) { t.hecho = c; t.fondo = t.px = null; } return c;
+}
+function fondoTac(p) {   // el suelo de cerca y lo que no se cava
+  const Z = MPP / TAC, TW = 888 + 2 * VUELO, TH = 497 + 2 * VUELO, cas = v => Math.round(v * Z) / Z;   // en casillas enteras del relieve
+  const ox = cas(p.x - TW / Z / 2), oy = cas(p.y - TH / Z / 2), d = new Uint8ClampedArray(TW * TH * 4);
+  // el color del mapa, suavizado (bilineal) y con grano, para que no se vean los píxeles grandes
+  const px = (x, y, k) => SUELO[(Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))) * 4 + k];
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const fx = ox + x / Z - .5, fy = oy + y / Z - .5, mx = Math.floor(fx), my = Math.floor(fy), ax = fx - mx, ay = fy - my, i = (y * TW + x) * 4;
+    const n = 1 + (hash(x >> 1, y >> 1) - .5) * 0.12 + (hash(x >> 3, y >> 3) - .5) * 0.07;
+    for (let k = 0; k < 3; k++) d[i + k] = ((px(mx, my, k) * (1 - ax) + px(mx + 1, my, k) * ax) * (1 - ay) + (px(mx, my + 1, k) * (1 - ax) + px(mx + 1, my + 1, k) * ax) * ay) * n;
+    d[i + 3] = 255; }
+  const { u, v } = G, m = x => x / TAC, b = capas(TW, TH);   // m: metros → píxeles tácticos
+  const A = (x, y) => [(x - ox) * Z, (y - oy) * Z], vis = ([X, Y], r = 40) => X > -r && Y > -r && X < TW + r && Y < TH + r;
+  const E = (k, pts, val, gr, ds = 0, sl = null, hu = 0) => raya(b, k, pts, val, ox, oy, Z, gr, ds, ds ? u : null, sl, hu);
+  if (G.obst && capa.obst) { const libre = (x, y) => { const i = Math.round(y) * W + Math.round(x); return M.agua[i] || M.edificios[i] || G.pasos.some(q => Math.hypot(q.x - x, q.y - y) < 2.5); };
+    const o = G.obst.linea, so = G.obst.s;
+    for (let f = 0; f < P.dientes; f++) for (let t = (f % 2) * 0.4; t < G.obst.L; t += 0.8) { const q = en(o, so, t), x = q.x - u[0] * (3.4 + f * 0.75), y = q.y - u[1] * (3.4 + f * 0.75); if (libre(x, y)) continue; const [X, Y] = A(x, y); if (!vis([X, Y], 8)) continue;
+      disco(b, 'oscS', X + 2, Y + 2, 4, 0.5, 1); for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) pon(b, 'cla', X + xx, Y + yy, 0.75 - (xx + yy) * 0.06); }
+    if (capa.minas && P.minas) for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 0.3) { const q = en(tr.eje, s, t); for (let a = 8 / MPP; a < (8 + P.minas) / MPP; a += 0.3) if (hash(Math.round(t * 31), Math.round(a * 31)) < 0.015) { const [X, Y] = A(q.x + u[0] * a, q.y + u[1] * a); disco(b, 'cla', X, Y, 2.2, 0.35, 1); pon(b, 'osc', X, Y, 0.5); } } }
+  }
+  if (capa.morteros) for (const sd of G.sendas) E('claS', sd, 0.3, m(0.9), 0, null);
+  // sitio de cada dibujo: polvo y sombra de contacto en el suelo, antes de mezclar
+  const dib = [];
+  const quiere = (nombre, x, y, k = 1) => { const P2 = A(x, y); if (vis(P2)) dib.push({ nombre, X: Math.round(P2[0]), Y: Math.round(P2[1]), k }); };
+  if (G.obst && capa.obst) for (const q of G.pasos) for (let k = -2; k <= 2; k++) quiere('erizo', q.x + v[0] * k * 0.6, q.y + v[1] * k * 0.6);
+  for (const s of dib) { const im = SPR[s.nombre], r = im ? im.width / 2 : 10; disco(b, 'claS', s.X, s.Y, r * 1.25, 0.45, 1); }
+  mezcla(b, d, 3, 0.3, 1.7);
+  for (const V of FO.vehiculosEn(RE.plano, ox * MPP, oy * MPP, ox * MPP + TW * TAC, oy * MPP + TH * TAC)) FO.tizna(d, TW, TH, V, V.x / TAC - ox * Z, V.y / TAC - oy * Z, { ppm: 1 / TAC });
+  for (const s of dib) { s.X -= VUELO; s.Y -= VUELO; }
+  return { fondo: d, dib, TW, TH, ox: ox + VUELO / Z, oy: oy + VUELO / Z, x0: ox * MPP, y0: oy * MPP, px: null, hecho: null };
+}
+function encimaTac(g, d, { dib, ox, oy }) {   // lo que va por encima del relieve: alambrada y erizos
+  const Z = MPP / TAC, TW = 888, TH = 497, { u } = G, m = x => x / TAC, A = (x, y) => [(x - ox) * Z, (y - oy) * Z], vis = ([X, Y], r = 40) => X > -r && Y > -r && X < TW + r && Y < TH + r;
+  // alambrada: espirales finas del color del suelo oscurecido
+  if (capa.obst && +P.alambre) { const off = P.obst / MPP * 0.45 + 3; for (const tr of G.trinch) { const s = medida(tr.eje), l = s.at(-1); for (let t = 0; t < l; t += 0.09) { const q = en(tr.eje, s, t), [X, Y] = A(q.x + u[0] * off, q.y + u[1] * off); if (!vis([X, Y], 6)) continue;
+    const j = (Math.max(0, Math.min(TH - 1, Math.round(Y))) * TW + Math.max(0, Math.min(TW - 1, Math.round(X)))) * 4; g.strokeStyle = `rgba(${d[j] * .35 | 0},${d[j + 1] * .33 | 0},${d[j + 2] * .3 | 0},.55)`; g.beginPath(); g.arc(Math.round(X) + .5, Math.round(Y) + .5, 3, 0, 7); g.stroke(); } } }
+  // dibujos: sombra difusa y teñidos con el color del suelo de debajo
+  const tmp = document.createElement('canvas'), tg = tmp.getContext('2d');
+  for (const s of dib) { const im = SPR[s.nombre]; if (!im) continue; tmp.width = im.width; tmp.height = im.height;
+    const j = (Math.max(0, Math.min(TH - 1, s.Y)) * TW + Math.max(0, Math.min(TW - 1, s.X))) * 4;
+    tg.globalCompositeOperation = 'source-over'; tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = `rgba(${d[j]},${d[j + 1]},${d[j + 2]},.28)`; tg.fillRect(0, 0, im.width, im.height);
+    const x0 = s.X - im.width / 2, y0 = s.Y - im.height / 2;
+    g.save(); g.globalAlpha = .3 * s.k; g.filter = 'brightness(0) blur(1.5px)'; g.drawImage(im, x0 + 2, y0 + 2); g.restore();
+    g.globalAlpha = s.k; g.drawImage(tmp, x0, y0); g.globalAlpha = 1; }
+}
+function regla(g) { const TH = 497, m = x => x / TAC;   // 10 m; va la última, para que la noche no la apague
+  g.fillStyle = '#000a'; g.fillRect(10, TH - 24, m(10) + 12, 16); g.fillStyle = '#f2e7cc'; g.fillRect(16, TH - 14, m(10), 3); g.font = '12px "ADM Pixel"'; g.fillText('10 m', 22 + m(10), TH - 11);
+}
+
+
+/* ---------- animación ----------
+   Se dibuja a doble resolución que el mapa (1,7 m por píxel). El suelo (mapa con defensas) se guarda ampliado
+   y en él se van marcando, para siempre, las rodadas y los cráteres nuevos. Encima, cada fotograma: sombras de
+   humo, polvo, nubes, chispas y vehículos. Las explosiones salen de ../explosiones. */
+const AN = { on: false, reloj: 0, X: 2, base: null, w: 0, h: 0, fx: [], exp: [], veh: [], t: 0, prox: 1, ult: 0 };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+const dither = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+/* fuego de los vehículos (../vehiculos/fuego.js) en las tres vistas: humo siempre, llamas a ratos. En el mapa y en la animación, a la escala de las explosiones */
+const VI = { base: null, on: false, ult: 0, visto: '', aviva: new Map() };
+function vehs(ppm, x0, y0, w, h) { if (!RE.plano) return [];   // los que arden y pueden asomar en este cuadro
+  return RE.plano.vehs.map((V, i) => { const s = AN.reloj - (VI.aviva.get(i) ?? -1e9); return { V: s >= 0 && s < 25 ? { ...V, estado: 'alcanzado' } : s >= 0 && s < 90 ? { ...V, estado: 'ardiendo' } : V, x: (V.x - x0) * ppm, y: (V.y - y0) * ppm }; }).filter(q => q.V.estado !== 'frio' && q.x > -70 * ppm && q.y > -70 * ppm && q.x < w + 70 * ppm && q.y < h + 70 * ppm); }
+function aviva(x, y) { RE.plano?.vehs.forEach((V, i) => { if (Math.hypot(V.x - x, V.y - y) < 6) VI.aviva.set(i, AN.reloj); }); }   // le cae algo encima: vuelve a arder
+function pintaVivo() {   // mapa entero y táctica: lo ya pintado, más humo, noche y llamas
+  const cv = $('lienzo'), g = cv.getContext('2d'), w = cv.width, h = cv.height, B = VI.base; if (!B || B.width !== w || B.height !== h || vista === 'anim') return false;
+  const t = vista === 'tac' ? RE.tac.get(pfSel) : null, vs = !G ? [] : t ? vehs(1 / TAC, t.ox * MPP, t.oy * MPP, w, h) : vehs(1 / MPP, 0, 0, w, h), I = new ImageData(new Uint8ClampedArray(B.data), w, h), o = { ...opEx(), ppm: t ? 1 / TAC : P.fxesc / .7 / MPP, llamas: 'ratos', edif: undefined };
+  const F = vs.length ? FO.cuerpoFuego(I.data, w, h, vs, AN.reloj, o) : null; if (P.noche && G) noche(I.data, w, h, [], F ? F.luces : []); if (F) FO.brilloFuego(I.data, w, h, F); g.putImageData(I, 0, 0);
+  if (vista === 'tac') regla(g); else if (G && FOCOS[pfSel]) { const p = FOCOS[pfSel], s = 888 / (MPP / TAC); g.strokeStyle = '#e0ae3c'; g.strokeRect(Math.round(p.x - s / 2) + .5, Math.round(p.y - s * 497 / 888 / 2) + .5, Math.round(s), Math.round(s * 497 / 888)); }
+  return vs.length > 0; }
+function vive(t) {   // 10 pasos por segundo bastan, y solo si algo arde
+  if (vista === 'anim') { VI.on = false; return; } const dt = Math.min(.2, (t - (VI.ult || t)) / 1000); if (dt < .095 && VI.ult) { requestAnimationFrame(vive); return; } VI.ult = t; AN.reloj += dt * P.velo; if (pintaVivo()) requestAnimationFrame(vive); else VI.on = false; }
+function enciende() { if (pintaVivo() && !VI.on) { VI.on = true; VI.ult = 0; requestAnimationFrame(vive); } }
+
+function animBase() {
+  cava(); const X = AN.X, w = W * X, h = H * X, sd = (RE.fondo ||= fondoOp()), b = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = ((y / X | 0) * W + (x / X | 0)) * 4, i = (y * w + x) * 4; b[i] = sd[j]; b[i + 1] = sd[j + 1]; b[i + 2] = sd[j + 2]; b[i + 3] = 255; }
+  AN.base = b; AN.w = w; AN.h = h; AN.img = new ImageData(w, h);
+  quemaSuelo(b, w, h, X); for (const q of RE.trozos.values()) ponTrozo(b, w, h, q, X);
+}
+// marcas permanentes en el suelo: oscurecer (rodada, hoyo) o aclarar (tierra lanzada)
+function marca(x, y, o, c = 0) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= AN.w || y >= AN.h) return; const i = (y * AN.w + x) * 4, b = AN.base;
+  const l = (b[i] + b[i + 1] + b[i + 2]) / 3;
+  if (o) { b[i] -= b[i] * 0.64 * o; b[i + 1] -= b[i + 1] * 0.68 * o; b[i + 2] -= b[i + 2] * 0.72 * o; }
+  if (c) { b[i] += (b[i] + (247 - b[i]) * 0.5 + (l - b[i]) * 0.25 - b[i]) * c; b[i + 1] += (b[i + 1] + (240 - b[i + 1]) * 0.5 + (l - b[i + 1]) * 0.25 - b[i + 1]) * c; b[i + 2] += (b[i + 2] + (222 - b[i + 2]) * 0.5 + (l - b[i + 2]) * 0.25 - b[i + 2]) * c; } }
+const esEdif = (x, y) => { const mx = Math.round(x / AN.X), my = Math.round(y / AN.X); return mx >= 0 && my >= 0 && mx < W && my < H && M.edificios[my * W + mx] === 1; };
+function edificioCerca(x, y, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && esEdif(x + dx, y + dy)) return [x + dx, y + dy]; return null; }
+function quema(x, y, R) {   // tejado chamuscado alrededor del foco
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const d = Math.hypot(dx, dy) / R; if (d > 1) continue; const X = Math.round(x + dx), Y = Math.round(y + dy);
+    if (esEdif(X, Y) && hash(X, Y * 7) < 1.1 - d) marca(X, Y, 0.55 * (1 - d * 0.5)); } }
+// trazadoras: ráfagas entre las posiciones enemigas (delante, hacia el enemigo) y las nuestras (nidos y trincheras)
+// las nuestras en rojo, las suyas en verde; algunas rebotan al llegar y salen hacia arriba, más lentas
+function posEnemigas() {
+  if (AN.enem && AN.enemDe === G) return AN.enem; const r = Math.random, out = [];
+  for (const p of G.pfs) for (let k = 0; k < 3; k++) { const d = (P.obst + 180 + r() * 250) / MPP, l = (r() - .5) * 260 / MPP;
+    const x = Math.max(4, Math.min(W - 4, p.x + G.u[0] * d + G.v[0] * l)), y = Math.max(4, Math.min(H - 4, p.y + G.u[1] * d + G.v[1] * l)); out.push([x * AN.X, y * AN.X]); }
+  AN.enemDe = G; return (AN.enem = out); }
+// modos de fuego: tiro a tiro (fusil, apuntado), ráfaga corta (3–5) y ráfaga larga (ametralladora, 8–15)
+// cadencia de ametralladora ~700 disparos/min; en las cintas, una trazadora cada 4 o 5 balas; el fusil casi nunca lleva
+const MODOS = [{ p: 0.4, n: [1, 4], cada: [0.7, 2.2], traz: 0.12, disp: 3 }, { p: 0.45, n: [3, 5], cada: [0.08, 0.095], traz: 'cinta', disp: 6 }, { p: 0.15, n: [8, 15], cada: [0.08, 0.09], traz: 'cinta', disp: 9 }];
+function rafaga() {
+  const r = Math.random, en = posEnemigas(), nuestras = [...G.nidos.map(n => [n.x * AN.X, n.y * AN.X]), ...G.trinch.flatMap(t => t.eje).filter(() => r() < 0.15).map(([x, y]) => [x * AN.X, y * AN.X])];
+  if (!en.length || !nuestras.length) return; const a = nuestras[Math.floor(r() * nuestras.length)], b = en[Math.floor(r() * en.length)], ellos = r() < 0.5;
+  const [o, dst] = ellos ? [b, a] : [a, b]; let t = r(), m = MODOS[0]; for (const M0 of MODOS) { if (t < M0.p) { m = M0; break; } t -= M0.p; }
+  const n = m.n[0] + Math.floor(r() * (m.n[1] - m.n[0] + 1));
+  AN.rafagas.push({ o, dst, n, cada: 0, m, col: ellos ? 'v' : 'r', fase: Math.floor(r() * 4), cada4: 4 + (r() < 0.5 ? 1 : 0), i: 0 }); }
+// balística: v0 ≈ 830 m/s; frena con el aire (v = v0·e^(−c·s)), a 500 m va al ~60 %; un píxel son 1,69 m
+const V0 = 830 / 1.69, ROCE = Math.log(1 / 0.6) / (500 / 1.69);
+function dispara(R0, dt) {
+  const r = Math.random, m = R0.m; R0.cada -= dt; if (R0.cada > 0) return; R0.cada = m.cada[0] + r() * (m.cada[1] - m.cada[0]); R0.n--; R0.i++;
+  const [ox, oy] = R0.o, dsp = m.disp * (1 + R0.i * 0.08), tx = R0.dst[0] + (r() - .5) * dsp * 2, ty = R0.dst[1] + (r() - .5) * dsp * 2, L = Math.hypot(tx - ox, ty - oy);
+  const traz = m.traz === 'cinta' ? (R0.i + R0.fase) % R0.cada4 === 0 : r() < m.traz;
+  AN.balas.push({ x: ox, y: oy, ux: (tx - ox) / L, uy: (ty - oy) / L, v: V0 * (0.97 + r() * 0.06), s: 0, L, traz, col: R0.col, rebota: r() < 0.25, edad: 0, ox, oy }); }
+// Explosiones: recetas y dibujo del sistema de ../explosiones (sistema.md), estilo con altura. EX se carga en inicio().
+let EX = null;
+const MEZCLA = [['mortero', 0.5], ['artilleria', 0.33], ['pesada', 0.09], ['fosforo', 0.08]];   // lo que cae solo; el resto, con el selector
+function calibreAzar() { let t = Math.random(); for (const [k, v] of MEZCLA) if ((t -= v) < 0) return k; return 'mortero'; }
+const enMapa = (m, x, y) => { const mx = Math.round(x / AN.X), my = Math.round(y / AN.X); return mx >= 0 && my >= 0 && mx < W && my < H && m[my * W + mx] === 1; };
+const superficie = (x, y) => esEdif(x, y) ? 'edificio' : enMapa(M.agua, x, y) ? 'agua' : enMapa(M.calle, x, y) ? 'calle' : 'tierra';
+const opEx = () => ({ ppm: AN.X / MPP * P.fxesc / 0.7, estilo: 'altura', suelo: 'caliza', noche: !!P.noche, viento: viento().map(v => v * MPP / AN.X), edif: esEdif });
+// humo: bolas con sombra hacia el sureste (el sol viene del noroeste), luz arriba a la izquierda, borde tramado
+function bola(o) { AN.fx.push(Object.assign({ tipo: 'bola', edad: 0, vida: 8, r0: 2, r1: 8, crece: 2.5, h: 4, sube: 0, osc: 0.6, op: 0.95, vx: 0, vy: 0 }, o)); }
+function viento() { const a = P.viento * Math.PI / 180; return [Math.sin(a) * P.vfuerza * 0.9, -Math.cos(a) * P.vfuerza * 0.9]; }
+function impacto(x, y, tipo) {
+  if (!EX) return; const r = Math.random; tipo = EX.TIPOS[tipo] ? tipo : calibreAzar(); const T = EX.TIPOS[tipo]; x = Math.round(x); y = Math.round(y);
+  if (T.derrumbe) [x, y] = edificioCerca(x, y, 3) || [x, y];   // un proyectil que roza una casa le da
+  const sup = superficie(x, y), arde = sup === 'edificio' && r() < T.arde;
+  // el incendio lo lleva esta vista (tamaño variable, llamas a ratos), no la receta
+  const rec = EX.receta(tipo, sup, Math.floor(r() * 1e9), { arde: false }); AN.exp.push({ rec, x, y, t: 0 }); aviva(x / AN.X * MPP, y / AN.X * MPP);
+  if (arde) { const t = 0.4 + 1.8 * r() ** 2 * (tipo === 'pesada' ? 1.3 : 1);   // tamaño 0,4–2,7
+    quema(x, y, 5 * (0.7 + t * 0.5)); AN.fx.push({ tipo: 'columna', x, y, edad: -2, vida: (50 + r() * 70) * (0.6 + t * 0.5), cada: 0, k: 1, incendio: true, t, llamas: r() < 0.25 + t * 0.25, ph: r() * 100 }); }
+  return tipo;
+}
+function estalla(v) { impacto(v.x * AN.X, v.y * AN.X, 'municion'); }
+function cortina() {   // un vehículo cruza soltando humo blanco a ras de suelo
+  const r = Math.random, u = G.u, v = G.v, c = frente(), d = c.d === undefined ? (P.obst + 120) / MPP : c.d - 6;   // junto al vehículo elegido, no por encima
+  const a = [(c.x + u[0] * d - v[0] * 60) * AN.X, (c.y + u[1] * d - v[1] * 60) * AN.X], b = [(c.x + u[0] * d + v[0] * 60) * AN.X, (c.y + u[1] * d + v[1] * 60) * AN.X];
+  AN.veh.push({ ruta: [a, [(a[0] + b[0]) / 2 + (r() - .5) * 40, (a[1] + b[1]) / 2 + (r() - .5) * 40], b], t: 0, vel: 14, humo: true, cada: 0 });
+}
+function columna() {   // tres blindados avanzan hacia la línea, por el campo, dejando rodadas
+  const r = Math.random, u = G.u, v = G.v, c = frente(), d0 = (P.obst + 500) / MPP, d1 = (P.obst + 40) / MPP, off = c.d === undefined ? (r() - .5) * 120 / MPP : (r() < .5 ? -1 : 1) * 10;
+  for (let k = 0; k < 3; k++) { const o = off + (k - 1) * 4, s = k * 6;
+    const a = [(c.x + u[0] * (d0 + s) + v[0] * o) * AN.X, (c.y + u[1] * (d0 + s) + v[1] * o) * AN.X], b = [(c.x + u[0] * d1 + v[0] * (o + (r() - .5) * 20)) * AN.X, (c.y + u[1] * d1 + v[1] * (o + (r() - .5) * 20)) * AN.X];
+    const m = [(a[0] + b[0]) / 2 + (r() - .5) * 60, (a[1] + b[1]) / 2 + (r() - .5) * 60];
+    AN.veh.push({ ruta: [a, m, b], t: -k * 0.12, vel: 9, giro: r() < 0.5 }); }
+}
+const bez = (q, t) => { const [a, b, c] = q, s = 1 - t; return [s * s * a[0] + 2 * s * t * b[0] + t * t * c[0], s * s * a[1] + 2 * s * t * b[1] + t * t * c[1]]; };
+function paso(dt) {
+  AN.reloj = (AN.reloj || 0) + dt; AN.rafagas = AN.rafagas || []; AN.balas = AN.balas || [];
+  if (G && P.tiros > 0 && Math.random() < dt * P.tiros / 60) rafaga();
+  for (const R0 of AN.rafagas) dispara(R0, dt); AN.rafagas = AN.rafagas.filter(R0 => R0.n > 0);
+  for (const b of AN.balas) { b.edad += dt;
+    if (b.reb) { b.v *= Math.exp(-6 * dt); b.x += b.ux * b.v * dt; b.y += b.uy * b.v * dt; if (b.v < 25) b.fin = true; continue; }
+    const paso = b.v * dt; b.px = b.x; b.py = b.y; b.s += paso; b.x += b.ux * paso; b.y += b.uy * paso; b.v *= Math.exp(-ROCE * paso);
+    if (b.s >= b.L) { if (b.rebota) { const a = Math.atan2(b.uy, b.ux) + (Math.random() - .5) * 2.2; b.ux = Math.cos(a); b.uy = Math.sin(a); b.v *= 0.35 + Math.random() * 0.25; b.reb = true; }
+      else { b.fin = true; AN.polvos = AN.polvos || []; AN.polvos.push({ x: b.x, y: b.y, edad: 0 }); } } }
+  AN.polvos = (AN.polvos || []).filter(q => (q.edad += dt) < 0.35);
+  AN.balas = AN.balas.filter(b => !b.fin);
+  const [wx, wy] = viento(), r = Math.random;
+  // impactos al azar, más cerca de las posiciones
+  AN.prox -= dt; if (P.ritmo > 0 && AN.prox <= 0 && G) { AN.prox = (60 / P.ritmo) * (0.4 + r() * 1.2);
+    const pos = [...G.trinch.flatMap(t => t.eje), ...G.nidos.map(n => [n.x, n.y])], [px, py] = pos[Math.floor(r() * pos.length)];
+    impacto((px + gauss(r) * P.sigma / MPP) * AN.X, (py + gauss(r) * P.sigma / MPP) * AN.X); }
+  for (const f of AN.fx) { f.edad += dt;
+    if (f.tipo === 'bola' && f.edad > 0) { const k = Math.min(1, f.edad / f.crece); f.r = f.r0 + (f.r1 - f.r0) * (1 - (1 - k) ** 3) + f.edad * 0.25; f.h += f.sube * dt; f.x += (f.vx * Math.max(0, 1 - f.edad) + wx * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.y += (f.vy * Math.max(0, 1 - f.edad) + wy * (f.vw || 1) * Math.min(1, f.edad / 2)) * dt; f.osc = Math.max(0.05, f.osc - dt * 0.09); }
+    if (f.tipo === 'columna' && f.edad > 0 && f.edad < f.vida) { f.cada -= dt; const k = Math.max(0.15, 1 - f.edad / f.vida); if (f.cada <= 0) { const t = f.t || 1; f.cada = 0.25 / k / Math.sqrt(t); bola({ x: f.x + (r() - .5) * 2 * t, y: f.y + (r() - .5) * 2 * t, r0: 2 * Math.sqrt(t), r1: (4 + r() * 3) * Math.sqrt(t), crece: 1.5, h: 3, sube: 6 + r() * 3, alza: 0.6, osc: 1.2, op: 0.95 * k + 0.05, vida: 10 + r() * 4 }); } } }
+  AN.fx = AN.fx.filter(f => f.edad < f.vida);
+  if (AN.exp.length) { const o = opEx(); for (const q of AN.exp) { q.t += dt; if (!q.marca && q.t > 0.15) { q.marca = true; EX.pintaMarca(AN.base, AN.w, AN.h, q.rec, q.x, q.y, o); } if (q.t > q.rec.fin) EX.pintaCaido(AN.base, AN.w, AN.h, q.rec, q.x, q.y, Infinity, o); } AN.exp = AN.exp.filter(q => q.t <= q.rec.fin); }
+  for (const v of AN.veh) { v.t += dt * v.vel / Math.max(1, Math.hypot(v.ruta[2][0] - v.ruta[0][0], v.ruta[2][1] - v.ruta[0][1]));
+    if (v.t < 0) continue; const t = Math.min(1, v.t), p = bez(v.ruta, t), q = bez(v.ruta, Math.min(1, t + 0.01)); let ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    if (v.ang !== undefined && t >= 1) ang = v.ang; v.ang = ang; v.x = p[0]; v.y = p[1];
+    // rodadas dobles: dos líneas a 1,5 píxeles del eje
+    const nx = -Math.sin(ang), ny = Math.cos(ang); for (const s of [-1.5, 1.5]) marca(p[0] + nx * s, p[1] + ny * s, 0.09);
+    if (r() < dt * 6) bola({ x: p[0] - Math.cos(ang) * 3, y: p[1] - Math.sin(ang) * 3, r0: 1, r1: 3 + r() * 2, crece: 0.8, h: 1, sube: 0.2, osc: 0, op: 0.45, vida: 2.5 });   // polvo
+    if (v.humo && t < 1) { v.cada -= dt; if (v.cada <= 0) { v.cada = 0.12 + r() * 0.25; const g = r(); bola({ x: p[0] - Math.cos(ang) * 4 + (r() - .5) * 3, y: p[1] - Math.sin(ang) * 4 + (r() - .5) * 3, r0: 1.5, r1: 3 + g * g * 9, crece: 2 + r() * 6, h: 0.5 + r() * 2.5, sube: 0.1 + r() * 0.3, osc: 0, op: 0.45 + r() * 0.4, vida: 16 + r() * 12, vx: (r() - .5) * 6, vy: (r() - .5) * 6 }); } } }
+}
+function pintaAnim() {
+  const w = AN.w, h = AN.h, d = AN.img.data, b = AN.base; d.set(b);
+  const sx = 0.9, sy = 0.55;   // hacia dónde caen las sombras, por unidad de altura
+  const mezcla2 = (x, y, r, g, bl, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] += (r - d[i]) * a; d[i + 1] += (g - d[i + 1]) * a; d[i + 2] += (bl - d[i + 2]) * a; };
+  const oscurece = (x, y, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] *= 1 - a * 0.62; d[i + 1] *= 1 - a * 0.66; d[i + 2] *= 1 - a * 0.7; };
+  const bolas = AN.fx.filter(f => f.tipo === 'bola' && f.edad > 0 && Number.isFinite(f.osc + f.op + f.r + f.x + f.y + f.h)).sort((a, b) => a.h - b.h);
+  // 1. sombras del humo: un solo tono, sin acumular (máscara)
+  const som = new Uint8Array(w * h);
+  for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.15) continue;
+    const cx = f.x + f.h * sx, cy = f.y + f.h * sy, R = f.r * 0.95;
+    for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue; const q = ((x - cx) ** 2 + (y - cy) ** 2) / (R * R); if (q > 1) continue; const v = Math.round(vis * (1 - q * q) * 255); const i = y * w + x; if (som[i] < v) som[i] = v; } }
+  for (let i = 0; i < w * h; i++) if (som[i]) { const a = som[i] / 255 * 0.42; const j = i * 4; d[j] *= 1 - a * 0.85; d[j + 1] *= 1 - a * 0.85; d[j + 2] *= 1 - a * 0.8; }
+  // 3. vehículos: casco oscuro con techo claro y sombra
+  for (const v of AN.veh) { if (v.x === undefined) continue; const c = Math.cos(v.ang), s = Math.sin(v.ang);
+    for (let a = -3; a <= 3; a++) for (let e = -1.5; e <= 1.5; e++) { const x = Math.round(v.x + c * a - s * e), y = Math.round(v.y + s * a + c * e); oscurece(x + 1, y + 1, 0.4); }
+    for (let a = -3; a <= 3; a++) for (let e = -1.5; e <= 1.5; e++) { const x = Math.round(v.x + c * a - s * e), y = Math.round(v.y + s * a + c * e); const borde = Math.abs(a) === 3 || Math.abs(e) > 1; mezcla2(x, y, borde ? 52 : 92, borde ? 56 : 98, borde ? 44 : 78, 1); } }
+  // explosiones: sombras, onda, tierra y humo; lo que brilla va después de la noche
+  const oe = opEx(), vs = vehs(AN.X / MPP, 0, 0, w, h), fv = vs.length ? FO.cuerpoFuego(d, w, h, vs, AN.reloj, { ...oe, llamas: 'ratos' }) : null, ex = AN.exp.length ? EX.pintaCuerpo(d, w, h, AN.exp, oe) : { luces: [], calientes: [] };
+  // 4. humo: bola sombreada (luz del noroeste), borde tramado en píxeles; el hollín oscuro se aclara con el tiempo
+  for (const f of bolas) { const vis = f.op * Math.min(1, (f.vida - f.edad) / 3) * Math.min(1, f.edad * 8); if (vis < 0.05) continue; const R = f.r;
+    const fy = f.y - f.h * (f.alza || 0);   // la columna sube en pantalla
+    for (let y = Math.floor(fy - R); y <= fy + R; y++) for (let x = Math.floor(f.x - R); x <= f.x + R; x++) { const dx = (x - f.x) / R, dy = (y - fy) / R, q = dx * dx + dy * dy; if (q > 1) continue;
+      if (dither(x, y) > vis * (f.suave ? (1 - q) * 0.9 : (1 - q ** 3) * 1.15)) continue;
+      const nz = Math.sqrt(1 - q), luz = Math.max(0, (-dx * 0.55 - dy * 0.55 + nz * 0.63));   // 0..1
+      const t = 0.35 + 0.65 * luz, cl = [228, 224, 214], os = [92, 96, 104], so = [46, 44, 42];
+      let rr = os[0] + (cl[0] - os[0]) * t, gg = os[1] + (cl[1] - os[1]) * t, bb = os[2] + (cl[2] - os[2]) * t;
+      const oo = Math.min(1, f.osc); rr += (so[0] - rr) * oo; gg += (so[1] - gg) * oo; bb += (so[2] - bb) * oo;
+      // escalonado en 4 tonos, para que se lea pixel art
+      const st = v => Math.round(v / 18) * 18; mezcla2(x, y, st(rr), st(gg), st(bb), 0.92); } }
+  // 6. noche: todo se oscurece salvo lo que ilumina (fogonazos y fuegos); las llamas se pintan después, sin oscurecer
+  const fuegos = AN.fx.filter(f => f.incendio && f.edad > 0 && f.edad < f.vida);
+  if (P.noche) noche(d, w, h, fuegos, fv ? [...ex.luces, ...fv.luces] : ex.luces);
+  if (fv) FO.brilloFuego(d, w, h, fv);
+  if (AN.exp.length) EX.pintaBrillo(d, w, h, AN.exp, ex.calientes, oe);
+  for (const f of fuegos) if (f.llamas) llamas(f, d, w, h);
+  trazadoras(d, w, h);
+  const cv = $('lienzo'); cv.getContext('2d').putImageData(AN.img, 0, 0);
+}
+// trazadora: trazo de un píxel, tan largo como lo que recorre en ~1/60 s (se acorta al frenar); cabeza clara, cola de color
+function trazadoras(d, w, h) {
+  const COL = { r: [[255, 226, 196], [236, 84, 52]], v: [[222, 255, 204], [86, 214, 96]] }, dia = !P.noche;
+  const pinta = (x, y, c, a) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; d[i] += (c[0] - d[i]) * a; d[i + 1] += (c[1] - d[i + 1]) * a; d[i + 2] += (c[2] - d[i + 2]) * a; };
+  for (const q of AN.polvos || []) { const a = (1 - q.edad / 0.35) * (dia ? 0.7 : 0.25); pinta(Math.round(q.x), Math.round(q.y), [236, 226, 204], a); if (q.edad < 0.15) pinta(Math.round(q.x), Math.round(q.y) - 1, [236, 226, 204], a * 0.6); }
+  for (const b of AN.balas || []) { if (!b.traz) continue; const [cab, cola] = COL[b.col], L = Math.max(2, Math.min(6, Math.round(b.v / 70))), fade = b.reb ? Math.min(1, b.v / 80) : 1;
+    for (let k = 0; k <= L; k++) { const x = Math.round(b.x - b.ux * k), y = Math.round(b.y - b.uy * k); pinta(x, y, k === 0 ? cab : cola, (dia ? 0.75 : 1) * (1 - k / (L + 1.5)) * fade); } } }
+// fuerza de las llamas: se avivan y se apagan con el tiempo; al final del incendio, solo brasas
+function avivado(f) { const t = AN.reloj + f.ph, fin = Math.max(0, 1 - f.edad / f.vida); return Math.max(0, (0.55 + 0.45 * Math.sin(t * 0.45) * Math.sin(t * 1.3 + 2)) * Math.min(1, fin * 2.5) * Math.min(1, f.edad / 3)); }
+function llamas(f, d, w, h) {
+  const a = avivado(f); if (a < 0.12) return; const [vx, vy] = viento(), R = (1.6 + 2.6 * f.t) * (0.5 + 0.5 * a), q = Math.floor(AN.reloj * 9), ox = f.x + vx * 0.25 * R / 3, oy = f.y + vy * 0.25 * R / 3;
+  const PAL = [[255, 244, 190], [255, 186, 66], [226, 92, 30], [126, 38, 20]];
+  for (let y = Math.floor(oy - R - 1); y <= oy + R + 1; y++) for (let x = Math.floor(ox - R - 1); x <= ox + R + 1; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const dd = Math.hypot(x - ox, y - oy) / R, n = hash(x * 13 + q * 7, y * 17 - q * 3), calor = (1 - dd) * 1.25 * a + (n - 0.5) * 0.55; if (calor < 0.12) continue;
+    const c = calor > 0.85 ? PAL[0] : calor > 0.55 ? PAL[1] : calor > 0.3 ? PAL[2] : PAL[3], i = (y * w + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } }
+// noche: luz de luna fría y oscura; los fogonazos iluminan de golpe un círculo grande y los fuegos un resplandor que titila
+function noche(d, w, h, fuegos, luces) {
+  const luz = AN.luz && AN.luz.length === w * h ? AN.luz : (AN.luz = new Float32Array(w * h)); luz.fill(0);
+  const suma = (x0, y0, R, I, C) => { if (I <= 0.01) return; for (let y = Math.max(0, Math.floor(y0 - R)); y <= Math.min(h - 1, y0 + R); y++) for (let x = Math.max(0, Math.floor(x0 - R)); x <= Math.min(w - 1, x0 + R); x++) { const q = ((x - x0) ** 2 + (y - y0) ** 2) / (R * R); if (q < 1 && !(C && EX.tapada(C, x, y))) luz[y * w + x] += I * (1 - q) ** 2; } };
+  for (const l of luces) suma(...l);
+  if (vista === 'anim') for (const b of AN.balas || []) { if (b.edad < 0.04) suma(b.ox, b.oy, 5, 0.55); if (b.traz) suma(b.x, b.y, 3, 0.3 * (b.reb ? Math.min(1, b.v / 80) : 1)); }
+  for (const f of fuegos) { const a = avivado(f), tit = 0.82 + 0.18 * Math.sin(AN.reloj * 23 + f.ph) * Math.sin(AN.reloj * 37 + f.ph * 2); suma(f.x, f.y, (9 + 9 * f.t) * (f.llamas ? 1.6 : 1), (f.llamas ? 0.35 + 0.9 * a : 0.25) * tit); }
+  const o = P.oscuro, base = [1 - o * 1.02, 1 - o * 0.98, 1 - o * 0.85];   // luna: algo más azul
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x, i = j * 4;
+    let L = luz[j]; L = Math.min(1.6, Math.floor(L * 6 + dither(x, y)) / 6);   // luz en escalones tramados, como pixel art
+    d[i] *= Math.max(0, base[0]) + L * 1.05; d[i + 1] *= Math.max(0, base[1]) + L * 0.72; d[i + 2] *= Math.max(0, base[2]) + L * 0.42; } }
+function bucle(t) {
+  if (vista !== 'anim') { AN.on = false; return; }
+  const dt = Math.min(0.05, (t - (AN.ult || t)) / 1000) * P.velo; AN.ult = t; paso(dt); pintaAnim(); requestAnimationFrame(bucle);
+}
+function empiezaAnim() {
+  animBase(); AN.fx = []; AN.exp = []; AN.veh = []; AN.balas = []; AN.rafagas = []; AN.polvos = []; AN.enem = null; const cv = $('lienzo'); cv.width = AN.w; cv.height = AN.h; const z = Math.max(1, zoom - 1);
+  cv.style.width = AN.w * z + 'px'; cv.style.height = AN.h * z + 'px';
+  const p = elegido(); if (p) centra(p.x * AN.X * z, p.y * AN.X * z); VI.visto = '';
+  if (!AN.on) { AN.on = true; AN.ult = 0; requestAnimationFrame(bucle); }
+}
+
+const elegido = () => { const f = G && FOCOS[pfSel]; return f && f.v !== undefined ? G.vehic[f.v] : f; };   // el sitio de verdad, no el centro de la vista
+function centra(x, y) {   // lleva ese punto del lienzo al medio de lo que se ve bajo la barra
+  const v = $('vista'), a = v.getBoundingClientRect(), b = $('lienzo').getBoundingClientRect(), h = Math.max(0, $('barra').getBoundingClientRect().bottom - a.top); v.scrollLeft += b.left + x - a.left - v.clientWidth / 2; v.scrollTop += b.top + y - a.top - (v.clientHeight + h) / 2; }
+function dibuja() {
+  if (!SUELO) return;
+  if (vista === 'anim') { if (G) empiezaAnim(); return; }
+  const src = vista === 'op' ? dibujaOp() : dibujaTac(), cv = $('lienzo'), z = vista === 'op' ? zoom : Math.max(1, zoom - 1);
+  cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
+  cv.style.width = src.width * z + 'px'; cv.style.height = src.height * z + 'px';
+  VI.base = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height); enciende();
+  const visto = vista === 'tac' ? [RE.clave, pfSel, zoom].join() : '', q = elegido(), n = RE.tac.get(pfSel); if (visto && visto !== VI.visto && q && n) centra((q.x - n.ox) * MPP / TAC * z, (q.y - n.oy) * MPP / TAC * z); VI.visto = visto;   // solo al cambiar: no pelea con quien arrastra
+}
+
+/* ---------- controles ---------- */
+let tGen = 0;
+for (const [, ds] of DEF) for (const [k] of ds) $('s-' + k).oninput = e => { P[k] = +e.target.value; etiquetas(); guarda(); if (['viento', 'vfuerza', 'ritmo', 'velo', 'fxesc', 'noche', 'oscuro', 'tiros'].includes(k)) { if (vista !== 'anim' && SUELO) enciende(); return; } clearTimeout(tGen); tGen = setTimeout(genera, 120); };
+for (const [k] of CAPAS) $('c-' + k).onchange = e => { capa[k] = e.target.checked; guarda(); if (k === 'vehic' && G) ponFocos(); dibuja(); };
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
+document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { zoom = +b.dataset.z; document.querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x === b)); dibuja(); });
+$('pf').onchange = e => { pfSel = +e.target.value; dibuja(); };
+$('otra').onclick = () => { semilla = (semilla * 7 + 13) % 9973; guarda(); genera(); };
+$('copiar').onclick = () => navigator.clipboard?.writeText(JSON.stringify({ semilla, P, capa }, null, 1)).then(() => { $('copiar').textContent = 'Copiado'; setTimeout(() => $('copiar').textContent = 'Copiar ajustes', 1200); }).catch(() => {});
+$('lienzo').onclick = e => { if (vista === 'anim' && G) { const b = $('lienzo').getBoundingClientRect(); impacto((e.clientX - b.left) / b.width * AN.w, (e.clientY - b.top) / b.height * AN.h, $('lanza').value); return; }
+  if (vista !== 'op' || !G) return; const b = $('lienzo').getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H;
+  pfSel = cercano(FOCOS, x, y); $('pf').value = pfSel; vista = 'tac'; document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === 'tac')); dibuja(); };
+const anima = f => () => { if (!G) return; if (vista !== 'anim') document.querySelector('[data-v=anim]').click(); f(); };
+$('b-estalla').onclick = anima(() => { const p = FOCOS[pfSel]; if (p.v !== undefined) return estalla(G.vehic[p.v]);
+  const l = FOCOS.filter(f => f.v !== undefined); estalla(l.length ? G.vehic[l[cercano(l, p.x, p.y)].v] : { x: p.x + G.u[0] * 40, y: p.y + G.u[1] * 40 }); });
+$('b-cortina').onclick = anima(cortina);
+$('b-columna').onclick = anima(columna);
+etiquetas();
+window.TR = { AN, RE, VI, pintaVivo, listo: () => !!G && !RE.faltan && (vista !== 'tac' || !!RE.tac.get(pfSel)?.hecho), paso, pintaAnim, impacto, estalla, cortina, columna, genera, inicio, busca, M, get G() { return G; }, get FOCOS() { return FOCOS; }, get sel() { return pfSel; }, P };
+if (!location.hash.includes('manual')) inicio();
+}
+</script>
+</body></html>

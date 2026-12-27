@@ -1,0 +1,16 @@
+// node prueba.mjs: el catálogo War Assets sin pantalla (unos segundos)
+import * as M from '../../../juego/web/war-assets-motor.js';
+import { vehiculo } from '../../../juego/web/vehiculos-recetas.js';
+import { esVehiculo, RAMPAS } from '../../../juego/web/vehiculos-volumen.js';
+let mal = 0, n = 0; const ok = (c, t) => { n++; if (!c && ++mal < 25) console.log('FALLO', t); }, igual = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]), W = 88, H = 100, NOM = Object.keys(RAMPAS);
+const foto = (S, t, o) => { const d = new Uint8ClampedArray(W * H * 4); (S.tipo === 'vehiculo' ? M.pintaVehiculo : M.pintaTrinchera)(d, S, t, { viento: [3, -1], ...o }); return d; }, lleno = d => { for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) return false; return true; };
+for (const c in M.CLASES) { const nuevo = () => M.vehiculo(c, { w: W, h: H, suelo: 'caliza', ang: 60, molde: 3 }), S = nuevo(), sano = foto(S, 0), cuenta = S.base.R.mat.reduce((a, m) => a + (['hollin', 'oxido', 'herrumbre', 'ceniza'].includes(NOM[m - 32])), 0);
+  ok(cuenta === 0 && S.base.V.focos.length === 0 && !S.base.V.quemadura, c + ': intacto no tiene hollín ni óxido ni fuego (' + cuenta + ')'); ok(S.base.R.mat.some(esVehiculo), c + ': y se ve'); ok(!igual(sano, foto(S, 0, { noche: true })), c + ': de noche oscurece');
+  for (const dano of M.danosDe(c)) for (const semilla of [1, 2]) { const q = c + '/' + dano + '/' + semilla, G = M.ataca(S, { dano, semilla }); ok(G.dano === dano, q + ': sale el daño pedido'); const V = vehiculo(c, dano, semilla, { molde: 3 }); ok(V.pintura === S.base.V.pintura, q + ': la misma pintura antes y después');
+    for (const t of [0, .05, .3, 1, 2.5, 6.5, 17, 29, 39]) ok(lleno(foto(S, t)), q + ': sin huecos en ' + t); const fin = foto(S, M.finDe(S)); ok(igual(fin, foto(S, M.finDe(S) + 9)), q + ': al final se queda quieto'); ok(!igual(fin, sano), q + ': y destruido');
+    const T = nuevo(); M.ataca(T, { dano, semilla }); ok(igual(foto(T, 2), foto(S, 2)), q + ': misma semilla, misma destrucción'); M.repara(S); ok(igual(foto(S, 0), sano), q + ': vuelve a estar como nuevo'); }
+  const salen = new Set(); for (let s = 1; s <= 60; s++) salen.add(M.ataca(S, { semilla: s }).dano); ok(salen.size === M.danosDe(c).length, c + ': al azar salen todas sus variantes'); ok([...salen].every(d => M.vale(c, d)), c + ': y solo las suyas');
+  ok(M.vale(c, M.ataca(S, { dano: 'calcinada', semilla: 1 }).dano), c + ': un daño que no le vale se cambia por otro'); }
+const ids = Object.keys(M.TRINCHERAS); ok(ids.length === 14 && !ids.includes('hundido'), 'catorce trincheras, ninguna con impacto');
+for (const id of ids) for (const suelo of id === 'tramo' ? Object.keys(M.SUELOS) : ['caliza']) { const S = M.trinchera(id, { w: W, h: H, suelo, semilla: 2 }), hecha = foto(S, 0); S.accion = 'envejece'; ok(igual(foto(S, 0), hecha), id + ': empieza recién cavada'); const vieja = foto(S, 99); ok(!igual(vieja, hecha) && lleno(vieja), id + ': envejece'); S.accion = 'cava'; ok(!igual(foto(S, 0), hecha), id + ': antes de cavar no hay nada'); ok(lleno(foto(S, 3.3)), id + ': a medio cavar, sin huecos'); ok(igual(foto(S, 99), hecha), id + ': cavada queda igual que en el catálogo'); }
+console.log(mal ? `${mal} fallos de ${n}` : `Todo bien: ${n} comprobaciones`); process.exitCode = mal ? 1 : 0;

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>War Assets · Otros proyectos</title><meta name="description" content="Vehículos y trincheras pixelados: toca un vehículo para destruirlo, una trinchera para ver pasar el tiempo, dibuja tu propia red o monta una escena con disparos y un T-90 en marcha."><meta name="theme-color" content="#c8b27c"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/web.css"><script src="/fuente.js"></script><script type="importmap">/*MODULOS*/</script>
+<style>
+html,body{height:100%;overflow:hidden}
+#app{height:100vh;height:100dvh;display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}
+.tit{height:auto;min-height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 0 0;gap:12px}.tit::before{display:none}.tit h1{flex:1;font-size:20px;line-height:30px;color:inherit;text-shadow:none}
+.tit a,.tit button{display:grid;place-items:center;height:48px;padding:0 14px;background:var(--tinta);color:var(--crema);text-decoration:none}.tit a:hover,.tit button:hover{background:var(--tinta2)}.tit button[aria-expanded=true]{background:var(--amarillo);color:var(--tinta)}
+#que{display:grid;grid-template-columns:repeat(4,auto);gap:4px;padding:8px;background:var(--tinta2)}#que .b{padding:7px 0}
+.marco{position:relative;min-height:0;background:#000;overflow:hidden}
+#carril{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}#carril::-webkit-scrollbar{display:none}
+.pieza{flex:none;width:100%;height:100%;overflow:hidden;scroll-snap-align:center;scroll-snap-stop:always;cursor:pointer;touch-action:pan-x;outline-offset:-6px!important}.pieza canvas{max-width:none}
+.fl{position:absolute;top:50%;margin-top:-28px;width:48px;height:56px;padding:0;display:grid;place-items:center}.fl[disabled]{visibility:hidden}#ant{left:8px}#sig{right:8px}
+#lienzo{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}#lienzo[data-util=mover]{cursor:grab}#lienzo.mueve{cursor:grabbing}#lienzo>canvas,#lienzo>svg{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}#lienzo polyline{fill:none;stroke:var(--amarillo);stroke-width:.35;stroke-linejoin:round;opacity:.8}
+#filtros{position:absolute;z-index:1;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:8px}#filtros .b{padding:7px 12px}#filtros select{appearance:none;font:inherit;cursor:pointer;max-width:260px}#filtros select.si{background:var(--amarillo);color:var(--tinta)}#filtros option{background:var(--tinta);color:var(--crema)}#clima{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}.fl,.zoom{z-index:1}
+.zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:8px}.zoom .b{width:48px;padding:7px 0}
+#barra{background:var(--tinta2);border-top:2px solid var(--arena2);padding:8px 0 max(10px,env(safe-area-inset-bottom));display:grid;gap:8px}.fila{display:flex;gap:6px;overflow-x:auto;padding:0 max(8px,env(safe-area-inset-left));scrollbar-width:none}.fila::-webkit-scrollbar{display:none}.fila .b{flex:none;padding:7px 12px;white-space:nowrap}.fila .b:disabled{color:var(--metal);border-color:var(--metal);cursor:default}#aviso{flex:1;align-self:center;line-height:22px;color:var(--arena2)}
+.pie{background:var(--tinta2);border-top:2px solid var(--arena2);padding:8px max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));display:grid;gap:4px;justify-items:center;text-align:center}
+.pie h2{font-size:20px;line-height:30px;color:var(--amarillo)}#nota{min-height:60px;max-width:60ch;color:var(--arena2);line-height:24px;display:grid;align-content:start}#pista{color:var(--crema)}
+#puntos{display:flex;gap:6px;margin-top:4px}#puntos i{width:10px;height:10px;background:var(--tinta);border:2px solid var(--metal)}#puntos i.si{background:var(--amarillo);border-color:var(--crema)}
+#ajustes{position:absolute;z-index:2;right:0;bottom:0;left:0;max-height:100%;overflow:auto;background:var(--tinta2);border-top:2px solid var(--arena2);padding:12px;display:grid;gap:12px}
+#ajustes fieldset{display:grid;gap:4px}#ajustes legend{padding:0;color:var(--arena)}.op{display:flex;flex-wrap:wrap;gap:6px}.op .b{padding:7px 10px;flex:1 1 auto;min-height:44px}.op .b:disabled{color:var(--metal);border-color:var(--metal);cursor:default}
+#ajustes input{width:100%;height:44px;accent-color:var(--amarillo)}
+@media(max-width:479px){#que{grid-template-columns:1fr 1fr}}
+@media(min-width:900px){#ajustes{left:auto;top:0;width:380px;border:0;border-left:2px solid var(--arena2);padding:20px;gap:18px;align-content:start}#que{justify-content:center;gap:8px;grid-template-columns:repeat(4,200px)}.fila{flex-wrap:wrap;justify-content:center}#aviso{flex:none;min-width:360px}.fl{width:56px;height:72px;margin-top:-36px}#ant{left:20px}#sig{right:20px}#nota{min-height:24px}}
+@media(max-height:560px) and (min-width:560px){#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 330px}.tit{grid-column:1/-1}.marco{grid-row:2/4}#que{grid-column:2;grid-row:2;gap:4px;grid-template-columns:repeat(4,auto);align-content:start}#que .b{min-height:44px;padding:5px 0}.pie,#barra{grid-column:2;grid-row:3;border:0}#barra .fila{flex-wrap:nowrap;justify-content:flex-start}#aviso{flex:1;min-width:0}#nota{min-height:0}}
+</style></head><body>
+<div id="app"><header class="tit"><a href="/proyectos">Volver</a><h1>War Assets</h1><button id="abre" aria-expanded="false" aria-controls="ajustes">Ajustes</button></header>
+<div id="que" role="group" aria-label="Catálogo"><button class="b" data-k="vehiculos">Vehículos</button><button class="b" data-k="trincheras">Trincheras</button><button class="b" data-k="dibujar">Dibujar</button><a class="b" href="/proyectos/war-assets/escena">Escena</a></div>
+<div class="marco"><div id="carril" role="group" aria-roledescription="carrusel" aria-label="Catálogo"></div><button class="b fl" id="ant" aria-label="Anterior">&lt;</button><button class="b fl" id="sig" aria-label="Siguiente">&gt;</button><div id="lienzo" data-util="combate" role="application" aria-label="Terreno para dibujar trincheras" hidden><div class="zoom"><button class="b" id="mas" aria-label="Acercar">+</button><button class="b" id="menos" aria-label="Alejar">−</button></div></div><canvas id="clima" aria-hidden="true"></canvas><div id="filtros" role="group" aria-label="Terreno, tema y hora"><button class="b" id="fsuelo"></button><button class="b" id="ftema"></button><button class="b" id="fnoche"></button><select class="b" id="bomba" aria-label="Probar una explosión" hidden></select><select class="b" id="arma" aria-label="Qué pasa al tocar el vehículo" hidden></select><button class="b" id="reparar" hidden>Reparar</button></div><div id="ajustes" role="group" aria-label="Ajustes" hidden></div></div>
+<div id="barra" hidden><div class="fila" id="lineas" role="group" aria-label="Dibujar"></div><div class="fila" id="posiciones" role="group" aria-label="Colocar una posición"></div><div class="fila"><p id="aviso" role="status"></p><button class="b" id="deshacer">Deshacer</button><button class="b" id="limpiar">Limpiar</button></div></div>
+<div class="pie"><h2 id="nombre"></h2><div id="nota"></div><p id="pista" aria-live="polite"></p><div id="puntos" aria-hidden="true"></div></div></div>
+<script type="module">
+import * as M from '/web/war-assets-motor.js';
+import { tablero } from '/web/war-assets-dibujo.js';
+import { LINEAS, POSICIONES } from '/web/war-assets-trazado.js';
+import { TIPOS } from '/web/explosiones-recetas.js';
+import { luzDe, particulas } from '/web/war-assets-temas.js';
+const OBRERO = /*OBRERO*/;
+const $ = i => document.getElementById(i), carril = $('carril'), CALMA = matchMedia('(prefers-reduced-motion: reduce)'), num = v => v.toFixed(2).replace('.', ',');
+const A = { que: 'vehiculos', dano: '', impacto: '', suelo: 'caliza', tema: 'normal', noche: false, viento: 3, vel: 1, giro: 60, molde: 2, accion: '', agua: false, auto: true, frente: 0, util: 'combate', arma: '', rumbo: '', dana: true, traza: 'rojo' };   // '' es «al azar»
+// Vehículos en volumen (three.js). Si no hay WebGL 2, falla la carga o se pierde el contexto, siguen los de siempre. Con ?plano se fuerzan
+let V3 = null, TIRO = null; const V = () => V3 || M, CATALOGO = () => V3 ? V3.MODELOS : M.CLASES, danos = id => V3 ? V3.danosDe(id) : Object.fromEntries(M.danosDe(id).map(d => [d, M.DANOS[d]]));
+const GRUPOS = {   // clave: [título, opciones, catálogo en el que sale]
+  dano: ['Cómo queda', () => ({ '': 'Al azar', ...Object.fromEntries(Object.entries(V3 ? danos(ids[n]) : M.DANOS).map(([k, v]) => [k, v.nombre])) }), 'vehiculos'],
+  auto: ['Al dibujar', () => ({ si: 'Entramado entero', no: 'Solo la zanja' }), 'dibujar'], frente: ['El enemigo está al', () => ({ 0: 'Norte', 90: 'Este', 180: 'Sur', 270: 'Oeste' }), 'dibujar'],
+  impacto: ['Qué le cae', () => ({ '': 'Al azar', ...Object.fromEntries(Object.entries(M.IMPACTOS).map(([k, v]) => [k, v.nombre])) }), 'vehiculos'],
+  rumbo: ['Los disparos vienen del', () => ({ '': 'Al azar', n: 'Norte', e: 'Este', s: 'Sur', o: 'Oeste' }), 'vehiculos'], dana: ['Los disparos rompen', () => ({ si: 'Sí', no: 'Solo marcan' }), 'vehiculos'], traza: ['Trazadoras', () => ({ rojo: 'Rojas', verde: 'Verdes' }), 'vehiculos'],
+  accion: ['Al tocar', () => ({ '': 'Por turnos', envejece: 'Envejece', cava: 'Se cava' }), 'trincheras'],
+  suelo: ['Terreno', () => M.SUELOS], tema: ['Tema', () => M.TEMAS], agua: ['Agua', () => ({ no: 'Seca', si: 'Encharcada' }), 'trincheras dibujar'], noche: ['Hora', () => ({ no: 'Día', si: 'Noche' })],
+  viento: ['Viento', () => ({ 0: 'Calma', 3: 'Flojo', 9: 'Fuerte' }), 'vehiculos dibujar'], vel: ['Velocidad', () => ({ 0.5: 'Lenta', 1: 'Normal', 3: 'Rápida' })] };
+const DE_TIRO = new Set(['rumbo', 'dana', 'traza']), RUMBO = { n: 0, e: 90, s: 180, o: 270 }, SI = new Set(['agua', 'noche', 'auto', 'dana']), NUM = new Set(['viento', 'vel', 'frente']), REHACE = new Set(['suelo', 'tema', 'agua', 'giro', 'molde']);
+let ids = [], piezas = [], n = 0, t = 0, ult = 0, turno = 0, suma = Math.floor(Math.random() * 1e6);   // piezas: { caja, cv, S }, montadas solo cerca de la que se ve
+const esV = () => A.que === 'vehiculos', esD = () => A.que === 'dibujar', S = () => piezas[n]?.S, activo = s => s && (s.golpe || s.accion || s.capa);
+// disparar: solo los modelos que saben recibir disparos (hoy, el T-90). Con un arma elegida, tocar es disparar ahí; sin ella, destruir y reparar, como siempre
+const admite = () => esV() && !!V3 && !!TIRO?.vale(ids[n]), tirando = () => admite() && !!A.arma;
+
+function monta(i) { const p = piezas[i]; if (!p || p.S) return p?.S; const dpr = devicePixelRatio || 1, W = carril.clientWidth * dpr, H = carril.clientHeight * dpr; if (!W || !H) return;
+  const cabe = (esV() ? 21 : M.metros(ids[i])) * M.PPM, z = Math.max(1, Math.floor(Math.min(W, H) / cabe)), w = Math.ceil(W / z), h = Math.ceil(H / z); p.cv.width = w; p.cv.height = h; p.cv.style.width = w * z / dpr + 'px'; p.cv.style.height = h * z / dpr + 'px'; p.g = p.cv.getContext('2d'); p.img = p.g.createImageData(w, h);
+  p.S = esV() ? V().vehiculo(ids[i], { w, h, suelo: A.suelo, tema: A.tema, ang: A.giro, molde: A.molde + i }) : M.trinchera(ids[i], { w, h, suelo: A.suelo, tema: A.tema, agua: A.agua, semilla: A.molde }); pinta(i, 0); return p.S; }
+const viento = () => { const a = Math.PI * .4; return [Math.sin(a) * A.viento, -Math.cos(a) * A.viento]; };
+let costo = 0; function pinta(i, t, cuadro = 0) { const p = piezas[i]; if (!p?.S) return; const v = viento(); (p.S.tipo === 'vehiculo' ? V().pintaVehiculo : M.pintaTrinchera)(p.img.data, p.S, t, { noche: A.noche, tema: A.tema, viento: v, traza: A.traza, cuadro });
+  const [x, y] = CALMA.matches ? [0, 0] : p.S.capa ? p.S.capa.sacudida(t) : p.S.golpe ? M.sacudida(p.S, t) : [0, 0]; p.g.putImageData(p.img, x, y); }   // al sacudirse, en el borde queda el fotograma anterior
+const suelta = p => { p.S?.tira?.(); p.S = null; };   // lo de la tarjeta gráfica no se libera solo
+function llena(donde = 0) { meta = null; piezas.forEach(suelta); ids = Object.keys(esV() ? CATALOGO() : M.TRINCHERAS); n = Math.min(donde, ids.length - 1); carril.replaceChildren(); $('puntos').replaceChildren(); t = 0;
+  piezas = ids.map((id, i) => { const caja = document.createElement('div'), cv = document.createElement('canvas'), nombre = (esV() ? CATALOGO() : M.TRINCHERAS)[id].nombre; caja.className = 'pieza'; caja.tabIndex = i === n ? 0 : -1; caja.setAttribute('role', 'button'); caja.setAttribute('aria-label', `${nombre}, ${i + 1} de ${ids.length}`); caja.onclick = e => { if (!$('ajustes').hidden && $('ajustes').clientWidth > innerWidth * .7) return ajustes(false); if (i === n) toca(e); }; caja.append(cv); carril.append(caja); $('puntos').append(document.createElement('i')); return { caja, cv, S: null }; });
+  carril.scrollLeft = n * carril.clientWidth; vecinos(); textos(); }
+const vecinos = () => { piezas.forEach((p, i) => { if (Math.abs(i - n) > 1 && p.S?.tira) suelta(p); }); monta(n); setTimeout(() => { monta(n + 1); monta(n - 1); }, 30); };
+function rehace(sigue) { const s = sigue && S(), G = s?.golpe, a = s?.accion, C = s?.capa, t0 = t; piezas.forEach(suelta); t = 0; vecinos(); if (S() && (G || a || C)) { if (C) C.pasa(S()); else if (G) V().ataca(S(), G); else S().accion = a; t = t0; pinta(n, t); } textos(); }   // sigue: con otro suelo, lo destruido sigue destruido
+function quita(i) { const s = piezas[i]?.S; if (!activo(s)) return; if (s.tipo === 'vehiculo') V().repara(s); else s.accion = null; pinta(i, 0); }
+let meta = null, olvida = 0; const pasa = d => ve((meta ?? n) + d);   // meta: adónde se va, para que dos toques seguidos avancen dos
+function ve(i, suave = true) { if (i < 0 || i >= ids.length) return; meta = i; clearTimeout(olvida); olvida = setTimeout(() => { meta = null; }, 700); carril.scrollTo({ left: i * carril.clientWidth, behavior: suave && !CALMA.matches ? 'smooth' : 'instant' }); }
+function llega() { const i = Math.max(0, Math.min(ids.length - 1, Math.round(carril.scrollLeft / (carril.clientWidth || 1)))); if (i === n) return; quita(n); piezas[n].caja.tabIndex = -1; n = i; piezas[n].caja.tabIndex = 0; t = 0; turno = 0; vecinos(); textos(); if (!$('ajustes').hidden) panel(); }
+
+function toca(e) { const s = monta(n); if (!s) return; if (tirando()) return tira(s, e); if (!(s.capa && !s.golpe)) t = 0; ult = performance.now();   // con marcas de disparos y aún entero, el golpe se suma a lo que ya hay
+  if (s.tipo === 'vehiculo') { if (s.golpe) V().repara(s); else { V().ataca(s, { dano: A.dano, impacto: A.impacto, semilla: ++suma }, t); if (CALMA.matches) t = V().finDe(s); } }   // con «menos movimiento», directamente el resultado
+  else { s.accion = A.accion || (turno++ % 2 ? 'cava' : 'envejece'); if (CALMA.matches) t = M.PASA[s.accion].dura; }
+  pinta(n, t); textos(); }
+// dispara al punto tocado (con el teclado, al centro); unas veces tiro a tiro y otras a ráfagas
+function tira(s, e) { const p = piezas[n], r = p.cv.getBoundingClientRect(), dedo = e?.detail > 0, x = dedo ? (e.clientX - r.left) / r.width * p.cv.width : s.x * M.PPM, y = dedo ? (e.clientY - r.top) / r.height * p.cv.height : s.y * M.PPM - 5, modos = Object.keys(TIRO.ARMAS[A.arma].modos); if (!activo(s)) t = 0; ult = performance.now(); suma++;
+  TIRO.dispara(s, A.arma, x, y, t, { semilla: suma, modo: modos[suma % modos.length], rumbo: RUMBO[A.rumbo] ?? null, dano: A.dana }); if (CALMA.matches) t = V().finDe(s); pinta(n, t); textos(); }
+let dicho = ''; function textos() { const id = ids[n], s = S(), puede = admite(), va = tirando();
+  if ($('arma').hidden === puede) { $('arma').hidden = !puede; $('arma').classList.toggle('si', !!A.arma); } $('reparar').hidden = !va || !activo(s); const i = $('nota'); let nombre, nota, pista;
+  if (esV()) { const C = CATALOGO()[id], G = s?.golpe, D = G && danos(id)[G.dano]; nombre = C.nombre; const u = s?.capa?.ultimo(t); nota = u && (va || !G) ? (t < u.t0 + (u.sim.sucesos[0]?.t || 0) ? TIRO.ARMAS[u.sim.arma].nombre : TIRO.cuenta(u)) : G ? `${D.nombre}${M.IMPACTOS[G.impacto] ? ' · ' + M.IMPACTOS[G.impacto].nombre : ''}. ${D.calor < .5 ? '' : M.ESTADOS[V().estadoEn(s, t)].nombre + '.'}` : C.pieza ? 'En posición de tiro' : `Intacto · ${num(C.L)} × ${num(C.W)} m`; pista = va ? 'Toca donde quieras que dé' : G ? 'Toca para dejarlo como nuevo' : 'Toca para destruirlo'; }
+  else { const T = M.TRINCHERAS[id]; nombre = T.nombre; nota = s?.accion ? M.edadEn(s, t) : T.nota; pista = !s?.accion ? (A.accion === 'cava' ? 'Toca para ver cómo se cava' : 'Toca y pasa el tiempo') : A.accion ? 'Toca para repetir' : s.accion === 'cava' ? 'Toca y pasa el tiempo' : 'Toca para cavarla de nuevo'; }
+  const todo = nombre + nota + pista + n; if (todo === dicho) return; dicho = todo; $('nombre').textContent = nombre; i.textContent = nota; if ($('pista').textContent !== pista) $('pista').textContent = pista; $('ant').disabled = !n; $('sig').disabled = n === ids.length - 1; [...$('puntos').children].forEach((p, k) => p.classList.toggle('si', k === n)); }
+
+function panel() { const c = $('ajustes'); c.replaceChildren(); const campo = (titulo, ...h) => { const f = document.createElement('fieldset'), l = document.createElement('legend'); l.textContent = titulo; f.append(l, ...h); c.append(f); };
+  for (const [k, [titulo, ops, solo]] of Object.entries(GRUPOS)) { if ((solo && !solo.split(' ').includes(A.que)) || (DE_TIRO.has(k) && !admite())) continue; const d = document.createElement('div'); d.className = 'op';
+    const l = Object.entries(ops()); if (NUM.has(k)) l.sort((a, b) => a[0] - b[0]);
+    for (const [v, nombre] of l) { const b = document.createElement('button'), val = SI.has(k) ? v === 'si' : NUM.has(k) ? +v : v; b.className = 'b'; b.textContent = nombre; b.dataset.k = k; b.dataset.v = v; b.disabled = k === 'dano' && !!v && !V().vale(ids[n], v); b.setAttribute('aria-pressed', A[k] === val); b.onclick = () => pon(k, val, d, b); d.append(b); } campo(titulo, d); }
+  if (esV()) { const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 345; r.step = 15; r.value = A.giro; r.setAttribute('aria-label', 'Hacia dónde mira'); r.oninput = () => { A.giro = +r.value; quita(n); rehace(); }; campo('Hacia dónde mira', r); }
+  if (esD()) return; const o = document.createElement('button'); o.className = 'b'; o.textContent = esV() ? 'Otro ejemplar' : 'Otro trazado'; o.onclick = () => { A.molde += 7; rehace(); }; c.append(o); }
+function pon(k, v, d, b) { A[k] = v; for (const x of d?.children || []) x.setAttribute('aria-pressed', x === b); filtros(); if (esD()) return D.pon(); if (k === 'accion' || k === 'dano' || k === 'impacto') { quita(n); t = 0; turno = 0; } if (REHACE.has(k)) rehace(k === 'suelo' || k === 'tema'); else { for (const i of [n - 1, n, n + 1]) pinta(i, i === n ? t : 0); textos(); } }
+// lo que hay en el aire: ceniza que cae, o luz y polvo de óxido. Píxeles gordos, 12 veces por segundo
+let clima = '', velo = null, uClima = -1e9; function aire(a) { const cv = $('clima'), w = Math.ceil(cv.clientWidth / 3), h = Math.ceil(cv.clientHeight / 3), k = [A.tema, A.noche, w, h].join(); if (!w || !h || (k === clima && (A.tema === 'normal' || CALMA.matches || a - uClima < 80))) return; uClima = a; const g = cv.getContext('2d');
+  if (k !== clima) { clima = k; cv.width = w; cv.height = h; velo = A.tema === 'oxido' ? new ImageData(luzDe(w, h, A.tema, A.noche), w, h) : null; } if (velo) g.putImageData(velo, 0, 0); else g.clearRect(0, 0, w, h); if (A.tema !== 'normal') particulas(g, w, h, 40 + a / 1000, A.tema, A.noche, A.viento * 2.5); }
+const FILTRO = { suelo: ['Terreno', M.SUELOS], tema: ['Tema', M.TEMAS], noche: ['Hora', { no: 'Día', si: 'Noche' }] };   // a un toque: pasa al siguiente
+const cual = k => SI.has(k) ? (A[k] ? 'si' : 'no') : A[k];
+function filtros() { for (const [k, [titulo, l]] of Object.entries(FILTRO)) { $('f' + k).textContent = l[cual(k)]; $('f' + k).setAttribute('aria-label', `${titulo}: ${l[cual(k)]}. Cambiar`); } clima = ''; }
+for (const [k, [, l]] of Object.entries(FILTRO)) $('f' + k).onclick = () => { const c = Object.keys(l), v = c[(c.indexOf(cual(k)) + 1) % c.length]; pon(k, SI.has(k) ? v === 'si' : v); if (!$('ajustes').hidden) panel(); };
+function ajustes(si) { if ($('ajustes').hidden === !si) return; if (si) panel(); $('ajustes').hidden = !si; $('abre').setAttribute('aria-expanded', si); }
+
+function bucle(a) { requestAnimationFrame(bucle); if (!document.hidden) aire(a); const s = esD() ? null : S(); if (!activo(s) || document.hidden) { ult = a; return; } const v = s.tipo === 'vehiculo', fin = v ? V().finDe(s) : M.PASA[s.accion].dura; if (t > fin + 1) { ult = a; return; } const u = s.capa?.ultimo(t); if (a - ult < (u && t - u.t0 < 3 && costo < 9 ? 14 : v && t - (u?.t0 || 0) < 4 ? 30 : 75)) return;   // un disparo dura décimas: si el aparato puede, a todos los fotogramas
+  const dt = Math.min(.15, Math.max(0, a - ult) / 1000) * A.vel, p0 = performance.now(); t += dt; ult = a; pinta(n, t, dt); costo += (performance.now() - p0 - costo) * .2; textos(); }
+$('abre').onclick = () => ajustes($('ajustes').hidden); $('ant').onclick = () => pasa(-1); $('sig').onclick = () => pasa(1);
+for (const b of $('que').querySelectorAll('button')) b.onclick = () => { if (b.dataset.k === A.que) return; if (!esD()) quita(n); A.que = b.dataset.k; marca(); ajustes(false); turno = 0; if (esD()) abreD(); else { ancho = carril.clientWidth + 'x' + carril.clientHeight; llena(); } };
+const marca = () => { for (const b of $('que').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.k === A.que); const d = esD(); for (const [i, si] of [['carril', !d], ['ant', !d], ['sig', !d], ['lienzo', d], ['barra', d], ['bomba', d]]) $(i).hidden = !si; document.querySelector('.pie').hidden = d; if (d) $('arma').hidden = $('reparar').hidden = true; };
+// ---- dibujar ----
+let D = null, calla = 0; const PISTA = { mover: 'Arrastra para moverte', borrar: 'Toca lo que quieras quitar', explosion: 'Toca donde quieras que caiga' };
+const avisa = x => { $('aviso').textContent = x; clearTimeout(calla); calla = setTimeout(pista, 2600); }, pista = () => { $('aviso').textContent = PISTA[A.util] || (LINEAS[A.util] ? 'Arrastra para cavar' : 'Toca donde la quieras'); };
+function usa(k, tipo) { A.util = k; D.usa(k, tipo); if (k !== 'explosion') $('bomba').value = ''; $('bomba').classList.toggle('si', k === 'explosion'); clearTimeout(calla); pista(); for (const b of document.querySelectorAll('#barra [data-u]')) b.setAttribute('aria-pressed', b.dataset.u === k); }
+const botonesD = () => { $('deshacer').disabled = !D.puede.deshacer; $('limpiar').disabled = !D.puede.limpiar; };
+function abreD() { if (!D) { D = tablero($('lienzo'), { op: () => ({ suelo: A.suelo, tema: A.tema, agua: A.agua, noche: A.noche, frente: A.frente, auto: A.auto, viento: viento(), vel: A.vel, calma: CALMA.matches }), obrero: OBRERO, cambia: botonesD, avisa });
+    for (const [f, l] of [['lineas', { mover: 'Mover', ...LINEAS, borrar: 'Borrar' }], ['posiciones', POSICIONES]]) for (const [k, nombre] of Object.entries(l)) { const b = document.createElement('button'); b.className = 'b'; b.dataset.u = k; b.textContent = nombre; b.onclick = () => usa(k); $(f).append(b); }
+    for (const [v, nombre] of [['', 'Explosiones ▾'], ...Object.entries(TIPOS).map(([k, T]) => [k, T.nombre])]) $('bomba').append(new Option(nombre, v)); $('bomba').onchange = e => e.target.value ? usa('explosion', e.target.value) : usa('mover');
+    $('mas').onclick = () => D.acerca(1.5); $('menos').onclick = () => D.acerca(1 / 1.5); $('deshacer').onclick = () => D.deshaz(); $('limpiar').onclick = () => { D.limpia(); avisa('Hecho. Con «Deshacer» vuelve'); }; }
+  usa(A.util); D.ajusta(); D.pon(); botonesD(); }
+carril.addEventListener('scroll', llega, { passive: true });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ajustes').hidden) { ajustes(false); $('abre').focus(); return; } if (e.target.closest('#ajustes')) return; if (esD()) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); D.deshaz(); } return; } if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); pasa(e.key === 'ArrowRight' ? 1 : -1); } else if ((e.key === ' ' || e.key === 'Enter') && e.target.matches('.pieza')) { e.preventDefault(); toca(); } });
+async function carga3d() { const g = !new URLSearchParams(location.search).has('plano') && document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); if (!g) return; g.getExtension('WEBGL_lose_context')?.loseContext(); $('nombre').textContent = 'Cargando…';
+  const armas = import('/web/disparos-vehiculo.js').catch(() => null);
+  V3 = await Promise.race([import('/web/vehiculos-3d.js'), new Promise(f => setTimeout(f, 12000, null))]).catch(() => null); if (!V3) return; TIRO = await armas; if (TIRO) for (const [v, nombre] of [['', 'Al tocar: destruir'], ...Object.entries(TIRO.ARMAS).map(([k, a]) => [k, a.nombre])]) $('arma').append(new Option(nombre, v)); }
+$('arma').onchange = e => { A.arma = e.target.value; $('arma').classList.toggle('si', !!A.arma); textos(); }; $('reparar').onclick = () => { quita(n); t = 0; textos(); };
+const cae3d = e => { console.warn('Vehículos sin volumen:', e?.message || e?.type || e); piezas.forEach(suelta); V3 = null; if (esV()) llena(); };
+marca(); filtros(); await carga3d();
+let ancho = ''; new ResizeObserver(() => { const m = carril.clientWidth + 'x' + carril.clientHeight; if (m === ancho || !carril.clientWidth) return; ancho = m; const i = n; piezas.forEach(suelta); t = 0; ve(i, false); vecinos(); textos(); }).observe(carril);
+if (esV()) { try { llena(); V3?.alPerder(cae3d); } catch (e) { if (!V3) throw e; cae3d(e); } } requestAnimationFrame(bucle);
+window.X = { A, M, get TIRO() { return TIRO; }, get V3() { return V3; }, cae3d, toca, ve, get D() { return D; }, get t() { return t; }, set t(v) { t = v; pinta(n, t); textos(); }, get n() { return n; }, get S() { return S(); }, get piezas() { return piezas; } };
+</script></body></html>

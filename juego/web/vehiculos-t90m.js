@@ -1,0 +1,50 @@
+// T-90M en volumen. Ejes locales de three: x = hacia su derecha (b), y = hacia delante (a), z = altura; metros. Medidas, de la planta y el perfil de getoutlines.com/blueprints/18247.
+import * as T from './three.module.min.js';
+import { RAMPAS } from './vehiculos-volumen.js';
+const NOM = Object.keys(RAMPAS), PI = Math.PI;
+// junta piezas en una sola malla de caras planas, con el material y el tono en cada vértice
+export class Pieza { constructor() { this.p = []; this.n = []; this.k = []; }
+  mete(g, mat = 'chapa', tono = 0, M) { g = g.index ? g.toNonIndexed() : g; if (M) g.applyMatrix4(M); g.computeVertexNormals(); this.p.push(...g.attributes.position.array); this.n.push(...g.attributes.normal.array); const id = mat === 'chapa' ? 31 : NOM.indexOf(mat); for (let i = 0; i < g.attributes.position.count; i++) this.k.push(id, tono); return this; }
+  // caja de a0 a a1, b0 a b1, z0 a z1; mete: cuánto se recoge arriba [delante, detrás, lados]
+  caja(a0, a1, b0, b1, z0, z1, mat, tono, m = [0, 0, 0]) { const g = new T.BoxGeometry(b1 - b0, a1 - a0, z1 - z0), P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getZ(i) > 0) { if (P.getY(i) > 0) P.setY(i, P.getY(i) - m[0]); else P.setY(i, P.getY(i) + m[1]); P.setX(i, P.getX(i) - Math.sign(P.getX(i)) * m[2]); } g.translate((b0 + b1) / 2, (a0 + a1) / 2, (z0 + z1) / 2); return this.mete(g, mat, tono); }
+  // perfil visto de costado [a, z], estirado de b0 a b1
+  perfil(pts, b0, b1, mat, tono) { const g = new T.ExtrudeGeometry(new T.Shape(pts.map(p => new T.Vector2(p[0], p[1]))), { depth: b1 - b0, bevelEnabled: false }); return this.mete(g, mat, tono, new T.Matrix4().set(0, 0, 1, b0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); }
+  // planta [a, b] de z0 a z1
+  planta(pts, z0, z1, mat, tono) { const g = new T.ExtrudeGeometry(new T.Shape(pts.map(p => new T.Vector2(p[1], p[0]))), { depth: z1 - z0, bevelEnabled: false }); g.translate(0, 0, z0); return this.mete(g, mat, tono); }
+  tubo(p, q, r, mat, tono, r2 = r, n = 10) { const A = new T.Vector3(p[1], p[0], p[2]), B = new T.Vector3(q[1], q[0], q[2]), g = new T.CylinderGeometry(r2, r, A.distanceTo(B), n), M = new T.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize()), new T.Vector3(1, 1, 1)); return this.mete(g, mat, tono, M); }
+  poliedro(v, caras, mat, tono) { const g = new T.BufferGeometry(), o = []; const c = v.reduce((s, q) => s.map((k, i) => k + q[i] / v.length), [0, 0, 0]); for (const f of caras) for (let i = 1; i < f.length - 1; i++) { let t = [v[f[0]], v[f[i]], v[f[i + 1]]].map(q => new T.Vector3(q[1], q[0], q[2])); const n = t[1].clone().sub(t[0]).cross(t[2].clone().sub(t[0])); if (n.dot(t[0].clone().sub(new T.Vector3(c[1], c[0], c[2]))) < 0) t = [t[0], t[2], t[1]]; o.push(...t.flatMap(q => q.toArray())); } g.setAttribute('position', new T.BufferAttribute(new Float32Array(o), 3)); return this.mete(g, mat, tono); }
+  geometria() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(this.n), 3)); g.setAttribute('mt', new T.BufferAttribute(new Float32Array(this.k), 2)); return g; } }
+const L2 = f => [-1, 1].forEach(f), lado = (s, a, b) => s > 0 ? [a, b] : [-b, -a];
+const RUEDAS = [2.1, 1.28, .43, -.42, -1.24, -2.05];
+// o: { sinOruga: -1 | 1, sinFaldon, abierto: { a, la, an }, sinTorre }
+export function casco(o = {}) { const P = new Pieza();
+  const alto = 1.4; if (o.abierto) { const { a, la, an } = o.abierto, a0 = a - la / 2, a1 = Math.min(1.5, a + la / 2); P.perfil([[3.2, .95], [2.85, .5], [-3.2, .5], [-3.4, 1], [-3.4, .62], [3, .62]], -1.05, 1.05, 'chapa', -.6).caja(a1, 1.62, -1.05, 1.05, .5, alto, 'chapa', -.4).perfil([[1.6, alto], [3.2, .95], [2.85, .5], [1.6, .5]], -1.05, 1.05, 'chapa', .3).caja(-3.4, a0, -1.05, 1.05, .5, alto, 'chapa', -.4); L2(s => P.caja(a0, a1, ...lado(s, an / 2 - .28, 1.1), .5, alto, 'chapa', -.3)); P.caja(a0, a1, -1, 1, .55, .66, 'hueco', 0).caja(a + .2, a + 1, .05, .6, .6, .95, 'metal', 0).caja(a - 1, a - .5, -.7, -.1, .6, .9, 'metal', .3); }
+  else { P.perfil([[1.56, alto], [3.2, .95], [2.85, .5], [-3.2, .5], [-3.42, 1], [-3.42, alto]], -1.08, 1.08, 'chapa', -.5); }
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) { const a = 1.75 + i * .43, z = alto - (a - 1.56) * .274 + .05; P.poliedro([[a, -.98 + k * .5, z + .05], [a + .36, -.98 + k * .5, z - .05], [a + .36, -.54 + k * .5, z - .05], [a, -.54 + k * .5, z + .05], [a, -.98 + k * .5, z - .1], [a + .36, -.98 + k * .5, z - .2], [a + .36, -.54 + k * .5, z - .2], [a, -.54 + k * .5, z - .1]], [[0, 1, 2, 3], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], 'chapa', .5); }
+  if (!o.abierto) { P.tubo([1.28, 0, alto], [1.28, 0, alto + .09], .3, 'chapa', .3).caja(1.5, 1.62, -.2, .2, alto, alto + .1, 'vidrio', 0); for (let i = 0; i < 4; i++) P.caja(-3.2 + i * .3, -3.05 + i * .3, -.92, .92, alto, alto + .05, 'metal', .2); }
+  L2(s => { const fuera = lado(s, 1.2, 1.78); if (o.sinOruga !== s) { P.perfil([[3.2, .95], [3.12, .6], [2.45, 0], [-2.4, 0], [-3.2, .55], [-3.3, .95], [-3, 1.15], [2.9, 1.18]], ...fuera, 'goma', 0); for (let i = 0; i < 20; i++) P.caja(-2.5 + i * .26, -2.38 + i * .26, ...lado(s, 1.17, 1.81), -.02, .06, 'metal', .3); }
+    for (const a of RUEDAS) P.tubo([a, s * (o.sinOruga === s ? 1.25 : 1.6), .4], [a, s * 1.84, .4], .36, 'goma', .5, .36, 12).tubo([a, s * 1.8, .4], [a, s * 1.88, .4], .24, 'chapa', .7, .24, 10); P.tubo([-2.95, s * 1.3, .72], [-2.95, s * 1.84, .72], .3, 'metal', .3).tubo([2.85, s * 1.3, .75], [2.85, s * 1.84, .75], .28, 'metal', .3);
+    P.caja(-3.4, 2.6, ...lado(s, 1.06, 1.86), 1.24, 1.32, 'chapa', -.3).perfil([[2.6, 1.32], [3.4, .95], [3.4, .88], [2.6, 1.22]], ...lado(s, 1.08, 1.86), 'chapa', .2);
+    for (let i = 0; i < 5; i++) if (!(s > 0 && 0)) P.caja(-2.45 + i * 1.0, -1.52 + i * 1.0, ...lado(s, 1.12, 1.8), 1.3, 1.44, 'chapa', i % 2 ? 0 : .15, [.03, .03, .03]);
+    if (!(o.sinFaldon && s > 0) && o.sinOruga !== s) { for (let i = 0; i < 4; i++) P.caja(-1.42 + i * 1.02, -.44 + i * 1.02, ...lado(s, 1.85, 1.91), .72, 1.3, 'chapa', i % 2 ? .1 : -.15); for (let i = 0; i < 3; i++) P.caja(-3.3, -1.48, ...lado(s, 1.88, 1.93), .72 + i * .22, .82 + i * .22, 'metal', .3); }
+    P.tubo([-3.85, s * .07, 1.5], [-3.85, s * 1.02, 1.5], .28, 'chapa', .1, .28, 10); });
+  P.caja(-3.95, -2.55, -1.86, -1.2, 1.3, 1.66, 'chapa', .15, [.05, .05, .05]);
+  if (o.sinTorre) P.tubo([-.35, 0, alto - .05], [-.35, 0, alto + .06], 1.12, 'chapa', .5, 1.12, 20).tubo([-.35, 0, alto], [-.35, 0, alto + .075], .98, 'hueco', 0, .98, 20);
+  return P.geometria(); }
+export function torre(o = {}) { const P = new Pieza(), cae = o.canonCaido ? -.42 : .07;
+  P.tubo([0, 0, .28], [0, 0, .42], 1.05, 'metal', 0, 1.05, 18);   // z = 0 a 1.05 m del suelo, como el aro de la receta
+  P.planta([[1.3, .62], [.1, 1.45], [-1.6, 1.15], [-1.6, -1.15], [.1, -1.45], [1.3, -.62]], .4, .98, 'chapa', .15);
+  L2(s => { P.poliedro([[1.76, s * .62, .72], [.62, s * 1.85, .72], [1.2, s * .3, .98], [.05, s * 1.42, .98], [1.2, s * .3, .42], [.05, s * 1.42, .42]], [[0, 1, 3, 2], [0, 1, 5, 4], [0, 2, 4], [1, 3, 5], [2, 3, 5, 4]], 'chapa', .55);
+    for (let i = 0; i < 3; i++) { const f = .16 + i * .32, a = 1.76 - 1.14 * f, b = .62 + 1.23 * f; P.tubo([a - .05, s * (b - .05), .77], [a - .52, s * (b - .42), 1.0], .03, 'hueco', 0, .03, 4); }
+    P.poliedro([[.05, s * 1.78, .55], [-1.75, s * 1.38, .55], [-1.75, s * 1.0, .55], [.05, s * 1.35, .55], [.05, s * 1.66, .9], [-1.75, s * 1.28, .9], [-1.75, s * 1.0, .95], [.05, s * 1.35, .95]], [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [0, 3, 7, 4], [0, 1, 2, 3]], 'chapa', -.2);
+    for (let i = 0; i < 4; i++) P.tubo([-.1 - i * .16, s * 1.5, .85], [.04 - i * .16, s * 1.78, 1.0], .06, 'metal', .3, .06, 6); });
+  P.caja(-2.75, -1.6, -.92, .92, .42, .95, 'chapa', 0, [0, .03, .05]).caja(-2.6, -1.75, .7, 1.2, .7, 1.05, 'chapa', .3); for (let i = 0; i < 3; i++) P.caja(-3.05, -2.75, -.98, .98, .45 + i * .19, .54 + i * .19, 'metal', .2);
+  P.caja(1.1, 1.95, -.4, .4, .5, .92, 'chapa', -.2, [.2, 0, .08]);
+  P.tubo([-.3, .75, .98], [-.3, .75, 1.1], .37, 'chapa', .3, .34, 14).tubo([-.55, -.53, .98], [-.55, -.53, 1.08], .31, 'chapa', .3, .28, 14); if (o.abiertas) P.tubo([-.3, .75, 1.1], [-.3, .75, 1.11], .28, 'hueco', 0).caja(-.78, -.7, .45, 1.05, 1.1, 1.65, 'chapa', .3);
+  P.caja(.25, .65, -.73, -.37, .95, 1.28, 'chapa', .2).caja(.64, .67, -.68, -.42, 1.02, 1.24, 'vidrio', .8).tubo([-.93, 0, .98], [-.93, 0, 1.45], .18, 'metal', .3);
+  P.caja(-2.05, -1.55, .24, .6, .98, 1.5, 'metal', .2).tubo([-1.7, .42, 1.6], [-.55, .42, 1.66], .05, 'metal', .3, .05, 6).caja(-1.95, -1.6, .62, .82, 1.4, 1.65, 'metal', .5);
+  const z = a => .72 + (a - 1.8) / 4.5 * cae; P.tubo([1.8, 0, z(1.8)], [6.25, 0, z(6.25)], .14, 'chapa', .1, .13).tubo([4, 0, z(4)], [4.8, 0, z(4.8)], .2, 'chapa', .3).tubo([6.1, 0, z(6.1)], [6.38, 0, z(6.38)], .14, 'metal', .2); for (const a of [2.6, 3.3, 5.3]) P.tubo([a, 0, z(a)], [a + .08, 0, z(a)], .135, 'chapa', .5);
+  return P.geometria(); }
+// piezas sueltas de la receta 2,5D (chatarra, oruga tendida, chapas dobladas), convertidas en volumen
+export function sueltas(solidos) { const P = new Pieza(); for (const q of solidos) { if (q.m === 'hueco') continue; const t = (q.tono || 0) * .8; if (q.t === 'tubo') P.tubo(q.p, q.q, Math.max(.05, q.g * (q.tacos ? .3 : .5)), q.m, q.tacos ? (P.k.length % 3 ? .4 : 0) : t, undefined, q.tacos ? 4 : 8); else if (q.t === 'disco') P.tubo([q.a, q.b, Math.max(0, q.z - .25)], [q.a, q.b, q.z], q.r, q.m, t, q.r, 14);
+    else { const y = q.yb || 0, h = q.la / 2, l = q.lb / 2, z = Math.max(.12, q.z), g = q.yb ? .09 : Math.min(z, .3), v = []; for (const dz of [0, -g]) for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) v.push([q.a + i * h, q.b + j * l, Math.max(.02, z + y * j * l + dz)]); P.poliedro(v, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], q.m, t); } } return P.p.length ? P.geometria() : null; }

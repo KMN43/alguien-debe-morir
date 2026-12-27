@@ -37,6 +37,17 @@ Al crear partida se podrá elegir: **en local** (la sala en tu móvil o PC, por 
 - La clave del túnel va solo en el `.env` de la Pi, nunca en git.
 - Las apps comparten `sala.js`, `pantalla.js` y `motor.js` con el servidor y no se han probado desde el commit `d57a5f9`.
 
+## Panel de estadísticas (después de la landing)
+
+Para saber si la gente juega. Maqueta aprobada por Jorge el 24-12-2026: `prototipos/estadisticas/panel.html` (datos inventados). **En la Pi desde el 24-12-2026; falta abrirlo a Tailscale** (paso 2 del panel en `pi/LEEME.md`).
+
+- **Qué se guarda**: salas creadas y si entra alguien; partidas empezadas (personas, bots, mapa, oficios); terminadas (resultado, noches, duración, cuántas personas escapan y cuántas ganan según su objetivo); abandonadas (noche y fase); tutorial empezado y acabado.
+- **Privacidad**: solo números. Ni nombres, ni IP, ni nada que identifique a nadie, así que las personas se cuentan con repetidas.
+- **Dónde**: en la Pi, en un puerto aparte del juego y abierto solo por Tailscale (decidido por Jorge). El túnel de Cloudflare no debe llegar a él; comprobarlo desde fuera.
+- **Datos**: un archivo pequeño en la Pi que sobreviva a las actualizaciones (el contenedor es de solo lectura: hace falta un volumen) y que entre en las copias de seguridad. Las partidas de prueba, marcadas aparte.
+- **Límites**: solo cuenta las partidas en red, desde el día en que se instale.
+- **Falta**: Tailscale en el PC, si Jorge quiere verlo también ahí.
+
 ## Hecho sin publicar todavía
 
 - **Animaciones finales**: huida B y caída A en la pantalla final.
@@ -65,3 +76,4 @@ Al crear partida se podrá elegir: **en local** (la sala en tu móvil o PC, por 
 - Ojo en un lugar mirado con el plano, que al tocarlo muestre sus cartas.
 - Mapa generado según dónde juguéis (decisión 2).
 - Psicópata: se queda difícil a propósito (decidido); revisar cuando haya partidas reales.
+- **Repasar los parámetros que generan el mapa pintado** (Jorge, 26-12-2026): carreteras, zombis por la calle, coches, etc.; es una versión que se puede mejorar. Las calles y los edificios están en `mapa-barrio/dibuja.py`, los sliders en `prototipos/mapa-capas/index.html` y las reglas en `mapa-barrio/capas.md`.
