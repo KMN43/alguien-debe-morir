@@ -35,6 +35,8 @@ prototipos/belico/gancho-*.png
 prototipos/belico/trincheras/datos/
 prototipos/belico/referencias/avdiivka/
 prototipos/belico/referencias/otras/
+prototipos/belico/referencias/zaragoza/*.jpg
+prototipos/belico/referencias/zaragoza/*.png
 
 # Terreno del juego bélico: se genera (python terreno.py) y el relieve se baja del IGN
 prototipos/belico/terreno/datos/

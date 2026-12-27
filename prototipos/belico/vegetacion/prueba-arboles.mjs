@@ -1,0 +1,11 @@
+// node prueba-arboles.mjs: que cada árbol cabe en su casilla, la luz le entra por el noroeste, la sombra cae al sureste y sale siempre igual
+import { laminas, arbol, CELDA, FILA, CS, FS } from './arboles.js';
+let n = 0, mal = 0; const ok = (v, t) => { n++; if (!v) { mal++; console.log('MAL', t); } }, L = laminas(), claros = [];
+L.cajas.forEach((C, i) => { const q = `dibujo ${i} (especie ${C.esp}, talla ${C.t})`; ok(C.caja[0] <= C.caja[2], q + ': vacío'); ok(C.caja[0] > -32 && C.caja[2] < 31 && C.caja[1] > -54 && C.caja[3] < 9, q + ': cortado ' + C.caja); ok(C.cs[0] > 0 && C.cs[1] > 0 && C.cs[2] < CS && C.cs[3] < CS, q + ': sombra cortada ' + C.cs);
+  if (C.esp > 3) { let m = 0; for (let y = C.caja[1]; y <= C.caja[3]; y++) for (let x = C.caja[0]; x <= C.caja[2]; x++) { const j = ((C.y + y) * CELDA * FILA + C.x + x) * 4; if (L.d[j + 3] > 127 && L.d[j + 2] === 255) m++; } ok(m > 4 + C.t * 8, q + ': sin ramas a la vista ' + m); }
+  if (C.esp < 2 && C.t > 2) { let ve = 0, hoja = 0; for (let y = C.caja[1]; y <= C.caja[3]; y++) for (let x = C.caja[0]; x <= C.caja[2]; x++) { const o = L.d[((C.y + y) * CELDA * FILA + C.x + x) * 4 + 3]; if (o) { hoja++; if (o < 200) ve++; } } claros.push(ve / hoja); }
+  if (C.esp > 1 || C.t < 2) return; let a = 0, na = 0, b = 0, nb = 0, sx = 0, sy = 0, s = 0; const mx = (C.caja[0] + C.caja[2]) / 2, my = (C.caja[1] + C.caja[3]) / 2; for (let y = C.caja[1]; y <= C.caja[3]; y++) for (let x = C.caja[0]; x <= C.caja[2]; x++) { const j = ((C.y + y) * CELDA * FILA + C.x + x) * 4; if (!L.d[j + 3] || L.d[j + 2] > 127) continue; if (x - mx + y - my < 0) { a += L.d[j]; na++; } else { b += L.d[j]; nb++; } }
+  ok(a / na > b / nb + 15, q + ': la luz no viene del noroeste'); for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) { const v = L.s[((C.sy + y) * CS * FS + C.sx + x) * 4]; s += v; sx += v * (x - 24); sy += v * (y - 24); } ok(sx / s > 5 && sy / s > 5, q + ': sombra mal echada'); });
+const x = arbol(0, 6.4, 6.4, 20), y = arbol(0, 6.4, 6.4, 20); ok(x.luz.every((v, i) => v === y.luz[i]), 'no sale siempre igual');
+ok(claros.every(c => c > .05), 'alguna copa es opaca'); console.log('parte de la copa que deja ver:', Math.min(...claros).toFixed(2), 'a', Math.max(...claros).toFixed(2));
+console.log(`${L.cajas.length} dibujos, ${n} comprobaciones, ${mal} mal`); process.exit(mal ? 1 : 0);
