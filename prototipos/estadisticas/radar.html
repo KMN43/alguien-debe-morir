@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radar · alguiendebemorir.com</title>
+<link rel="icon" href="data:,"><script src="../../juego/fuente.js"></script><script src="costa.js"></script>
+<style>
+:root{--negro:#020502;--v:#3fe856;--v2:#2fa844;--v3:#14501f;--v4:#0a2410;--eco:#d6ff63;--cian:#6ff7e0;--rosa:#ff5fd2;--rojo:#ff5a4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--negro);color:var(--v);font:20px/26px 'ADM Pixel',monospace;-webkit-font-smoothing:none;text-shadow:0 0 7px #3fe85666;text-transform:uppercase}
+/* el cristal: líneas de barrido y esquinas más oscuras */
+body::after{content:'';position:fixed;inset:0;z-index:20;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#0004 2px 4px),radial-gradient(120% 110% at 50% 50%,#0000 62%,#000a)}
+main{max-width:1640px;margin:0 auto;padding:16px 18px 48px;display:grid;gap:18px}
+h1,h2,p,ul{margin:0;padding:0;font:inherit}ul{list-style:none}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.arriba{justify-content:space-between}
+.caja{border:2px solid var(--v2);padding:3px 10px}.sim{color:var(--rosa);border-color:var(--rosa);text-shadow:0 0 7px #ff5fd266}
+button{font:inherit;text-transform:inherit;text-shadow:inherit;color:var(--v);background:var(--negro);border:2px solid var(--v2);min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{background:var(--v4)}button[aria-pressed=true]{background:var(--v3);color:var(--eco);border-color:var(--eco);text-shadow:0 0 7px #d6ff6366}
+:focus-visible{outline:2px solid var(--cian);outline-offset:2px}
+.consola{display:grid;gap:18px;grid-template-columns:300px minmax(0,1fr) 340px;align-items:start}
+.pan{border:2px solid var(--v2)}.pan>h2{border-bottom:2px solid var(--v2);padding:4px 10px;background:var(--v4)}.pan .in{padding:10px}
+.pan+.pan{margin-top:18px}
+/* lecturas: nombre a la izquierda, valor a la derecha */
+.lec div{display:flex;justify-content:space-between;gap:10px}.lec div+div{border-top:1px solid var(--v3)}.lec div{padding:3px 0}.lec span{color:var(--v2)}.lec b{font-weight:400;text-align:right}
+.gordo{font-size:60px;line-height:64px;color:var(--eco);text-shadow:0 0 14px #d6ff6377}
+.s{color:var(--v2)}
+/* radar */
+.radar{position:relative}.radar canvas{display:block;width:100%;aspect-ratio:1;cursor:crosshair;touch-action:manipulation}
+.esq{position:absolute;display:flex;flex-direction:column;gap:8px}.a{left:0;top:0}.b{right:0;top:0;align-items:flex-end}.esq button{min-height:36px}.b{gap:6px}.c{left:0;bottom:0;gap:0}.marca::before{content:'';display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--rosa)}.marca.f::before{border:0;background:var(--eco);clip-path:polygon(50% 0,100% 100%,0 100%)}.d{right:0;bottom:0;text-align:right}
+/* ciudades */
+#ciudades button{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;border:0;border-top:1px solid var(--v3);min-height:40px;padding:4px 10px 7px;align-items:center;position:relative}
+#ciudades li:first-child button{border-top:0}#ciudades i{position:absolute;left:10px;bottom:2px;height:3px;background:var(--v2)}
+#ciudades button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ciudades button[aria-pressed=true]{background:#0b2b27;color:var(--cian);text-shadow:0 0 7px #6ff7e066}#ciudades button[aria-pressed=true] i{background:var(--cian)}
+#blanco{border-color:var(--cian);color:var(--cian);text-shadow:0 0 7px #6ff7e066}#blanco h2{border-color:var(--cian);background:#0b2b27}#blanco span{color:#4bbdab}#blanco .lec div+div{border-color:#1d4a43}
+.sec{display:flex;gap:14px;align-items:center;margin-top:10px;color:var(--eco)}.sec::after{content:'';flex:1;border-top:2px solid var(--v3)}
+.rej{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}.rej .pan{margin:0}.dos{grid-column:span 2}.tres{grid-column:1/-1}
+.cifras{display:grid;grid-template-columns:repeat(5,1fr)}.cifras div{padding:8px 12px}.cifras div+div{border-left:1px solid var(--v3)}.cifras b{display:block;font:400 40px/46px 'ADM Pixel',monospace;color:var(--eco)}.cifras span{color:var(--v2)}
+.cols{position:relative;height:190px;display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid var(--v2);margin-top:26px}
+.cols:has(.raya),.cols:has(.raya)+.ejex{padding-left:48px}.raya{position:absolute;left:44px;right:0;border-top:1px solid var(--v3);pointer-events:none}.raya i{position:absolute;right:100%;margin-right:6px;top:-13px;font-style:normal;color:var(--v2)}
+.col{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;background:none;border:0;padding:0;min-height:0;position:relative}.col i{display:block;width:100%;max-width:24px;background:var(--v);box-shadow:0 0 8px #3fe85644}.col em{position:absolute;font-style:normal}
+.ejex{display:flex;justify-content:space-between;color:var(--v2);margin-top:4px}
+.bar{padding:3px 0}.bar p{display:flex;justify-content:space-between;gap:10px}.bar p span:last-child{white-space:nowrap}.bar small{font:inherit;color:var(--v2)}.bar i{display:block;height:8px;background:var(--v);min-width:2px}
+.nota{color:var(--v2);margin-top:10px}
+.tabla{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;font-weight:400;padding:5px 16px 5px 0;border-bottom:1px solid var(--v3);white-space:nowrap}th{color:var(--v2)}.n{text-align:right}
+#tip{position:fixed;z-index:19;background:var(--negro);color:var(--eco);border:2px solid var(--eco);padding:4px 10px;pointer-events:none;max-width:280px}
+@media(max-width:1339px){.consola{grid-template-columns:minmax(0,1fr) 330px}.izq{grid-column:1/-1;order:3}#ciudades{display:grid;grid-template-columns:repeat(3,1fr)}}
+@media(max-width:899px){.radar{order:-1}.consola,.rej{grid-template-columns:minmax(0,1fr)}.dos{grid-column:auto}.izq{order:0}.cifras{grid-template-columns:1fr 1fr}.cifras div{border:0!important}.tabla th:nth-child(n+5):not(:last-child),.tabla td:nth-child(n+5):not(:last-child){display:none}}
+@media(max-width:699px){.esq button{min-height:44px}.c{gap:0 16px}main{padding:12px 10px 40px}#ciudades{grid-template-columns:1fr}.esq{position:static;flex-direction:row;flex-wrap:wrap;margin-top:8px;align-items:center;text-align:left}.radar{display:flex;flex-direction:column}.radar canvas{order:-1}.d{color:var(--v2)}}
+</style></head><body><main>
+<header class="fila arriba"><h1 class="caja">alguiendebemorir.com</h1><p class="caja sim">Simulación: datos inventados</p>
+<div class="fila" id="filtro" role="group" aria-label="Periodo"><button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button></div></header>
+<div class="consola">
+<div class="izq"><section class="pan"><h2>Ciudades</h2><ul id="ciudades"></ul></section></div>
+<section class="radar" aria-label="Radar de visitas por ciudad"><canvas id="ppi" role="img"></canvas>
+<div class="esq a"><button id="barrido" aria-pressed="true">Barrido</button><button id="costa" aria-pressed="true">Costa</button></div>
+<div class="esq b" id="alcance" role="group" aria-label="Alcance"><button data-r="800">España</button><button data-r="2500">Europa</button><button data-r="12000">Mundo</button></div>
+<div class="esq c"><p id="anillos" class="s"></p><p class="s marca">Última visita</p><p class="s marca f">Fuera de alcance</p></div><div class="esq d"><p id="cursor"></p></div></section>
+<div class="der">
+<section class="pan"><h2>Visitantes</h2><div class="in"><p class="gordo" id="gente"></p><p class="s" id="dif"></p></div></section>
+<section class="pan"><h2>Tráfico</h2><div class="in lec" id="trafico"></div></section>
+<section class="pan"><h2>Juego</h2><div class="in lec" id="juego"></div></section>
+<section class="pan" id="blanco" aria-live="polite"><h2 id="bn"></h2><div class="in lec" id="bl"></div></section>
+</div></div>
+<p class="sec">Tráfico de la web</p>
+<div class="rej">
+<section class="pan dos"><h2 id="tv"></h2><div class="in"><div class="cols" id="visitas"></div><div class="ejex" id="ev"></div></div></section>
+<section class="pan"><h2>Páginas vistas</h2><div class="in" id="paginas"></div></section>
+<section class="pan"><h2>De dónde llegan</h2><div class="in"><div id="origen"></div><p class="nota">Directo incluye WhatsApp y el QR: no dicen de dónde vienen.</p></div></section>
+<section class="pan"><h2>A qué hora entran</h2><div class="in"><div class="cols" id="horas"></div><div class="ejex"><span>0 h</span><span>12 h</span><span>23 h</span></div></div></section>
+<section class="pan"><h2>Países</h2><div class="in" id="paises"></div></section>
+</div>
+<p class="sec">Alguien debe morir</p>
+<div class="rej">
+<section class="pan tres cifras" id="cifras"></section>
+<section class="pan dos"><h2 id="tp"></h2><div class="in"><div class="cols" id="dias"></div><div class="ejex" id="ep"></div></div></section>
+<section class="pan"><h2>Hasta dónde llegan</h2><div class="in"><div id="embudo"></div><p class="nota" id="nemb"></p></div></section>
+<section class="pan"><h2>Cómo acaban</h2><div class="in"><div id="finales"></div><p class="nota">Referencia: huida en el 65 % como mucho.</p></div></section>
+<section class="pan"><h2>Dónde lo dejan</h2><div class="in" id="fases"></div></section>
+<section class="pan"><h2>Personas por partida</h2><div class="in"><div class="cols" id="grupo" style="height:150px"></div><div class="ejex" id="eg"></div></div></section>
+<section class="pan"><h2>Mapas elegidos</h2><div class="in" id="mapas"></div></section>
+<section class="pan dos"><h2>Tutorial</h2><div class="in" id="tuto"></div></section>
+<section class="pan tres"><h2>Últimas partidas</h2><div class="in tabla" id="ultimas"></div></section>
+</div>
+</main><div id="tip" role="status" hidden></div>
+<script src="simulados.js"></script>
+<script>
+/* Misma forma que /datos (estadisticas.js) más «visitas»: { f, r: página, c: ciudad, p: país, la, lo, m: móvil, de: origen, u: primera del día } */
+const D=simulados(),$=i=>document.getElementById(i),DIA=864e5,HOY=new Date(D.ahora);HOY.setHours(0,0,0,0);
+const mas=(f,d)=>{const x=new Date(f);x.setDate(x.getDate()+d);return x},nn=n=>n.toLocaleString('es-ES',{useGrouping:'always'}),pc=(a,b)=>b?Math.round(a/b*100)+' %':'—',pl=(n,a,b)=>nn(n)+' '+(n===1?a:b),dm=f=>new Date(f).toLocaleDateString('es-ES',{day:'numeric',month:'short'}).replace('.','');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const hace=f=>{const m=Math.round((D.ahora-f)/6e4);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${pl(Math.round(m/1440),'día','días')}`};
+const cuenta=(xs,k)=>[...xs.reduce((m,x)=>m.set(x[k],(m.get(x[k])||0)+1),new Map)].sort((a,b)=>b[1]-a[1]);
+const lecturas=(id,xs)=>$(id).innerHTML=xs.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('');
+const barras=(id,xs,de)=>{const m=Math.max(1,...xs.map(x=>x[1]));$(id).innerHTML=xs.map(([t,v])=>`<div class="bar"><p><span>${esc(t)}</span><span>${nn(v)} <small>${pc(v,de)}</small></span></p><i style="width:${v/m*100}%"></i></div>`).join('')};
+function columnas(id,xs,todas){const m=Math.max(4,...xs.map(x=>x.v)),q=10**Math.floor(Math.log10(m))/2,t=Math.ceil(m/q/2)*q*2;
+  $(id).innerHTML=(todas?'':[1,.5].map(k=>`<span class="raya" style="bottom:${k*100}%"><i>${nn(t*k)}</i></span>`).join(''))+xs.map(x=>`<button class="col" data-t="${x.t}" aria-label="${x.t}">${todas?`<em style="bottom:${x.v/t*86}%">${x.v}</em>`:''}<i style="height:${x.v/t*(todas?86:100)}%"></i></button>`).join('')}
+const RUTA={'/':'Portada','/tutorial':'Tutorial','/proyectos':'Proyectos','/proyectos/explosiones':'Explosiones','/proyectos/last-known-position':'Last Known Position','/sala':'Salas de juego'};
+const PAIS=new Intl.DisplayNames('es',{type:'region'}),FIN={huida:'Escapan',robo:'Robo',cae:'Cae la base',muertos:'Mueren todos'},MAPA={barrio:'Las Fuentes','el-gancho':'El Gancho',actur:'Actur',inventada:'Inventada'};
+const FASE={amanecer:'Preparación',manana:'Preparación',voto:'Votación',aportar:'Aportar',robo:'Aportar',saqueo:'Saqueo',noche:'Noche',huida:'Huida',fin:'Huida'},FASES=['Preparación','Votación','Aportar','Saqueo','Noche','Huida'];
+
+/* ---------- radar: rumbo y distancia reales desde Zaragoza, donde está la Pi ---------- */
+const RAD=Math.PI/180,O={la:41.65,lo:-.88};let ALC=800,ciudades=[],sel=null,girando=!matchMedia('(prefers-reduced-motion:reduce)').matches,conCosta=true;
+function polar(la,lo){const a=O.la*RAD,b=la*RAD,l=(lo-O.lo)*RAD,h=Math.sin((b-a)/2)**2+Math.cos(a)*Math.cos(b)*Math.sin(l/2)**2;
+  return{d:12742*Math.asin(Math.sqrt(h)),r:(Math.atan2(Math.sin(l)*Math.cos(b),Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(l))/RAD+360)%360}}
+const cv=$('ppi'),g=cv.getContext('2d'),capa=()=>document.createElement('canvas'),fondo=capa(),eco=capa(),brillo=capa();let W=0,C=0,R=0,K=1,ang=0,ultimo=0;
+const xy=(d,r,q=ALC)=>[C+Math.sin(r*RAD)*d/q*R,C-Math.cos(r*RAD)*d/q*R];
+const COSTAS=COSTA.map(L=>{const p=[];for(let i=0;i<L.length;i+=2)p.push(polar(L[i+1]/100,L[i]/100));return p});
+function prepara(){
+  W=cv.clientWidth;K=Math.min(2,devicePixelRatio||1);C=W/2;R=C-(W>560?42:33);for(const c of[cv,fondo,eco,brillo]){c.width=c.height=W*K;c.getContext('2d').setTransform(K,0,0,K,0,0)}
+  const f=fondo.getContext('2d'),paso={800:200,2500:500,12000:3000}[ALC];
+  f.fillStyle='#030a04';f.beginPath();f.arc(C,C,R,0,7);f.fill();f.lineWidth=1;f.strokeStyle='#1a6b2a';for(let d=paso;d<ALC;d+=paso){f.beginPath();f.arc(C,C,d/ALC*R,0,7);f.stroke()}
+  f.strokeStyle=f.fillStyle='#3fe856';f.lineWidth=1.5;f.beginPath();f.arc(C,C,R,0,7);f.stroke();f.font="20px 'ADM Pixel'";f.textAlign='center';f.textBaseline='middle';
+  for(let a=0;a<360;a+=2){const l=a%10?4:9,s=Math.sin(a*RAD),c=-Math.cos(a*RAD);f.beginPath();f.moveTo(C+s*R,C+c*R);f.lineTo(C+s*(R-l),C+c*(R-l));f.stroke();if(a%(W>560?10:30)===0)f.fillText(String(a).padStart(3,'0'),C+s*(R+(W>560?23:17)),C+c*(R+(W>560?17:14)))}
+  /* la costa como eco: puntos sueltos sobre la línea, siempre los mismos */
+  const e=eco.getContext('2d');let z=7;const az=()=>(z=z*16807%2147483647)/2147483647;e.save();e.beginPath();e.arc(C,C,R-10,0,7);e.clip();
+  if(conCosta)for(const L of COSTAS)for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i];if(p.d>ALC*1.2&&q.d>ALC*1.2)continue;const[a,b]=xy(p.d,p.r),[c,d]=xy(q.d,q.r),l=Math.hypot(c-a,d-b);if(l>R)continue;
+    for(let t=0;t<l||t===0;t+=2.4){const k=l?t/l:0,m=az()<.15?7:2.2,s=az()<.3?3:2;e.fillStyle=az()<.55?'#a9d94c':'#5fae3c';e.fillRect(a+(c-a)*k+(az()-.5)*m,b+(d-b)*k+(az()-.5)*m,s,s)}}
+  e.restore();$('anillos').textContent=`Anillos ${nn(paso)} km`;pintaRadar();
+}
+function rotulo(t,x,y,color,al='left'){g.textAlign=al;g.fillStyle='#020502cc';const w=g.measureText(t).width;g.fillRect(al==='left'?x-2:x-w-2,y-11,w+4,22);g.fillStyle=color;g.fillText(t,x,y)}
+function pintaRadar(){
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.drawImage(fondo,0,0);g.globalAlpha=girando?.42:.85;g.drawImage(eco,0,0);g.globalAlpha=1;g.setTransform(K,0,0,K,0,0);
+  if(girando){ /* detrás del barrido el fósforo sigue encendido y se va apagando */
+    const b=brillo.getContext('2d');b.save();b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation='copy';b.drawImage(eco,0,0);b.restore();
+    const q=b.createConicGradient(ang-Math.PI/2,C,C);q.addColorStop(0,'#0000');q.addColorStop(.45,'#0000');q.addColorStop(1,'#000');b.save();b.globalCompositeOperation='destination-in';b.fillStyle=q;b.fillRect(0,0,W,W);b.restore();
+    g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(brillo,0,0);g.restore();
+    const h=g.createConicGradient(ang-Math.PI/2,C,C);h.addColorStop(0,'#3fe85600');h.addColorStop(.86,'#3fe85600');h.addColorStop(1,'#3fe85638');g.fillStyle=h;g.beginPath();g.arc(C,C,R,0,7);g.fill();
+    g.strokeStyle='#3fe856';g.lineWidth=2;g.beginPath();g.moveTo(C,C);g.lineTo(C+Math.sin(ang)*R,C-Math.cos(ang)*R);g.stroke()}
+  g.font="20px 'ADM Pixel'";g.textBaseline='middle';const max=Math.max(1,...ciudades.map(c=>c.v)),ocup=[],nueva=ciudades.reduce((a,c)=>!a||c.ult>a.ult?c:a,null);
+  for(const c of ciudades){const fuera=c.d>ALC;if(fuera){/* más allá del alcance: una muesca en el borde, a su rumbo */const[x,y]=xy(ALC*.965,c.r);c.x=x;c.y=y;c.rad=4;g.save();g.translate(x,y);g.rotate(c.r*RAD);g.fillStyle=c===sel?'#6ff7e0':'#d6ff63';g.beginPath();g.moveTo(0,-7);g.lineTo(6,5);g.lineTo(-6,5);g.fill();g.restore();continue}
+    [c.x,c.y]=xy(c.d,c.r);c.rad=4+Math.sqrt(c.v/max)*(W>560?17:11);let l=1;if(girando){const p=((ang/RAD-c.r)%360+360)%360;l=1-p/360*.5}
+    g.globalAlpha=l;g.fillStyle='#d6ff6333';g.beginPath();g.arc(c.x,c.y,c.rad+4,0,7);g.fill();g.fillStyle='#d6ff63';g.beginPath();g.arc(c.x,c.y,c.rad,0,7);g.fill();g.strokeStyle='#030a04';g.lineWidth=2;g.stroke();g.globalAlpha=1}
+  if(sel){g.strokeStyle='#6ff7e0';g.lineWidth=2;g.setLineDash([7,7]);g.beginPath();g.moveTo(C,C);g.lineTo(sel.x,sel.y);g.stroke();g.setLineDash([]);const q=sel.rad+9;g.beginPath();g.moveTo(sel.x,sel.y-q);g.lineTo(sel.x+q,sel.y);g.lineTo(sel.x,sel.y+q);g.lineTo(sel.x-q,sel.y);g.closePath();g.stroke()}
+  if(nueva&&nueva!==sel&&nueva.d<=ALC){const q=nueva.rad+6;g.strokeStyle='#ff5fd2';g.lineWidth=2;g.strokeRect(nueva.x-q,nueva.y-q,q*2,q*2)}
+  /* nombres: primero el elegido y luego los mayores, mientras quepan sin pisarse */
+  let n=0;const h=W>560?9:0,tope=W>560?9:4;for(const c of ciudades)ocup.push([c.x-c.rad,c.y-c.rad,c.x+c.rad,c.y+c.rad,c].map((v,i)=>i<2?v-h:i<4?v+h:v));
+  for(const c of ciudades){if(n>=tope&&c!==sel)continue;if(c.d>ALC&&c!==sel)continue;const w=g.measureText(c.c.toUpperCase()).width;
+    for(const[x,y,al]of[[c.x+c.rad+12,c.y,'left'],[c.x-c.rad-12,c.y,'right'],[c.x-w/2,c.y-c.rad-20,'left'],[c.x-w/2,c.y+c.rad+20,'left']]){const x0=al==='left'?x:x-w,b=[x0,y-11,x0+w,y+11];if([[x0,y],[x0+w,y]].some(([a,q])=>Math.hypot(a-C,q-C)>R-8)||ocup.some(o=>o[4]!==c&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
+      rotulo(c.c.toUpperCase(),x,y,c===sel?'#6ff7e0':'#d6ff63',al);ocup.push(b);n++;break}}
+}
+function vuelta(t){if(girando&&!document.hidden&&t-ultimo>32){ang=(ang+(Math.min(t-ultimo,100))/9000*Math.PI*2)%(Math.PI*2);ultimo=t;pintaRadar()}requestAnimationFrame(vuelta)}
+function elige(c){sel=c;document.querySelectorAll('#ciudades button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c?.id));if(!c){$('blanco').hidden=true;return pintaRadar()}$('blanco').hidden=false;$('bn').textContent=c.c;
+  lecturas('bl',[['País',PAIS.of(c.p)],['Rumbo',c.d<1?'—':String(Math.round(c.r)%360).padStart(3,'0')+' grados'],['Distancia',nn(Math.round(c.d))+' km'],['Visitantes',nn(c.v)],['Páginas',nn(c.n)],['Última',hace(c.ult)]]);pintaRadar()}
+
+function pinta(d){
+  document.querySelectorAll('#filtro button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d));
+  const ini=+mas(HOY,1-d),antes=+mas(HOY,1-2*d),en=xs=>xs.filter(x=>x.f>=ini),V=en(D.visitas),U=V.filter(x=>x.u),UA=D.visitas.filter(x=>x.u&&x.f<ini&&x.f>=antes).length,S=en(D.salas),P=en(D.partidas),T=P.filter(x=>x.fin),A=P.filter(x=>x.deja),Q=en(D.tuto),hu=T.filter(x=>x.fin==='huida').length,personas=P.reduce((a,x)=>a+x.g,0),paso=d===90?7:1;
+  const m=new Map;for(const x of V){const id=x.p+'/'+x.c;let c=m.get(id);if(!c)m.set(id,c={id,c:x.c,p:x.p,...polar(x.la,x.lo),v:0,n:0,ult:0});c.n++;if(x.u)c.v++;if(x.f>c.ult)c.ult=x.f}
+  ciudades=[...m.values()].sort((a,b)=>b.v-a.v);const mx=ciudades[0]?.v||1;
+  $('ciudades').innerHTML=ciudades.slice(0,15).map(c=>`<li><button data-c="${esc(c.id)}"><span>${esc(c.c)}</span><b style="font-weight:400">${nn(c.v)}</b><i style="width:calc((100% - 20px)*${c.v/mx})"></i></button></li>`).join('');
+  $('gente').textContent=nn(U.length);$('dif').textContent=D.desde>antes?'Sin periodo anterior':`${U.length>=UA?'+':'-'}${pc(Math.abs(U.length-UA),UA)} que los ${d} días de antes`;
+  const ahora=D.visitas.filter(x=>D.ahora-x.f<3e5&&x.u).length;
+  lecturas('trafico',[['Ahora (5 min)',ahora],['Páginas vistas',nn(V.length)],['Ciudades',ciudades.length],['Desde móvil',pc(U.filter(x=>x.m).length,U.length)]]);
+  lecturas('juego',[['Partidas',nn(P.length)],['Personas',nn(personas)],['Se terminan',pc(T.length,P.length)],['Salas / 100 visit.',U.length?Math.round(S.length/U.length*100):'—']]);
+  const serie=(xs,a,b)=>{const r=[];for(let i=0;i<d;i+=paso){const x=mas(ini,i),y=Math.min(+mas(x,paso),+mas(HOY,1)),v=xs.filter(q=>q.f>=x&&q.f<y).length;r.push({v,e:dm(x),t:`${paso>1?'Semana del ':''}${dm(x)}: ${pl(v,a,b)}`})}return r};
+  const eje=(id,xs)=>$(id).innerHTML=`<span>${xs[0].e}</span><span>${xs[xs.length>>1].e}</span><span>${paso>1?xs.at(-1).e:'hoy'}</span>`,cada=paso>1?'por semana':'por día';
+  let xs=serie(U,'visitante','visitantes');columnas('visitas',xs);eje('ev',xs);$('tv').textContent='Visitantes '+cada;xs=serie(P,'partida','partidas');columnas('dias',xs);eje('ep',xs);$('tp').textContent='Partidas '+cada;
+  barras('paginas',cuenta(V,'r').map(([r,v])=>[RUTA[r]||r,v]),V.length);barras('origen',cuenta(U,'de').slice(0,6),U.length);barras('paises',cuenta(U,'p').slice(0,6).map(([p,v])=>[PAIS.of(p),v]),U.length);
+  const H=Array(24).fill(0);for(const x of U)H[new Date(x.f).getHours()]++;columnas('horas',H.map((v,h)=>({v,t:`${h} h: ${pl(v,'visitante','visitantes')}`})));
+  $('cifras').innerHTML=[[P.length,'partidas'],[personas,'personas'],[S.length,'salas creadas'],[pc(T.length,P.length),'se terminan'],[pc(hu,T.length),'acaban en huida']].map(([v,t])=>`<div><b>${typeof v==='number'?nn(v):v}</b><span>${t}</span></div>`).join('');
+  barras('embudo',[['Sala creada',S.length],['Entra alguien',S.filter(x=>x.entra).length],['Empieza',S.filter(x=>x.empieza).length],['Termina',S.filter(x=>x.termina).length]],S.length);$('nemb').textContent=`${pl(A.length,'partida','partidas')} a medias.`;
+  barras('finales',Object.entries(FIN).map(([k,t])=>[t,T.filter(x=>x.fin===k).length]),T.length);const F=A.filter(x=>FASE[x.deja]);barras('fases',FASES.map(t=>[t,F.filter(x=>FASE[x.deja]===t).length]),F.length);
+  columnas('grupo',[1,2,3,4,5,6].map(n=>{const v=P.filter(x=>x.g===n).length;return{v,t:`${pl(n,'persona','personas')}: ${pl(v,'partida','partidas')}`}}),true);$('eg').innerHTML=[1,2,3,4,5,6].map(n=>`<span style="flex:1;text-align:center">${n}</span>`).join('');
+  barras('mapas',cuenta(P,'mapa').map(([k,v])=>[MAPA[k]||k,v]),P.length);const em=Q.filter(x=>!x.ok).length;barras('tuto',[['Lo empiezan',em],['Lo acaban',Q.length-em]],em);
+  $('ultimas').innerHTML=`<table><tr><th>Cuándo</th><th>Resultado</th><th class="n">Personas</th><th class="n">Noches</th><th class="n">Bots</th><th class="n">Escapan</th><th class="n">Minutos</th><th>Mapa</th></tr>${P.slice(-8).reverse().map(x=>`<tr><td>${hace(x.f)}</td><td>${x.fin?FIN[x.fin]:'A medias'}</td><td class="n">${x.g}</td><td class="n">${x.noches??'—'}</td><td class="n">${x.n-x.g}</td><td class="n">${x.esc??'—'}</td><td class="n">${x.min??'—'}</td><td>${MAPA[x.mapa]}</td></tr>`).join('')}</table>`;
+  cv.setAttribute('aria-label','Ciudades con más visitantes: '+ciudades.slice(0,5).map(c=>`${c.c} ${c.v}`).join(', '));
+  elige(ciudades.find(c=>c.id===sel?.id)||ciudades[1]||ciudades[0]||null);
+}
+function alcance(r){ALC=r;document.querySelectorAll('#alcance button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r));prepara()}
+$('filtro').onclick=e=>{const b=e.target.closest('button');if(b)pinta(+b.dataset.d)};$('alcance').onclick=e=>{const b=e.target.closest('button');if(b)alcance(+b.dataset.r)};
+$('ciudades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=ciudades.find(c=>c.id===b.dataset.c);if(c.d>ALC)alcance([800,2500,12000].find(r=>r>=c.d)||12000);elige(c)};
+$('barrido').onclick=()=>{girando=!girando;$('barrido').setAttribute('aria-pressed',girando);pintaRadar()};$('barrido').setAttribute('aria-pressed',girando);
+$('costa').onclick=()=>{conCosta=!conCosta;$('costa').setAttribute('aria-pressed',conCosta);prepara()};
+const cerca=e=>{const q=cv.getBoundingClientRect(),x=e.clientX-q.x,y=e.clientY-q.y;return{x,y,c:ciudades.map(c=>({c,l:Math.hypot(c.x-x,c.y-y)-c.rad})).filter(o=>o.l<14).sort((a,b)=>a.l-b.l)[0]?.c}};
+cv.onclick=e=>{const{c}=cerca(e);if(c)elige(c)};
+const tip=$('tip'),pon=(t,x,y)=>{tip.textContent=t;tip.hidden=false;tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,x-tip.offsetWidth/2))+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-10)+'px'};
+cv.onpointermove=e=>{const{x,y,c}=cerca(e),d=Math.hypot(x-C,y-C)/R*ALC,r=(Math.atan2(x-C,C-y)/RAD+360)%360;$('cursor').innerHTML=d<=ALC?`${nn(Math.round(d))} km<br>${String(Math.round(r)%360).padStart(3,'0')} grados`:'';if(c)pon(`${c.c}: ${pl(c.v,'visitante','visitantes')}`,e.clientX,e.clientY);else tip.hidden=true};cv.onpointerleave=()=>{tip.hidden=true;$('cursor').textContent=''};
+const ver=e=>{if(e.target===cv)return;const c=e.target.closest?.('.col');if(!c)return tip.hidden=true;const q=c.getBoundingClientRect();pon(c.dataset.t,q.x+q.width/2,q.y+q.height-(c.querySelector('i').offsetHeight))};
+for(const t of['pointerover','focusin','click'])document.addEventListener(t,ver);addEventListener('scroll',()=>tip.hidden=true,{passive:true});
+document.fonts.load("20px 'ADM Pixel'").finally(()=>{pinta(30);alcance(800);new ResizeObserver(()=>{if(cv.clientWidth!==W)prepara()}).observe(cv);requestAnimationFrame(vuelta)});
+</script></body></html>

@@ -42,18 +42,21 @@ function crear(deprueba) {
   if (salas.size >= MAX_SALAS) return null;
   let cod; do cod = Array.from({ length: 4 }, () => LETRAS[crypto.randomInt(LETRAS.length)]).join(''); while (salas.has(cod));
   const llave = crypto.randomBytes(12).toString('hex');
-  const x = { cod, llave, canales: 0, sala: crearSala(A, () => crypto.randomBytes(12).toString('hex'), () => crypto.randomInt(2 ** 32), estadisticas.deSala(deprueba), llave) };
+  const x = { cod, llave, deprueba, canales: 0, sala: crearSala(A, () => crypto.randomBytes(12).toString('hex'), () => crypto.randomInt(2 ** 32), estadisticas.deSala(deprueba), llave) };
   salas.set(cod, x); vacia(x); return x;
 }
 /* sin ningún móvil conectado empieza la cuenta atrás; al volver alguien, se para */
 function vacia(x) { clearTimeout(x.adios); x.adios = setTimeout(() => { salas.delete(x.cod); x.sala.caduca(); }, CADUCA); }
 
 /* ---------- límite por persona: que nadie llene las salas ni pruebe códigos hasta acertar ---------- */
-const VENTANA = 600000, gastos = new Map(); // ip -> { crear, fallos, tuto, hasta }
+const VENTANA = 600000, gastos = new Map(); // ip -> { crear, fallos, tuto, visitas, hasta }
+function ipDe(req) {
+  const ip = process.env.TRAS_CLOUDFLARE === '1' && req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '';
+  return ip.includes(':') && !ip.includes('.') ? ip.split(':').slice(0, 4).join(':') : ip; // en IPv6 cada casa tiene un bloque entero
+}
 function gasto(req) {
-  let ip = process.env.TRAS_CLOUDFLARE === '1' && req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '';
-  if (ip.includes(':') && !ip.includes('.')) ip = ip.split(':').slice(0, 4).join(':'); // en IPv6 cada casa tiene un bloque entero
-  let g = gastos.get(ip); if (!g || g.hasta < Date.now()) gastos.set(ip, g = { crear: 0, fallos: 0, tuto: 0, hasta: Date.now() + VENTANA });
+  const ip = ipDe(req);
+  let g = gastos.get(ip); if (!g || g.hasta < Date.now()) gastos.set(ip, g = { crear: 0, fallos: 0, tuto: 0, visitas: 0, hasta: Date.now() + VENTANA });
   return g;
 }
 setInterval(() => { for (const [ip, g] of gastos) if (g.hasta < Date.now()) gastos.delete(ip); }, VENTANA).unref();
@@ -144,6 +147,13 @@ g.innerHTML=r.gente.length?r.gente.map((h,i)=>'<li>'+'Persona '+(i+1)+': '+(h.of
 t.onclick=async()=>{if(confirm('¿Terminar la partida para todos?')){await P('terminar');v()}};const z=setInterval(v,2000);v()</script>`);
 }
 
+/* ---------- visitas: qué página y desde qué ciudad, nunca quién ni el código de la sala ---------- */
+const PAGINAS = new Set(['/', '/proyectos', '/proyectos/explosiones', '/proyectos/last-known-position', '/tutorial']), PROPIO = new URL(URL_RED).hostname;
+function anota(req, u, ruta) {
+  if (req.method !== 'GET' || u.searchParams.has('prueba') || process.env.TRAS_CLOUDFLARE === '1' && !req.headers['cf-connecting-ip']) return; // sin túnel es alguien de casa
+  if (gasto(req).visitas++ < 60) estadisticas.apuntaVisita(req.headers, ruta, ipDe(req), PROPIO);
+}
+
 /* ---------- web ---------- */
 function atiende(req, res) {
   const u = new URL(req.url, 'http://x'), ruta = u.pathname;
@@ -158,6 +168,7 @@ function atiende(req, res) {
   }
   /* para el vigilante (Docker, Uptime Kuma) y para medir la memoria */
   if (ruta === '/salud') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(JSON.stringify({ ok: true, salas: salas.size, max: MAX_SALAS, memoriaMB: Math.round(process.memoryUsage.rss() / 104857.6) / 10 })); }
+  if (PAGINAS.has(ruta)) anota(req, u, ruta);
   if (ruta === '/') return pagina(res, portada());
   if (ruta === '/proyectos') return pagina(res, web('proyectos.html'));
   if (ruta === '/proyectos/explosiones') return pagina(res, web('explosiones.html').replace('/*MODULOS*/', () => JSON.stringify({ imports: Object.fromEntries(['recetas', 'pintor', 'patron'].map(f => `web/explosiones-${f}.js`).map(f => ['/' + f, conVersion(f)])) }))
@@ -168,7 +179,7 @@ function atiende(req, res) {
   if (ruta === '/tutorial') return pagina(res, tutorial());
   if (ruta === '/qr' && !u.searchParams.has('s')) return pagina(res, paginaCrear());
   const cod = ruta === '/qr' ? u.searchParams.get('s') : /^\/([a-z]{4})$/i.exec(ruta)?.[1];
-  if (cod != null) { const x = prueba(req, cod); if (x?.freno) return pagina(res, portada(FRENO), 429); return x ? pagina(res, ruta === '/qr' ? paginaQR(x) : juego(x)) : pagina(res, portada('Esa sala no existe o ha caducado.'), 404); }
+  if (cod != null) { const x = prueba(req, cod); if (x?.freno) return pagina(res, portada(FRENO), 429); if (x && !x.deprueba) anota(req, u, ruta === '/qr' ? '/qr' : '/sala'); return x ? pagina(res, ruta === '/qr' ? paginaQR(x) : juego(x)) : pagina(res, portada('Esa sala no existe o ha caducado.'), 404); }
   if (ruta.startsWith('/mapa/')) { const d = mapa(ruta.slice(6)); if (d) return archivo(req, res, ruta, d); }
   if (ARCHIVOS.includes(ruta.slice(1))) return archivo(req, res, ruta.slice(1));
   res.writeHead(404); res.end('No existe');

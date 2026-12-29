@@ -1,88 +1,278 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estadísticas · Alguien debe morir</title>
-<script src="fuente.js"></script><link rel="icon" href="data:,">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estadísticas · alguiendebemorir.com</title>
+<link rel="icon" href="data:,"><script src="fuente.js"></script><script src="costa.js"></script>
 <style>
-:root{--tinta:#231a16;--tinta2:#5d4a38;--crema:#f2e7cc;--arena:#c8b27c;--arena2:#e0cfa4;--rojo:#b3261e;--amarillo:#e0ae3c;--fondo:#17120f;--barra:#4a62a8;
-  --huida:#2f7f56;--robo:#c07c10;--cae:#b3261e;--muertos:#4a62a8}
+:root{--negro:#020502;--v:#3fe856;--v2:#2fa844;--v3:#14501f;--v4:#0a2410;--eco:#d6ff63;--cian:#6ff7e0;--rosa:#ff5fd2;--rojo:#ff5a4a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--fondo);color:var(--crema);font:20px/28px 'ADM Pixel',monospace;-webkit-font-smoothing:none}
-main{max-width:1240px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px}
-h1{font:400 40px/44px 'ADM Pixel',monospace;margin:0}h2{font:inherit;margin:0 0 4px}p{margin:0}
-.arriba{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
-.aviso{background:var(--amarillo);color:var(--tinta);padding:4px 12px}
-.filtro{display:flex;flex-wrap:wrap;gap:8px}
-button{font:inherit;color:var(--crema);background:#3b2d25;border:2px solid var(--arena);min-height:44px;padding:0 14px;cursor:pointer}button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta);border-color:var(--amarillo)}
-:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
-.panel{background:var(--crema);color:var(--tinta);padding:16px;box-shadow:0 0 0 2px var(--tinta),0 0 0 4px var(--arena)}
-.panel>p.s{color:var(--tinta2);margin-bottom:14px}
-.titular{font-size:20px}
-.cifras{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}.cifras b{display:block;font:400 40px/48px 'ADM Pixel',monospace}.cifras span{color:var(--tinta2);display:block}
-.dos{display:grid;grid-template-columns:1fr 1fr;gap:16px}.dos>.panel{align-self:stretch}
-/* columnas */
-.cols{position:relative;height:200px;display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid var(--tinta2);margin-top:26px}
-.cols .raya{position:absolute;left:0;right:0;border-top:1px solid var(--arena);pointer-events:none}.cols .raya i{position:absolute;left:0;top:-27px;font-style:normal;color:var(--tinta2);background:var(--crema);padding-right:6px}
-.col{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;background:none;border:0;padding:0;min-height:0;position:relative}.col i{display:block;width:100%;max-width:26px;background:var(--barra);position:relative}
-.col:hover,.col:focus-visible{background:var(--arena2)}.ejex{display:flex;justify-content:space-between;color:var(--tinta2);margin-top:4px}
-.col em{position:absolute;left:0;right:0;font-style:normal;text-align:center;color:var(--tinta)}
-/* barras */
-.bar{display:grid;grid-template-columns:minmax(128px,34%) 1fr;gap:10px;align-items:center;min-height:36px}.bar .t{display:flex;align-items:center;gap:8px}.bar .t i{width:12px;height:12px;flex:none}
-.bar .v{display:flex;align-items:center;gap:8px;white-space:nowrap}.bar .v i{height:18px;flex:none;min-width:2px}.bar .v span{color:var(--tinta2)}
-.nota{color:var(--tinta2);margin-top:12px}
-details{margin-top:12px}summary{cursor:pointer;min-height:32px}
-.tabla{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;font-weight:400;padding:6px 14px 6px 0;border-bottom:1px solid var(--arena);white-space:nowrap}th{color:var(--tinta2)}td.n,th.n{text-align:right}
-td i{display:inline-block;width:12px;height:12px;margin-right:8px}
-#tip{position:fixed;z-index:9;background:var(--tinta);color:var(--crema);padding:6px 10px;pointer-events:none;box-shadow:0 0 0 2px var(--amarillo);max-width:240px}
-@media(max-width:900px){.cifras{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:700px){.dos{grid-template-columns:1fr}.cifras{grid-template-columns:1fr 1fr}.cols{height:160px}main{padding:16px 12px 40px}}
-</style></head><body><main>
-<div class="arriba"><h1>Estadísticas</h1><p class="aviso" id="aviso" role="status">Cargando…</p></div>
-<div class="filtro" id="filtro" role="group" aria-label="Periodo"><button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button><button id="prueba" aria-pressed="false" hidden>Con las de prueba</button></div>
-<section class="panel"><p class="titular" id="titular"></p></section>
-<section class="panel cifras" id="cifras"></section>
-<section class="panel"><h2 id="tdias"></h2><p class="s">Partidas empezadas con al menos una persona.</p><div class="cols" id="dias"></div><div class="ejex" id="ejex"></div><details><summary>Ver los números</summary><div class="tabla" id="tablad"></div></details></section>
-<div class="dos">
-<section class="panel"><h2>Cómo acaban</h2><p class="s">De las partidas terminadas.</p><div id="finales"></div><p class="nota" id="nfin"></p></section>
-<section class="panel"><h2>Hasta dónde llega la gente</h2><p class="s">Desde que se crea la sala.</p><div id="embudo"></div><p class="nota" id="nemb"></p></section>
-<section class="panel"><h2>Dónde lo dejan</h2><p class="s">Fase en la que se abandona la partida.</p><div id="fases"></div><p class="nota" id="nfas"></p></section>
-<section class="panel"><h2>Personas por partida</h2><p class="s">El resto de asientos son bots.</p><div class="cols" id="gente" style="height:150px"></div><div class="ejex" id="ejeg"></div></section>
-<section class="panel"><h2>Mapas elegidos</h2><p class="s">Partidas en cada uno.</p><div id="mapas"></div></section>
-<section class="panel"><h2>Tutorial</h2><p class="s">Solo se cuentan los números, no quién.</p><div id="tuto"></div></section>
+body{margin:0;background:var(--negro);color:var(--v);font:20px/26px 'ADM Pixel',monospace;-webkit-font-smoothing:none;text-shadow:0 0 7px #3fe85666;text-transform:uppercase}
+/* el cristal: líneas de barrido y esquinas más oscuras */
+body::after{content:'';position:fixed;inset:0;z-index:20;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#0004 2px 4px),radial-gradient(120% 110% at 50% 50%,#0000 62%,#000a)}
+main{max-width:1640px;margin:0 auto;padding:16px 18px 48px;display:grid;gap:18px}
+h1,h2,p,ul{margin:0;padding:0;font:inherit}ul{list-style:none}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.arriba{justify-content:space-between}
+.caja{border:2px solid var(--v2);padding:3px 10px}.mal{color:var(--rojo);border-color:var(--rojo);text-shadow:0 0 7px #ff5a4a66}[hidden]{display:none!important}
+button{font:inherit;text-transform:inherit;text-shadow:inherit;color:var(--v);background:var(--negro);border:2px solid var(--v2);min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{background:var(--v4)}button[aria-pressed=true]{background:var(--v3);color:var(--eco);border-color:var(--eco);text-shadow:0 0 7px #d6ff6366}
+:focus-visible{outline:2px solid var(--cian);outline-offset:2px}
+.consola{display:grid;gap:18px;grid-template-columns:300px minmax(0,1fr) 340px;align-items:start}
+.pan{border:2px solid var(--v2)}.pan>h2{border-bottom:2px solid var(--v2);padding:4px 10px;background:var(--v4)}.pan .in{padding:10px}
+.pan+.pan{margin-top:18px}
+/* lecturas: nombre a la izquierda, valor a la derecha */
+.lec div{display:flex;justify-content:space-between;gap:10px}.lec div+div{border-top:1px solid var(--v3)}.lec div{padding:3px 0}.lec span{color:var(--v2)}.lec b{font-weight:400;text-align:right}
+.gordo{font-size:60px;line-height:64px;color:var(--eco);text-shadow:0 0 14px #d6ff6377}
+.s{color:var(--v2)}
+/* radar */
+.radar{position:relative}.radar canvas{display:block;width:100%;aspect-ratio:1;cursor:crosshair;touch-action:manipulation}
+.esq{position:absolute;display:flex;flex-direction:column;gap:8px}.a{left:0;top:0}.b{right:0;top:0;align-items:flex-end}.esq button{min-height:36px}.b{gap:6px}.c{left:0;bottom:0;gap:0}.marca::before{content:'';display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--rosa)}.marca.f::before{border:0;background:var(--eco);clip-path:polygon(50% 0,100% 100%,0 100%)}.d{right:0;bottom:0;text-align:right}
+/* ciudades */
+#ciudades button{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;border:0;border-top:1px solid var(--v3);min-height:40px;padding:4px 10px 7px;align-items:center;position:relative}
+#ciudades li:first-child button{border-top:0}#ciudades i{position:absolute;left:10px;bottom:2px;height:3px;background:var(--v2)}
+#ciudades button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ciudades button[aria-pressed=true]{background:#0b2b27;color:var(--cian);text-shadow:0 0 7px #6ff7e066}#ciudades button[aria-pressed=true] i{background:var(--cian)}
+#blanco{border-color:var(--cian);color:var(--cian);text-shadow:0 0 7px #6ff7e066}#blanco h2{border-color:var(--cian);background:#0b2b27}#blanco span{color:#4bbdab}#blanco .lec div+div{border-color:#1d4a43}
+.sec{display:flex;gap:14px;align-items:center;margin-top:10px;color:var(--eco)}.sec::after{content:'';flex:1;border-top:2px solid var(--v3)}
+.rej{display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}.rej .pan{margin:0}.dos{grid-column:span 2}.tres{grid-column:1/-1}
+.cifras{display:grid;grid-template-columns:repeat(5,1fr)}.cifras div{padding:8px 12px}.cifras div+div{border-left:1px solid var(--v3)}.cifras b{display:block;font:400 40px/46px 'ADM Pixel',monospace;color:var(--eco)}.cifras span{color:var(--v2)}
+.cols{position:relative;height:190px;display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid var(--v2);margin-top:26px}
+.cols:has(.raya),.cols:has(.raya)+.ejex{padding-left:48px}.raya{position:absolute;left:44px;right:0;border-top:1px solid var(--v3);pointer-events:none}.raya i{position:absolute;right:100%;margin-right:6px;top:-13px;font-style:normal;color:var(--v2)}
+.col{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;background:none;border:0;padding:0;min-height:0;position:relative}.col i{display:block;width:100%;max-width:24px;background:var(--v);box-shadow:0 0 8px #3fe85644}.col em{position:absolute;font-style:normal}
+.ejex{display:flex;justify-content:space-between;color:var(--v2);margin-top:4px}
+.bar{padding:3px 0}.bar p{display:flex;justify-content:space-between;gap:10px}.bar p span:last-child{white-space:nowrap}.bar small{font:inherit;color:var(--v2)}.bar i{display:block;height:8px;background:var(--v);min-width:2px}
+.nota{color:var(--v2);margin-top:10px}
+.tabla{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;font-weight:400;padding:5px 16px 5px 0;border-bottom:1px solid var(--v3);white-space:nowrap}th{color:var(--v2)}.n{text-align:right}
+#tip{position:fixed;z-index:19;background:var(--negro);color:var(--eco);border:2px solid var(--eco);padding:4px 10px;pointer-events:none;max-width:280px}
+@media(max-width:1339px){.consola{grid-template-columns:minmax(0,1fr) 330px}.izq{grid-column:1/-1;order:3}#ciudades{display:grid;grid-template-columns:repeat(3,1fr)}}
+@media(max-width:899px){.radar{order:-1}.consola,.rej{grid-template-columns:minmax(0,1fr)}.dos{grid-column:auto}.izq{order:0}.cifras{grid-template-columns:1fr 1fr}.cifras div{border:0!important}.tabla th:nth-child(n+5):not(:last-child),.tabla td:nth-child(n+5):not(:last-child){display:none}}
+@media(max-width:699px){.esq button{min-height:44px}.c{gap:0 16px}main{padding:12px 10px 40px}#ciudades{grid-template-columns:1fr}.esq{position:static;flex-direction:row;flex-wrap:wrap;margin-top:8px;align-items:center;text-align:left}.radar{display:flex;flex-direction:column}.radar canvas{order:-1}.d{color:var(--v2)}}
+/* ---------- tema 2, consola: todo en una pantalla. Ámbar para los datos, azul para el mapa, verde y cian para lo elegido ---------- */
+body.dos2{--a:#ffa63d;--a2:#c47322;--a3:#4a2608;--r:#ff5136;--az:#2b6cff;--ve:#46ff7d;--ci:#86f0ea;background:#040303;color:var(--a);font:12px/16px 'Cascadia Mono',Consolas,'Roboto Mono',monospace;text-shadow:0 0 5px #ff8a1f55}
+.dos2 #t1,body:not(.dos2) #t2{display:none}.dos2::after{background:repeating-linear-gradient(#0000 0 2px,#0003 2px 3px)}
+#t2{max-width:none;padding:4px;gap:4px;height:100vh;min-height:720px;grid-template:26px minmax(0,1fr) 254px/216px minmax(0,1fr) 404px}
+#t2 .cab{grid-column:1/-1;display:flex;gap:14px;align-items:center;border-bottom:1px solid var(--a2);white-space:nowrap}#t2 .cab h1{color:var(--r)}#t2 .cab #aviso2{flex:1;overflow:hidden;text-overflow:ellipsis}
+#t2 .gr{display:flex;gap:3px}#t2 button{color:var(--a);background:none;border:1px solid var(--a2);min-height:20px;padding:0 7px;text-shadow:none}#t2 button:hover{background:var(--a3)}#t2 button[aria-pressed=true]{background:var(--a);color:#120700;border-color:var(--a)}
+#t2 .p{border:1px solid var(--a3);padding:3px 6px;overflow:hidden;position:relative}#t2 h2{color:var(--r);display:flex;justify-content:space-between;gap:6px;white-space:nowrap}#t2 h2 span{color:var(--a2)}
+#t2 .tel{display:flex;flex-direction:column;gap:7px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--a2) #0000}#t2 .tel .g{font:40px/40px 'ADM Pixel',monospace;color:var(--a)}
+#t2 .kv p{display:flex;justify-content:space-between;gap:6px}#t2 .kv span{color:var(--a2)}#t2 .kv .m{outline:1px solid var(--r);color:var(--r)}#t2 .kv .m span{color:inherit}
+#t2 .est{background:var(--ve);color:#021206;text-align:center;text-shadow:none}#t2 .est.no{background:var(--r);color:#1a0300}
+#t2 .mapa{padding:0;border-color:var(--az)}#mundo{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}#t2 .mapa .gr{position:absolute;right:5px;top:5px}#t2 .mapa .gr button:not([aria-pressed=true]){background:#040303}
+#t2 .ley{position:absolute;left:5px;bottom:4px;background:#040303cc;padding:0 4px;color:#fff}#t2 .ley i{display:inline-block;width:7px;height:7px;margin:0 4px 0 8px}#t2 .ley i:first-child{margin-left:0}
+#t2 .lista{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--a2) #0000;color:var(--r)}#t2 table{font-variant-numeric:tabular-nums}#t2 th,#t2 td{padding:0 0 0 9px;border:0}#t2 th:first-child,#t2 td:first-child{padding-left:0}#t2 th{color:var(--a2);border-bottom:1px dashed var(--a2)}#t2 .lista th{position:sticky;top:0;background:#040303}
+#t2 .lista tr[data-c]{cursor:pointer}#t2 .lista tr[data-c]:hover{background:var(--a3)}#t2 .lista tr.si{background:#0c3b38;color:var(--ci)}#t2 .lista td:first-child{max-width:128px;overflow:hidden;text-overflow:ellipsis}#t2 .lista td button{all:unset;cursor:pointer}#t2 .lista td button:focus-visible{outline:1px solid var(--ci)}
+#t2 .baja{grid-column:1/-1;display:grid;gap:4px;grid-template:minmax(0,1fr) minmax(0,1fr)/repeat(12,minmax(0,1fr))}.k2{grid-column:span 2}.k3{grid-column:span 3}.k4{grid-column:span 4}
+#t2 .l{display:grid;grid-template-columns:minmax(0,1fr) 17% 30px 36px;gap:4px}#t2 .l>*{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#t2 .l b{font-weight:400;text-align:right}#t2 .l small{font:inherit;color:var(--a2);text-align:right}#t2 .l i{align-self:center;height:7px;background:repeating-linear-gradient(90deg,var(--c,var(--a)) 0 3px,#0000 3px 4px);min-width:1px}
+#t2 .co{display:flex;gap:1px;height:calc(100% - 34px);align-items:stretch}#t2 .co.me{height:calc(50% - 17px)}#t2 .co .col{border:0;padding:0;min-height:0;align-items:flex-end}#t2 .co .col:hover{background:var(--a3)}#t2 .co .col i{max-width:none;background:var(--c,var(--a));box-shadow:none}#t2 .co.ab .col{align-items:flex-start}#t2 .ej{display:flex;justify-content:space-between;color:var(--a2)}
+/* tubo: resplandor, colores algo separados, rejilla de fósforo, líneas y bordes curvos. El botón CRT lo quita */
+.dos2.crt{text-shadow:-.6px 0 #ff204066,.6px 0 #20c8ff4d,0 0 3px #ff9a3a88,0 0 11px #ff7a1a80}
+.dos2.crt #t2 h2,.dos2.crt #t2 .cab h1,.dos2.crt #t2 .lista{text-shadow:-.6px 0 #ff204066,.6px 0 #20c8ff40,0 0 4px #ff3a2099,0 0 12px #ff2a1080}.dos2.crt #t2 .tel .g{text-shadow:-1px 0 #ff2040aa,1px 0 #20c8ff66,0 0 8px #ffa63dcc,0 0 26px #ff8a1faa}
+.dos2.crt #t2 .lista tr.si{text-shadow:0 0 4px #86f0eaaa,0 0 12px #30d8d099}.dos2.crt #t2 .l i,.dos2.crt #t2 .co .col i{filter:drop-shadow(0 0 4px var(--c,var(--a)))}.dos2.crt #t2 .est,.dos2.crt #t2 button[aria-pressed=true]{box-shadow:0 0 12px -1px currentColor,0 0 14px #ff9a3a88;text-shadow:none}.dos2.crt #t2 .est{box-shadow:0 0 14px #46ff7d99}.dos2.crt #t2 .est.no{box-shadow:0 0 14px #ff5136}
+.dos2.crt #t2 .p{box-shadow:0 0 8px #ff7a1a26,inset 0 0 18px #ff7a1a14}.dos2.crt #t2 .mapa{box-shadow:0 0 16px #2b6cff80}
+.dos2.crt #t2{padding:10px 14px}
+.dos2.crt::after{background:repeating-linear-gradient(#0000 0 2px,#00000057 2px 3px),repeating-linear-gradient(90deg,#ff30300d 0 1px,#30ff600a 1px 2px,#3060ff0f 2px 3px),radial-gradient(115% 115% at 50% 50%,#0000 58%,#000000b3);box-shadow:inset 0 0 70px #000c,inset 0 0 0 3px #000;border-radius:22px;outline:30px solid #000}
+@media(max-width:699px){.dos2.crt #t2{padding:8px 6px}.dos2.crt::after{border-radius:14px}}
+.dos2 #tip{background:#040303;color:var(--ci);border:1px solid var(--ci);padding:1px 6px}
+@media(max-width:1099px){#t2{height:auto;min-height:0;grid-template:none/minmax(0,1fr) minmax(0,1fr)}#t2 .cab{flex-wrap:wrap;gap:4px 12px}#t2 .mapa{grid-column:1/-1;height:min(74vw,520px);order:-1}#t2 .cab{order:-2}#t2 .lista{max-height:420px}#t2 .baja{grid-template:none/repeat(4,minmax(0,1fr));grid-auto-rows:128px}#t2 .baja .k3,#t2 .baja .k4{grid-column:1/-1}}
+@media(max-width:699px){#t2{grid-template-columns:minmax(0,1fr)}#t2 .cab,#t2 .mapa{grid-column:auto}#t2 .mapa{height:86vw}#t2 .cab .gr button,#t2 .mapa .gr button{min-height:40px;min-width:40px}#t2 .tel{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}#t2 .baja{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#t2 .lista tr[data-c]{height:32px}#t2 .baja .m2{grid-column:1/-1}#t2 .ley{font-size:11px}#t2 .mapa .gr{top:auto;bottom:4px}#t2 .mapa .gr button{padding:0 5px}}
+</style></head><body><main id="t1">
+<header class="fila arriba"><h1 class="caja">alguiendebemorir.com</h1><p class="caja" id="aviso" role="status">Cargando…</p>
+<div class="fila" id="filtro" role="group" aria-label="Periodo"><button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button><button id="prueba" aria-pressed="false" hidden>Con las de prueba</button><button data-tema="2">Consola</button></div></header>
+<div class="consola">
+<div class="izq"><section class="pan"><h2>Ciudades</h2><ul id="ciudades"></ul><p class="in s" id="nciu"></p></section></div>
+<section class="radar" aria-label="Radar de visitas por ciudad"><canvas id="ppi" role="img"></canvas>
+<div class="esq a"><button id="barrido" aria-pressed="true">Barrido</button><button id="costa" aria-pressed="true">Costa</button></div>
+<div class="esq b" id="alcance" role="group" aria-label="Alcance"><button data-r="800">España</button><button data-r="2500">Europa</button><button data-r="12000">Mundo</button></div>
+<div class="esq c"><p id="anillos" class="s"></p><p class="s marca">Última visita</p><p class="s marca f">Fuera de alcance</p></div><div class="esq d"><p id="cursor"></p></div></section>
+<div class="der">
+<section class="pan"><h2>Visitantes</h2><div class="in"><p class="gordo" id="gente"></p><p class="s" id="dif"></p></div></section>
+<section class="pan"><h2>Tráfico</h2><div class="in lec" id="trafico"></div></section>
+<section class="pan"><h2>Juego</h2><div class="in lec" id="juego"></div></section>
+<section class="pan" id="blanco" aria-live="polite"><h2 id="bn"></h2><div class="in lec" id="bl"></div></section>
+</div></div>
+<p class="sec">Tráfico de la web</p>
+<div class="rej">
+<section class="pan dos"><h2 id="tv"></h2><div class="in"><div class="cols" id="visitas"></div><div class="ejex" id="ev"></div></div></section>
+<section class="pan"><h2>Páginas vistas</h2><div class="in" id="paginas"></div></section>
+<section class="pan"><h2>De dónde llegan</h2><div class="in"><div id="origen"></div><p class="nota">Directo incluye WhatsApp y el QR: no dicen de dónde vienen.</p></div></section>
+<section class="pan"><h2>A qué hora entran</h2><div class="in"><div class="cols" id="horas"></div><div class="ejex"><span>0 h</span><span>12 h</span><span>23 h</span></div></div></section>
+<section class="pan"><h2>Países</h2><div class="in" id="paises"></div></section>
 </div>
-<section class="panel"><h2>Últimas partidas</h2><div class="tabla" id="ultimas"></div></section>
-</main><div id="tip" role="status" hidden></div>
+<p class="sec">Alguien debe morir</p>
+<div class="rej">
+<section class="pan tres cifras" id="cifras"></section>
+<section class="pan dos"><h2 id="tp"></h2><div class="in"><div class="cols" id="dias"></div><div class="ejex" id="ep"></div></div></section>
+<section class="pan"><h2>Hasta dónde llegan</h2><div class="in"><div id="embudo"></div><p class="nota" id="nemb"></p></div></section>
+<section class="pan"><h2>Cómo acaban</h2><div class="in"><div id="finales"></div><p class="nota">Referencia: huida en el 65 % como mucho.</p></div></section>
+<section class="pan"><h2>Dónde lo dejan</h2><div class="in" id="fases"></div></section>
+<section class="pan"><h2>Personas por partida</h2><div class="in"><div class="cols" id="grupo" style="height:150px"></div><div class="ejex" id="eg"></div></div></section>
+<section class="pan"><h2>Mapas elegidos</h2><div class="in" id="mapas"></div></section>
+<section class="pan dos"><h2>Tutorial</h2><div class="in" id="tuto"></div></section>
+<section class="pan tres"><h2>Últimas partidas</h2><div class="in tabla" id="ultimas"></div></section>
+</div>
+</main>
+<main id="t2">
+<header class="cab"><h1>ADM/STAT</h1><p id="aviso2" role="status">Cargando…</p><div class="gr" id="filtro2" role="group" aria-label="Periodo"><button data-d="7">7 D</button><button data-d="30">30 D</button><button data-d="90">90 D</button><button id="prueba2" aria-pressed="false" hidden>Prueba</button></div><button id="crt" aria-pressed="true">CRT</button><button data-tema="1">Radar</button></header>
+<section class="p tel" id="tel" aria-label="Resumen"></section>
+<section class="p mapa" aria-label="Mapa de visitas por ciudad"><canvas id="mundo" role="img"></canvas><div class="gr" id="vista" role="group" aria-label="Zona"><button data-z="0">España</button><button data-z="1">Europa</button><button data-z="2">Mundo</button></div><p class="ley"><i style="background:#46ff7d"></i>24 h<i style="background:#ffd23d"></i>7 días<i style="background:#ff5136"></i>antes</p></section>
+<section class="p lista" id="lista" aria-label="Ciudades"></section>
+<div class="baja" id="baja"></div>
+</main>
+<div id="tip" role="status" hidden></div>
 <script>
-/* Todo sale de /datos (estadisticas.js): salas, partidas y tutoriales, solo con números */
-const DIA=864e5;let HOY,DATOS,PRUEBA=false,PERIODO=30,salas=[],partidas=[],tuto=[];
-const FIN={huida:'Escapan',robo:'Robo',cae:'Cae la base',muertos:'Mueren todos'},MAPA={barrio:'Las Fuentes','el-gancho':'El Gancho',actur:'Actur',inventada:'Inventada'},MAPAS=Object.values(MAPA);
+/* Todo sale de /datos (estadisticas.js). Cada visita: { f, r: página, c: ciudad, p: país, la, lo, m: móvil, de: origen, u: primera del día } */
+let D,HOY,PRUEBA=false,PERIODO=30;const $=i=>document.getElementById(i),DIA=864e5;
+const mas=(f,d)=>{const x=new Date(f);x.setDate(x.getDate()+d);return x},nn=n=>n.toLocaleString('es-ES',{useGrouping:'always'}),pc=(a,b)=>b?Math.round(a/b*100)+' %':'—',pl=(n,a,b)=>nn(n)+' '+(n===1?a:b),dm=f=>new Date(f).toLocaleDateString('es-ES',{day:'numeric',month:'short'}).replace('.','');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const hace=f=>{const m=Math.round((D.ahora-f)/6e4);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${pl(Math.round(m/1440),'día','días')}`};
+const cuenta=(xs,k)=>[...xs.reduce((m,x)=>m.set(x[k],(m.get(x[k])||0)+1),new Map)].sort((a,b)=>b[1]-a[1]);
+const lecturas=(id,xs)=>$(id).innerHTML=xs.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('');
+const barras=(id,xs,de)=>{const m=Math.max(1,...xs.map(x=>x[1]));$(id).innerHTML=xs.map(([t,v])=>`<div class="bar"><p><span>${esc(t)}</span><span>${nn(v)} <small>${pc(v,de)}</small></span></p><i style="width:${v/m*100}%"></i></div>`).join('')};
+function columnas(id,xs,todas){const m=Math.max(4,...xs.map(x=>x.v)),q=10**Math.floor(Math.log10(m))/2,t=Math.ceil(m/q/2)*q*2;
+  $(id).innerHTML=(todas?'':[1,.5].map(k=>`<span class="raya" style="bottom:${k*100}%"><i>${nn(t*k)}</i></span>`).join(''))+xs.map(x=>`<button class="col" data-t="${x.t}" aria-label="${x.t}">${todas?`<em style="bottom:${x.v/t*86}%">${x.v}</em>`:''}<i style="height:${x.v/t*(todas?86:100)}%"></i></button>`).join('')}
+const RUTA={'/':'Portada','/tutorial':'Tutorial','/proyectos':'Proyectos','/proyectos/explosiones':'Explosiones','/proyectos/last-known-position':'Last Known Position','/sala':'Salas de juego','/qr':'Código QR'};
+const PAIS=new Intl.DisplayNames('es',{type:'region'}),pais=p=>{try{return PAIS.of(p)}catch{return 'Sin país'}},FIN={huida:'Escapan',robo:'Robo',cae:'Cae la base',muertos:'Mueren todos'},MAPA={barrio:'Las Fuentes','el-gancho':'El Gancho',actur:'Actur',inventada:'Inventada'};
 const FASE={amanecer:'Preparación',manana:'Preparación',voto:'Votación',aportar:'Aportar',robo:'Aportar',saqueo:'Saqueo',noche:'Noche',huida:'Huida',fin:'Huida'},FASES=['Preparación','Votación','Aportar','Saqueo','Noche','Huida'];
-/* el día se calcula con el calendario, no sumando 24 horas: hay dos días al año que no las tienen */
-const mas=(f,d)=>{const x=new Date(f);x.setDate(x.getDate()+d);return x};
-const $=i=>document.getElementById(i),pc=(a,b)=>b?Math.round(a/b*100)+' %':'—',pl=(n,a,b)=>n+' '+(n===1?a:b),dm=f=>new Date(f).toLocaleDateString('es-ES',{day:'numeric',month:'short'}).replace('.','');
-const barras=(id,filas,de)=>{const m=Math.max(1,...filas.map(x=>x[1]));$(id).innerHTML=filas.map(([t,v,c])=>`<div class="bar"><span class="t">${c?`<i style="background:${c}"></i>`:''}${t}</span><span class="v"><i style="width:calc((100% - 104px)*${v/m});background:${c||'var(--barra)'}"></i>${v}${de?` <span>${pc(v,de)}</span>`:''}</span></div>`).join('')};
-function columnas(id,xs,todas){const m=Math.max(4,...xs.map(x=>x.v)),t=Math.ceil(m/4)*4;$(id).innerHTML=(todas?'':[1,.5].map(q=>`<span class="raya" style="bottom:${q*100}%"><i>${t*q}</i></span>`).join(''))+xs.map(x=>`<button class="col" data-t="${x.t}" aria-label="${x.t}"><i style="height:${x.v/t*(todas?82:100)}%">${todas?`<em style="top:-28px">${x.v}</em>`:''}</i></button>`).join('')}
-function pinta(D){
-  document.querySelectorAll('#filtro [data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===D));
-  PERIODO=D;const ini=+mas(HOY,1-D),antes=+mas(HOY,1-2*D),S=salas.filter(x=>x.f>=ini),P=partidas.filter(x=>x.f>=ini),PA=partidas.filter(x=>x.f<ini&&x.f>=antes),T=P.filter(x=>x.fin),dif=P.length-PA.length,gente=P.reduce((a,x)=>a+x.g,0),hu=T.filter(x=>x.fin==='huida').length;
-  $('titular').textContent=`${P.length?'Sí, se juega':'No ha jugado nadie'}: ${pl(P.length,'partida','partidas')} en ${D} días, ${DATOS.desde>antes?'aún sin otro periodo con que comparar.':`${dif===0?'las mismas que':Math.abs(dif)+(dif>0?' más que':' menos que')} en los ${D} anteriores.`}`;
-  $('cifras').innerHTML=[[P.length,'partidas'],[gente,'personas (con repetidas)'],[S.length,'salas creadas'],[pc(T.length,P.length),'se terminan'],[pc(hu,T.length),'acaban en huida']].map(([v,t])=>`<div><b>${v}</b><span>${t}</span></div>`).join('');
-  const paso=D===90?7:1,xs=[];for(let i=0;i<D;i+=paso){const a=mas(ini,i),b=new Date(Math.min(+mas(a,paso),+mas(HOY,1))),v=P.filter(x=>x.f>=a&&x.f<b).length;xs.push({v,e:dm(a),t:`${paso>1?'Semana del ':''}${dm(a)}: ${pl(v,'partida','partidas')}`})}
-  $('tdias').textContent=paso>1?'Partidas por semana':'Partidas por día';columnas('dias',xs);$('ejex').innerHTML=`<span>${xs[0].e}</span><span>${xs[xs.length>>1].e}</span><span>${paso>1?xs.at(-1).e:'hoy'}</span>`;
-  $('tablad').innerHTML=`<table><tr><th>${paso>1?'Semana del':'Día'}</th><th class="n">Partidas</th></tr>${xs.slice().reverse().map(x=>`<tr><td>${x.e}</td><td class="n">${x.v}</td></tr>`).join('')}</table>`;
-  barras('finales',Object.entries(FIN).map(([k,t])=>[t,T.filter(x=>x.fin===k).length,`var(--${k})`]),T.length);$('nfin').textContent='Referencia del juego: que haya huida como mucho en el 65 % de las partidas.';
-  barras('embudo',[['Sala creada',S.length],['Entra alguien',S.filter(x=>x.entra).length],['Empieza',S.filter(x=>x.empieza).length],['Termina',S.filter(x=>x.termina).length]],S.length);
-  const ab=P.filter(x=>x.deja).length;$('nemb').textContent=ab?`${pl(ab,'partida se quedó','partidas se quedaron')} a medias.`:'Ninguna se quedó a medias.';
-  const F=P.filter(x=>FASE[x.deja]),fs=FASES.map(t=>[t,F.filter(x=>FASE[x.deja]===t).length]),top=fs.slice().sort((a,b)=>b[1]-a[1])[0];barras('fases',fs);$('nfas').textContent=F.length<10?'Pocas partidas para sacar conclusiones.':`Donde más se deja: ${top[0]}.`;
-  columnas('gente',[1,2,3,4,5,6].map(n=>{const v=P.filter(x=>x.g===n).length;return{v,t:`${pl(n,'persona','personas')}: ${pl(v,'partida','partidas')}`}}),true);$('ejeg').innerHTML=[1,2,3,4,5,6].map(n=>`<span style="flex:1;text-align:center">${n}</span>`).join('');
-  barras('mapas',MAPAS.map(t=>[t,P.filter(x=>MAPA[x.mapa]===t).length]).sort((a,b)=>b[1]-a[1]),P.length);
-  const U=tuto.filter(x=>x.f>=ini),em=U.filter(x=>!x.ok).length;barras('tuto',[['Lo empiezan',em],['Lo acaban',U.length-em]],em);
-  $('ultimas').innerHTML=`<table><tr><th>Cuándo</th><th>Resultado</th><th class="n">Personas</th><th class="n">Bots</th><th class="n">Escapan</th><th class="n">Noches</th><th class="n">Minutos</th><th>Mapa</th></tr>${P.slice(-8).reverse().map(x=>`<tr><td>${dm(x.f)}, ${new Date(x.f).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${x.fin?`<i style="background:var(--${x.fin})"></i>${FIN[x.fin]}`:x.deja==='reinicio'?'Cortada al reiniciar':x.deja?`Abandonada (${FASE[x.deja]||x.deja})`:'En marcha'}</td><td class="n">${x.g}</td><td class="n">${x.n-x.g}</td><td class="n">${x.fin?x.esc:'—'}</td><td class="n">${x.noches??'—'}</td><td class="n">${x.min??'—'}</td><td>${MAPA[x.mapa]||x.mapa}${x.prueba?' (prueba)':''}</td></tr>`).join('')}</table>`;
+
+/* ---------- radar: rumbo y distancia reales desde Zaragoza, donde está la Pi ---------- */
+const RAD=Math.PI/180,O={la:41.65,lo:-.88};let ALC=800,ciudades=[],sel=null,girando=!matchMedia('(prefers-reduced-motion:reduce)').matches,conCosta=true;
+function polar(la,lo){const a=O.la*RAD,b=la*RAD,l=(lo-O.lo)*RAD,h=Math.sin((b-a)/2)**2+Math.cos(a)*Math.cos(b)*Math.sin(l/2)**2;
+  return{d:12742*Math.asin(Math.sqrt(h)),r:(Math.atan2(Math.sin(l)*Math.cos(b),Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(l))/RAD+360)%360}}
+const cv=$('ppi'),g=cv.getContext('2d'),capa=()=>document.createElement('canvas'),fondo=capa(),eco=capa(),brillo=capa();let W=0,C=0,R=0,K=1,ang=0,ultimo=0;
+const xy=(d,r,q=ALC)=>[C+Math.sin(r*RAD)*d/q*R,C-Math.cos(r*RAD)*d/q*R];
+const COSTAS=COSTA.map(L=>{const p=[];for(let i=0;i<L.length;i+=2)p.push(polar(L[i+1]/100,L[i]/100));return p});
+function prepara(){
+  W=cv.clientWidth;if(!W)return;K=Math.min(2,devicePixelRatio||1);C=W/2;R=C-(W>560?42:33);for(const c of[cv,fondo,eco,brillo]){c.width=c.height=W*K;c.getContext('2d').setTransform(K,0,0,K,0,0)}
+  const f=fondo.getContext('2d'),paso={800:200,2500:500,12000:3000}[ALC];
+  f.fillStyle='#030a04';f.beginPath();f.arc(C,C,R,0,7);f.fill();f.lineWidth=1;f.strokeStyle='#1a6b2a';for(let d=paso;d<ALC;d+=paso){f.beginPath();f.arc(C,C,d/ALC*R,0,7);f.stroke()}
+  f.strokeStyle=f.fillStyle='#3fe856';f.lineWidth=1.5;f.beginPath();f.arc(C,C,R,0,7);f.stroke();f.font="20px 'ADM Pixel'";f.textAlign='center';f.textBaseline='middle';
+  for(let a=0;a<360;a+=2){const l=a%10?4:9,s=Math.sin(a*RAD),c=-Math.cos(a*RAD);f.beginPath();f.moveTo(C+s*R,C+c*R);f.lineTo(C+s*(R-l),C+c*(R-l));f.stroke();if(a%(W>560?10:30)===0)f.fillText(String(a).padStart(3,'0'),C+s*(R+(W>560?23:17)),C+c*(R+(W>560?17:14)))}
+  /* la costa como eco: puntos sueltos sobre la línea, siempre los mismos */
+  const e=eco.getContext('2d');let z=7;const az=()=>(z=z*16807%2147483647)/2147483647;e.save();e.beginPath();e.arc(C,C,R-10,0,7);e.clip();
+  if(conCosta)for(const L of COSTAS)for(let i=1;i<L.length;i++){const p=L[i-1],q=L[i];if(p.d>ALC*1.2&&q.d>ALC*1.2)continue;const[a,b]=xy(p.d,p.r),[c,d]=xy(q.d,q.r),l=Math.hypot(c-a,d-b);if(l>R)continue;
+    for(let t=0;t<l||t===0;t+=2.4){const k=l?t/l:0,m=az()<.15?7:2.2,s=az()<.3?3:2;e.fillStyle=az()<.55?'#a9d94c':'#5fae3c';e.fillRect(a+(c-a)*k+(az()-.5)*m,b+(d-b)*k+(az()-.5)*m,s,s)}}
+  e.restore();$('anillos').textContent=`Anillos ${nn(paso)} km`;pintaRadar();
 }
-$('filtro').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='prueba'){PRUEBA=!PRUEBA;b.setAttribute('aria-pressed',PRUEBA);reparte()}else pinta(+b.dataset.d)};
-const tip=$('tip'),ver=e=>{const c=e.target.closest?.('.col');if(!c)return tip.hidden=true;tip.textContent=c.dataset.t;tip.hidden=false;const q=c.getBoundingClientRect(),w=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,q.x+q.width/2-w/2))+'px';tip.style.top=Math.max(8,q.y-tip.offsetHeight-6)+'px'};
+function rotulo(t,x,y,color,al='left'){g.textAlign=al;g.fillStyle='#020502cc';const w=g.measureText(t).width;g.fillRect(al==='left'?x-2:x-w-2,y-11,w+4,22);g.fillStyle=color;g.fillText(t,x,y)}
+function pintaRadar(){
+  if(!W||T2)return;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.drawImage(fondo,0,0);g.globalAlpha=girando?.42:.85;g.drawImage(eco,0,0);g.globalAlpha=1;g.setTransform(K,0,0,K,0,0);
+  if(girando){ /* detrás del barrido el fósforo sigue encendido y se va apagando */
+    const b=brillo.getContext('2d');b.save();b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation='copy';b.drawImage(eco,0,0);b.restore();
+    const q=b.createConicGradient(ang-Math.PI/2,C,C);q.addColorStop(0,'#0000');q.addColorStop(.45,'#0000');q.addColorStop(1,'#000');b.save();b.globalCompositeOperation='destination-in';b.fillStyle=q;b.fillRect(0,0,W,W);b.restore();
+    g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(brillo,0,0);g.restore();
+    const h=g.createConicGradient(ang-Math.PI/2,C,C);h.addColorStop(0,'#3fe85600');h.addColorStop(.86,'#3fe85600');h.addColorStop(1,'#3fe85638');g.fillStyle=h;g.beginPath();g.arc(C,C,R,0,7);g.fill();
+    g.strokeStyle='#3fe856';g.lineWidth=2;g.beginPath();g.moveTo(C,C);g.lineTo(C+Math.sin(ang)*R,C-Math.cos(ang)*R);g.stroke()}
+  g.font="20px 'ADM Pixel'";g.textBaseline='middle';const max=Math.max(1,...ciudades.map(c=>c.v)),ocup=[],nueva=ciudades.reduce((a,c)=>!a||c.ult>a.ult?c:a,null);
+  for(const c of ciudades){const fuera=c.d>ALC;if(fuera){/* más allá del alcance: una muesca en el borde, a su rumbo */const[x,y]=xy(ALC*.965,c.r);c.x=x;c.y=y;c.rad=4;g.save();g.translate(x,y);g.rotate(c.r*RAD);g.fillStyle=c===sel?'#6ff7e0':'#d6ff63';g.beginPath();g.moveTo(0,-7);g.lineTo(6,5);g.lineTo(-6,5);g.fill();g.restore();continue}
+    [c.x,c.y]=xy(c.d,c.r);c.rad=4+Math.sqrt(c.v/max)*(W>560?17:11);let l=1;if(girando){const p=((ang/RAD-c.r)%360+360)%360;l=1-p/360*.5}
+    g.globalAlpha=l;g.fillStyle='#d6ff6333';g.beginPath();g.arc(c.x,c.y,c.rad+4,0,7);g.fill();g.fillStyle='#d6ff63';g.beginPath();g.arc(c.x,c.y,c.rad,0,7);g.fill();g.strokeStyle='#030a04';g.lineWidth=2;g.stroke();g.globalAlpha=1}
+  if(sel){g.strokeStyle='#6ff7e0';g.lineWidth=2;g.setLineDash([7,7]);g.beginPath();g.moveTo(C,C);g.lineTo(sel.x,sel.y);g.stroke();g.setLineDash([]);const q=sel.rad+9;g.beginPath();g.moveTo(sel.x,sel.y-q);g.lineTo(sel.x+q,sel.y);g.lineTo(sel.x,sel.y+q);g.lineTo(sel.x-q,sel.y);g.closePath();g.stroke()}
+  if(nueva&&nueva!==sel&&nueva.d<=ALC){const q=nueva.rad+6;g.strokeStyle='#ff5fd2';g.lineWidth=2;g.strokeRect(nueva.x-q,nueva.y-q,q*2,q*2)}
+  /* nombres: primero el elegido y luego los mayores, mientras quepan sin pisarse */
+  let n=0;const h=W>560?9:0,tope=W>560?9:4;for(const c of ciudades)ocup.push([c.x-c.rad,c.y-c.rad,c.x+c.rad,c.y+c.rad,c].map((v,i)=>i<2?v-h:i<4?v+h:v));
+  for(const c of ciudades){if(n>=tope&&c!==sel)continue;if(c.d>ALC&&c!==sel)continue;const w=g.measureText(c.c.toUpperCase()).width;
+    for(const[x,y,al]of[[c.x+c.rad+12,c.y,'left'],[c.x-c.rad-12,c.y,'right'],[c.x-w/2,c.y-c.rad-20,'left'],[c.x-w/2,c.y+c.rad+20,'left']]){const x0=al==='left'?x:x-w,b=[x0,y-11,x0+w,y+11];if([[x0,y],[x0+w,y]].some(([a,q])=>Math.hypot(a-C,q-C)>R-8)||ocup.some(o=>o[4]!==c&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
+      rotulo(c.c.toUpperCase(),x,y,c===sel?'#6ff7e0':'#d6ff63',al);ocup.push(b);n++;break}}
+}
+function vuelta(t){if(girando&&!document.hidden&&t-ultimo>32){ang=(ang+(Math.min(t-ultimo,100))/9000*Math.PI*2)%(Math.PI*2);ultimo=t;pintaRadar()}requestAnimationFrame(vuelta)}
+function elige(c){sel=c;document.querySelectorAll('#ciudades button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c?.id));if(!c){$('blanco').hidden=true;pintaRadar();return marca2()}$('blanco').hidden=false;$('bn').textContent=c.c;
+  lecturas('bl',[['País',pais(c.p)],['Rumbo',c.d<1?'—':String(Math.round(c.r)%360).padStart(3,'0')+' grados'],['Distancia',nn(Math.round(c.d))+' km'],['Visitantes',nn(c.v)],['Páginas',nn(c.n)],['Última',hace(c.ult)]]);pintaRadar();marca2()}
+
+function pinta(d){
+  PERIODO=d;document.querySelectorAll('#filtro [data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d));
+  const ini=+mas(HOY,1-d),antes=+mas(HOY,1-2*d),vale=x=>PRUEBA||!x.prueba,en=xs=>xs.filter(x=>x.f>=ini&&vale(x)),V=en(D.visitas),U=V.filter(x=>x.u),UA=D.visitas.filter(x=>x.u&&x.f<ini&&x.f>=antes).length,S=en(D.salas),P=en(D.partidas),T=P.filter(x=>x.fin),A=P.filter(x=>x.deja),Q=en(D.tuto),hu=T.filter(x=>x.fin==='huida').length,personas=P.reduce((a,x)=>a+x.g,0),paso=d===90?7:1;
+  const m=new Map;for(const x of V){if(x.la==null)continue;const id=x.p+'/'+x.c;let c=m.get(id);if(!c)m.set(id,c={id,c:x.c,p:x.p,la:x.la,lo:x.lo,...polar(x.la,x.lo),v:0,n:0,ult:0});c.n++;if(x.u)c.v++;if(x.f>c.ult)c.ult=x.f}
+  ciudades=[...m.values()].sort((a,b)=>b.v-a.v);const mx=ciudades[0]?.v||1;
+  $('ciudades').innerHTML=ciudades.slice(0,15).map(c=>`<li><button data-c="${esc(c.id)}"><span>${esc(c.c)}</span><b style="font-weight:400">${nn(c.v)}</b><i style="width:calc((100% - 20px)*${c.v/mx})"></i></button></li>`).join('');
+  const sin=U.filter(x=>x.la==null).length;$('nciu').textContent=!V.length?'Aún no hay visitas.':!ciudades.length?'Cloudflare no está enviando la ciudad.':(ciudades.length>15?`Y ${pl(ciudades.length-15,'ciudad','ciudades')} más. `:'')+(sin?`Sin ciudad: ${nn(sin)}.`:'');$('nciu').hidden=!$('nciu').textContent;
+  $('gente').textContent=nn(U.length);$('dif').textContent=!D.desdeV?'Se mide desde la primera visita':D.desdeV>antes?`Medido desde el ${dm(D.desdeV)}`:UA?`${U.length>=UA?'+':'-'}${pc(Math.abs(U.length-UA),UA)} que los ${d} días de antes`:'Ninguno en el periodo anterior';
+  lecturas('trafico',[['Últimos 5 min',D.conectados],['Páginas vistas',nn(V.length)],['Ciudades',ciudades.length],['Desde móvil',pc(U.filter(x=>x.m).length,U.length)]]);
+  lecturas('juego',[['Partidas',nn(P.length)],['Personas',nn(personas)],['Se terminan',pc(T.length,P.length)],['Salas / 100 visit.',U.length?Math.round(S.filter(x=>x.f>=D.desdeV).length/U.length*100):'—']]);
+  const serie=(xs,a,b)=>{const r=[];for(let i=0;i<d;i+=paso){const x=mas(ini,i),y=Math.min(+mas(x,paso),+mas(HOY,1)),v=xs.filter(q=>q.f>=x&&q.f<y).length;r.push({v,e:dm(x),t:`${paso>1?'Semana del ':''}${dm(x)}: ${pl(v,a,b)}`})}return r};
+  const eje=(id,xs)=>$(id).innerHTML=`<span>${xs[0].e}</span><span>${xs[xs.length>>1].e}</span><span>${paso>1?xs.at(-1).e:'hoy'}</span>`,cada=paso>1?'por semana':'por día';
+  let xs=serie(U,'visitante','visitantes');columnas('visitas',xs);eje('ev',xs);$('tv').textContent='Visitantes '+cada;xs=serie(P,'partida','partidas');columnas('dias',xs);eje('ep',xs);$('tp').textContent='Partidas '+cada;
+  barras('paginas',cuenta(V,'r').map(([r,v])=>[RUTA[r]||r,v]),V.length);barras('origen',cuenta(U.map(x=>({de:x.de||'Directo'})),'de').slice(0,6),U.length);barras('paises',cuenta(U,'p').slice(0,6).map(([p,v])=>[pais(p),v]),U.length);
+  const H=Array(24).fill(0);for(const x of U)H[new Date(x.f).getHours()]++;columnas('horas',H.map((v,h)=>({v,t:`${h} h: ${pl(v,'visitante','visitantes')}`})));
+  $('cifras').innerHTML=[[P.length,'partidas'],[personas,'personas'],[S.length,'salas creadas'],[pc(T.length,P.length),'se terminan'],[pc(hu,T.length),'acaban en huida']].map(([v,t])=>`<div><b>${typeof v==='number'?nn(v):v}</b><span>${t}</span></div>`).join('');
+  barras('embudo',[['Sala creada',S.length],['Entra alguien',S.filter(x=>x.entra).length],['Empieza',S.filter(x=>x.empieza).length],['Termina',S.filter(x=>x.termina).length]],S.length);$('nemb').textContent=A.length?`${pl(A.length,'partida','partidas')} a medias.`:'Ninguna a medias.';
+  barras('finales',Object.entries(FIN).map(([k,t])=>[t,T.filter(x=>x.fin===k).length]),T.length);const F=A.filter(x=>FASE[x.deja]);barras('fases',FASES.map(t=>[t,F.filter(x=>FASE[x.deja]===t).length]),F.length);
+  columnas('grupo',[1,2,3,4,5,6].map(n=>{const v=P.filter(x=>x.g===n).length;return{v,t:`${pl(n,'persona','personas')}: ${pl(v,'partida','partidas')}`}}),true);$('eg').innerHTML=[1,2,3,4,5,6].map(n=>`<span style="flex:1;text-align:center">${n}</span>`).join('');
+  barras('mapas',cuenta(P,'mapa').map(([k,v])=>[MAPA[k]||k,v]),P.length);const em=Q.filter(x=>!x.ok).length;barras('tuto',[['Lo empiezan',em],['Lo acaban',Q.length-em]],em);
+  $('ultimas').innerHTML=!P.length?'<p class="s">Todavía no hay partidas en este periodo.</p>':`<table><tr><th>Cuándo</th><th>Resultado</th><th class="n">Personas</th><th class="n">Noches</th><th class="n">Bots</th><th class="n">Escapan</th><th class="n">Minutos</th><th>Mapa</th></tr>${P.slice(-8).reverse().map(x=>`<tr><td>${hace(x.f)}</td><td>${x.fin?FIN[x.fin]:'A medias'}</td><td class="n">${x.g}</td><td class="n">${x.noches??'—'}</td><td class="n">${x.n-x.g}</td><td class="n">${x.esc??'—'}</td><td class="n">${x.min??'—'}</td><td>${esc(MAPA[x.mapa]||x.mapa)}</td></tr>`).join('')}</table>`;
+  cv.setAttribute('aria-label',!ciudades.length?'Radar sin ciudades todavía':'Ciudades con más visitantes: '+ciudades.slice(0,5).map(c=>`${c.c} ${c.v}`).join(', '));
+  E={d,ini,antes,V,U,UA,S,P,T,A,Q,hu,personas,H,serie};pinta2();
+  elige(ciudades.find(c=>c.id===sel?.id)||ciudades[1]||ciudades[0]||null);
+}
+function alcance(r){ALC=r;document.querySelectorAll('#alcance button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r));prepara()}
+$('filtro').onclick=e=>{const b=e.target.closest('button');if(!b||!D||b.dataset.tema)return;if(b.id==='prueba'){PRUEBA=!PRUEBA;b.setAttribute('aria-pressed',PRUEBA);pinta(PERIODO)}else pinta(+b.dataset.d)};$('alcance').onclick=e=>{const b=e.target.closest('button');if(b)alcance(+b.dataset.r)};
+$('ciudades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=ciudades.find(c=>c.id===b.dataset.c);if(c.d>ALC)alcance([800,2500,12000].find(r=>r>=c.d)||12000);elige(c)};
+$('barrido').onclick=()=>{girando=!girando;$('barrido').setAttribute('aria-pressed',girando);pintaRadar()};$('barrido').setAttribute('aria-pressed',girando);
+$('costa').onclick=()=>{conCosta=!conCosta;$('costa').setAttribute('aria-pressed',conCosta);prepara()};
+const cerca=e=>{const q=cv.getBoundingClientRect(),x=e.clientX-q.x,y=e.clientY-q.y;return{x,y,c:ciudades.map(c=>({c,l:Math.hypot(c.x-x,c.y-y)-c.rad})).filter(o=>o.l<14).sort((a,b)=>a.l-b.l)[0]?.c}};
+cv.onclick=e=>{const{c}=cerca(e);if(c)elige(c)};
+const tip=$('tip'),pon=(t,x,y)=>{tip.textContent=t;tip.hidden=false;tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,x-tip.offsetWidth/2))+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-10)+'px'};
+cv.onpointermove=e=>{const{x,y,c}=cerca(e),d=Math.hypot(x-C,y-C)/R*ALC,r=(Math.atan2(x-C,C-y)/RAD+360)%360;$('cursor').innerHTML=d<=ALC?`${nn(Math.round(d))} km<br>${String(Math.round(r)%360).padStart(3,'0')} grados`:'';if(c)pon(`${c.c}: ${pl(c.v,'visitante','visitantes')}`,e.clientX,e.clientY);else tip.hidden=true};cv.onpointerleave=()=>{tip.hidden=true;$('cursor').textContent=''};
+const ver=e=>{if(e.target===cv)return;const c=e.target.closest?.('.col');if(!c)return tip.hidden=true;const q=c.getBoundingClientRect();pon(c.dataset.t,q.x+q.width/2,q.y+q.height-(c.querySelector('i').offsetHeight))};
 for(const t of['pointerover','focusin','click'])document.addEventListener(t,ver);addEventListener('scroll',()=>tip.hidden=true,{passive:true});
-function reparte(){const v=x=>PRUEBA||!x.prueba;salas=DATOS.salas.filter(v);partidas=DATOS.partidas.filter(v);tuto=DATOS.tuto;$('prueba').hidden=!DATOS.salas.some(x=>x.prueba);pinta(PERIODO)}
-async function carga(){try{const r=await fetch('datos');if(!r.ok)throw 0;DATOS=await r.json();HOY=new Date(DATOS.ahora);HOY.setHours(0,0,0,0);reparte();
-  $('aviso').textContent=DATOS.fallo?'No se está guardando: '+DATOS.fallo:'Desde el '+new Date(DATOS.desde||DATOS.ahora).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})}
-  catch{$('aviso').textContent='El servidor no responde'}}
-carga();setInterval(()=>{if(!document.hidden)carga()},60000);
+async function carga(){try{const r=await fetch('datos');if(!r.ok)throw 0;D=await r.json();HOY=new Date(D.ahora);HOY.setHours(0,0,0,0);$('prueba2').hidden=$('prueba').hidden=!D.salas.some(x=>x.prueba);
+  const a=$('aviso');a.classList.toggle('mal',!!D.fallo);a.textContent=D.fallo?'No se está guardando: '+D.fallo:'Al día: '+new Date(D.ahora).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});pinta(PERIODO)}
+  catch(e){console.error(e);$('aviso').classList.add('mal');$('aviso2').textContent=$('aviso').textContent='El servidor no responde'}}
+/* ---------- tema 2, consola: los mismos números, apretados en una pantalla ---------- */
+let E=null,T2=false,zona=0,MW=0,MH=0,ultimo2=0,fase2=0;const mu=$('mundo'),m2=mu.getContext('2d'),base=capa(),halo=[capa(),capa()];let CRT=true;try{CRT=localStorage['adm-crt']!=='0'}catch{}
+const ZONAS=[[-19,5,27,44.5],[-24,36,33,64],[-170,180,-56,76]],quieto=matchMedia('(prefers-reduced-motion:reduce)').matches;let px=()=>[0,0];
+const edad=f=>D.ahora-f<DIA?'#46ff7d':D.ahora-f<7*DIA?'#ffd23d':'#ff5136',corto=f=>{const m=Math.max(0,Math.round((D.ahora-f)/6e4));return m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
+function preparaMapa(){
+  MW=mu.clientWidth;MH=mu.clientHeight;if(!MW||!MH)return;const k=Math.min(2,devicePixelRatio||1);for(const c of[mu,base]){c.width=MW*k;c.height=MH*k;c.getContext('2d').setTransform(k,0,0,k,0,0)}
+  const[a,b,c,d]=ZONAS[zona],co=zona===2?.85:Math.cos((c+d)/2*RAD),e=Math.min(MW/(b-a),MH*co/(d-c)),x0=(a+b)/2,y0=(c+d)/2;px=(la,lo)=>[MW/2+(lo-x0)*e,MH/2-(la-y0)*e/co];
+  /* la tierra, en puntos: se rellena aparte y se mira qué puntos de la trama caen dentro */
+  const t=capa();t.width=MW;t.height=MH;const q=t.getContext('2d',{willReadFrequently:true}),f=base.getContext('2d');q.beginPath();for(const L of COSTA){for(let i=0;i<L.length;i+=2){const[x,y]=px(L[i+1]/100,L[i]/100);i?q.lineTo(x,y):q.moveTo(x,y)}q.closePath()}q.fill('evenodd');
+  const s=q.getImageData(0,0,MW,MH).data;f.fillStyle='#02030c';f.fillRect(0,0,MW,MH);f.fillStyle='#2a48e8';for(let y=2;y<MH;y+=4)for(let x=2;x<MW;x+=4)if(s[(y*MW+x)*4+3]>127)f.fillRect(x,y,2,2);
+  const paso=[2,5,20][zona];f.lineWidth=1;f.font='11px Consolas,monospace';f.textBaseline='bottom';for(let o=-180;o<=180;o+=paso){const x=Math.round(px(0,o)[0])+.5;if(x<0||x>MW)continue;f.strokeStyle=o%(paso*2)?'#1b3f8a66':'#3f8fe899';f.beginPath();f.moveTo(x,0);f.lineTo(x,MH);f.stroke()}
+  for(let l=-80;l<=80;l+=paso){const y=Math.round(px(l,0)[1])+.5;if(y<12||y>MH)continue;f.strokeStyle=l%(paso*2)?'#1b3f8a66':'#3f8fe899';f.beginPath();f.moveTo(0,y);f.lineTo(MW,y);f.stroke();if(!(l%(paso*2))&&y<MH-24){f.fillStyle='#6fb4ff';f.fillText(Math.abs(l)+(l<0?'S':'N'),3,y-1)}}
+  const[x,y]=px(O.la,O.lo);f.strokeStyle='#ff3b30';f.beginPath();f.moveTo(x,0);f.lineTo(x,MH);f.moveTo(0,y);f.lineTo(MW,y);f.stroke();pintaMapa();
+}
+function pintaMapa(){
+  if(!MW||!MH||!T2)return;const k=mu.width/MW;m2.setTransform(1,0,0,1,0,0);m2.drawImage(base,0,0);m2.setTransform(k,0,0,k,0,0);const[X,Y]=px(O.la,O.lo),max=Math.max(1,...ciudades.map(c=>c.v));
+  ciudades.forEach((c,i)=>{[c.mx,c.my]=px(c.la,c.lo);const l=Math.hypot(c.mx-X,c.my-Y);if(l<3)return;const qx=(c.mx+X)/2,qy=(c.my+Y)/2-l*.42;
+    m2.strokeStyle=c===sel?'#86f0ea':'#fff';m2.globalAlpha=c===sel?1:.3+.55*Math.sqrt(c.v/max);m2.lineWidth=c===sel?2:1;m2.beginPath();m2.moveTo(c.mx,c.my);m2.quadraticCurveTo(qx,qy,X,Y);m2.stroke();m2.globalAlpha=1;
+    if(!quieto){const t=(fase2+i*.37)%1,u=1-t;m2.fillStyle='#fff';m2.fillRect(u*u*c.mx+2*u*t*qx+t*t*X-1.5,u*u*c.my+2*u*t*qy+t*t*Y-1.5,3,3)}});
+  for(const c of ciudades){const r=c.mr=2.5+Math.sqrt(c.v/max)*5;m2.strokeStyle=edad(c.ult);m2.lineWidth=2;m2.beginPath();m2.arc(c.mx,c.my,r,0,7);m2.stroke();if(c===sel){m2.strokeStyle='#86f0ea';m2.lineWidth=1;m2.strokeRect(c.mx-r-4,c.my-r-4,2*r+8,2*r+8)}}
+  /* rótulos de control aéreo: nombre, visitantes y distancia, mientras quepan */
+  m2.font='12px Consolas,monospace';m2.textBaseline='top';const oc=ciudades.map(c=>[c.mx-c.mr,c.my-c.mr,c.mx+c.mr,c.my+c.mr,c]);oc.push(innerWidth<700?[0,MH-46,MW,MH]:[MW-190,0,MW,30],[0,MH-24,190,MH]);let n=0;
+  for(const c of sel?[sel,...ciudades.filter(c=>c!==sel)]:ciudades){if(n>=(MW>560?14:6))break;if(c.mx<0||c.mx>MW||c.my<0||c.my>MH)continue;const a=c.c.toUpperCase(),b=`${c.v}V ${Math.round(c.d)}KM`,w=Math.max(m2.measureText(a).width,m2.measureText(b).width);
+    for(const[x,y]of[[c.mx+c.mr+7,c.my-26],[c.mx+c.mr+7,c.my+3],[c.mx-c.mr-7-w,c.my-26],[c.mx-c.mr-7-w,c.my+3]]){const q=[x-2,y,x+w+2,y+25];if(q[0]<0||q[2]>MW||q[1]<0||q[3]>MH||oc.some(o=>o[4]!==c&&q[0]<o[2]&&q[2]>o[0]&&q[1]<o[3]&&q[3]>o[1]))continue;
+      m2.fillStyle='#02030ccc';m2.fillRect(q[0],q[1],w+4,25);m2.fillStyle=c===sel?'#86f0ea':'#ffd23d';m2.fillText(a,x,y);m2.fillStyle=c===sel?'#86f0ea':'#d99bff';m2.fillText(b,x,y+12);oc.push(q);n++;break}}
+  /* resplandor barato: el mapa se encoge dos veces, se suaviza al ampliarlo y se suma encima */
+  if(CRT){m2.save();m2.setTransform(1,0,0,1,0,0);let de=mu;halo.forEach((h,i)=>{const w=Math.ceil(MW/[3,9][i]),a=Math.ceil(MH/[3,9][i]);if(h.width!==w||h.height!==a){h.width=w;h.height=a}const q=h.getContext('2d');q.globalCompositeOperation='copy';q.imageSmoothingQuality='high';q.drawImage(de,0,0,w,a);de=h});
+    m2.globalCompositeOperation='lighter';m2.imageSmoothingQuality='high';halo.forEach((h,i)=>{m2.globalAlpha=[.45,.6][i];m2.drawImage(h,0,0,mu.width,mu.height)});m2.restore()}
+}
+function ponCRT(v){CRT=v;document.body.classList.toggle('crt',v);$('crt').setAttribute('aria-pressed',v);try{localStorage['adm-crt']=v?1:0}catch{}pintaMapa()}$('crt').onclick=()=>ponCRT(!CRT);
+function pinta2(){
+  if(!T2||!E)return;const{d,ini,antes,V,U,UA,S,P,T,A,Q,hu,personas,H,serie}=E,kv=xs=>`<div class="kv">${xs.map(([a,b,m])=>`<p${m?' class="m"':''}><span>${a}</span>${esc(b)}</p>`).join('')}</div>`,em=Q.filter(x=>!x.ok).length,sin=U.filter(x=>x.la==null).length;
+  document.querySelectorAll('#filtro2 [data-d]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d));
+  const a=$('aviso2');a.textContent=D.fallo?'No se está guardando: '+D.fallo:`alguiendebemorir.com · ${new Date(D.ahora).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}${D.desdeV>antes?' · medido desde el '+dm(D.desdeV):''}`;
+  $('tel').innerHTML=`<div><h2>Visitantes<span>${d} d</span></h2><p class="g">${nn(U.length)}</p></div>`+kv([['Cambio',D.desdeV&&D.desdeV<=antes&&UA?(U.length>=UA?'+':'-')+pc(Math.abs(U.length-UA),UA):'—',1],['Ahora, 5 min',D.conectados??'—',1],['Páginas',nn(V.length)],['Pág./visit.',U.length?(V.length/U.length).toFixed(1).replace('.',','):'—'],['Móvil',pc(U.filter(x=>x.m).length,U.length)],['Ciudades',ciudades.length],['Sin ciudad',nn(sin)]])
+    +`<div><h2>Juego</h2>${kv([['Salas',nn(S.length)],['Salas/100 v.',U.length?Math.round(S.filter(x=>x.f>=D.desdeV).length/U.length*100):'—'],['Partidas',nn(P.length)],['Personas',nn(personas)],['Terminan',pc(T.length,P.length)],['Huida (máx. 65)',pc(hu,T.length)],['A medias',nn(A.length)]])}</div><div><h2>Tutorial</h2>${kv([['Empiezan',nn(em)],['Acaban',nn(Q.length-em)+' · '+pc(Q.length-em,em)]])}</div><p class="est${D.fallo?' no':''}">${D.fallo?'Sin guardar':'Guardando'}</p>`;
+  $('lista').innerHTML=ciudades.length?`<table><tr><th>Ciudad</th><th>País</th><th class="n">Vis</th><th class="n">Pág</th><th class="n">%</th><th class="n">Km</th><th class="n">Rum</th><th class="n">Últ</th></tr>${ciudades.map(c=>`<tr data-c="${esc(c.id)}"><td><button>${esc(c.c)}</button></td><td>${esc(c.p)}</td><td class="n">${nn(c.v)}</td><td class="n">${nn(c.n)}</td><td class="n">${U.length?Math.round(c.v/U.length*100):0}</td><td class="n">${nn(Math.round(c.d))}</td><td class="n">${c.d<1?'—':String(Math.round(c.r)%360).padStart(3,'0')}</td><td class="n">${corto(c.ult)}</td></tr>`).join('')}</table>`:`<p>${V.length?'Cloudflare no está enviando la ciudad.':'Aún no hay visitas.'}</p>`;
+  const caja=(k,t,h,x='')=>`<section class="p ${k}"><h2>${t}<span>${x}</span></h2>${h}</section>`,li=(xs,de,c)=>{const m=Math.max(1,...xs.map(x=>x[1]));return xs.slice(0,6).map(([t,v])=>`<div class="l"${c?` style="--c:var(--${c})"`:''}><span title="${esc(t)}">${esc(t)}</span><i style="width:${v/m*100}%"></i><b>${nn(v)}</b><small>${pc(v,de)}</small></div>`).join('')||'<p>Sin datos</p>'};
+  const co=(xs,k='',c='a')=>{const m=Math.max(1,...xs.map(x=>x.v));return`<div class="co ${k}" style="--c:var(--${c})">${xs.map(x=>`<button class="col" tabindex="-1" data-t="${x.t}" aria-label="${x.t}"><i style="height:${x.v/m*100}%"></i></button>`).join('')}</div>`},tope=xs=>Math.max(0,...xs.map(x=>x.v));
+  const v=serie(U,'visitante','visitantes'),p=serie(P,'partida','partidas'),F=A.filter(x=>FASE[x.deja]),hs=H.map((v,h)=>({v,t:`${h} h: ${pl(v,'visitante','visitantes')}`}));
+  $('baja').innerHTML=caja('k4 m2',`Visitantes ▲ partidas ▼`,co(v,'me')+co(p,'me ab','ve')+`<div class="ej"><span>${v[0].e}</span><span>${v[v.length>>1].e}</span><span>${d===90?v.at(-1).e:'hoy'}</span></div>`,`máx. ${tope(v)} / ${tope(p)} ${d===90?'por semana':'al día'}`)
+    +caja('k2 m2','Hora de entrada',co(hs)+'<div class="ej"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>','máx. '+tope(hs))
+    +caja('k2 m2','Páginas',li(cuenta(V,'r').map(([r,v])=>[RUTA[r]||r,v]),V.length))+caja('k2 m2','Origen',li(cuenta(U.map(x=>({de:x.de||'Directo'})),'de'),U.length))+caja('k2 m2','Países',li(cuenta(U,'p').map(([p,v])=>[pais(p),v]),U.length))
+    +caja('k2 m2','Embudo',li([['Sala creada',S.length],['Entra alguien',S.filter(x=>x.entra).length],['Empieza',S.filter(x=>x.empieza).length],['Termina',S.filter(x=>x.termina).length]],S.length,'ve'))
+    +caja('k2 m2','Finales',li(Object.entries(FIN).map(([k,t])=>[t,T.filter(x=>x.fin===k).length]),T.length,'ve'))+caja('k2 m2','Abandono',li(FASES.map(t=>[t,F.filter(x=>FASE[x.deja]===t).length]),F.length,'r'))
+    +caja('k2 m2','Mapa y grupo',li(cuenta(P,'mapa').slice(0,3).map(([k,v])=>[MAPA[k]||k,v]),P.length,'ci')+`<table><tr><th>Pers.</th>${[1,2,3,4,5,6].map(n=>`<th class="n">${n}</th>`).join('')}</tr><tr><td>Part.</td>${[1,2,3,4,5,6].map(n=>`<td class="n">${P.filter(x=>x.g===n).length}</td>`).join('')}</tr></table>`)
+    +caja('k4 m2','Últimas partidas',P.length?`<table><tr><th>Hace</th><th>Final</th><th class="n">Per</th><th class="n">Bot</th><th class="n">Noc</th><th class="n">Esc</th><th class="n">Min</th><th>Mapa</th></tr>${P.slice(-5).reverse().map(x=>`<tr><td>${corto(x.f)}</td><td>${x.fin?FIN[x.fin]:'A medias'}</td><td class="n">${x.g}</td><td class="n">${x.n-x.g}</td><td class="n">${x.noches??'—'}</td><td class="n">${x.esc??'—'}</td><td class="n">${x.min??'—'}</td><td>${esc(MAPA[x.mapa]||x.mapa)}</td></tr>`).join('')}</table>`:'<p>Todavía no hay partidas.</p>');
+  mu.setAttribute('aria-label',cv.getAttribute('aria-label').replace('Radar','Mapa'));marca2();
+}
+function marca2(){document.querySelectorAll('#lista tr[data-c]').forEach(t=>t.classList.toggle('si',t.dataset.c===sel?.id));pintaMapa()}
+function ponZona(z){zona=z;document.querySelectorAll('#vista button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===z));preparaMapa()}
+function tema(n){T2=n===2;document.body.classList.toggle('dos2',T2);try{localStorage['adm-tema']=n}catch{}scrollTo(0,0);if(T2){pinta2();preparaMapa()}else prepara()}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-tema]');if(b)tema(+b.dataset.tema)});
+$('filtro2').onclick=e=>{const b=e.target.closest('button');if(!b||!D)return;if(b.id==='prueba2'){$('prueba').click();b.setAttribute('aria-pressed',PRUEBA)}else pinta(+b.dataset.d)};
+$('vista').onclick=e=>{const b=e.target.closest('button');if(b)ponZona(+b.dataset.z)};
+$('lista').onclick=e=>{const c=ciudades.find(c=>c.id===e.target.closest('tr')?.dataset.c);if(!c)return;const dentro=z=>{const[a,b,s,n]=ZONAS[z];return c.lo>=a&&c.lo<=b&&c.la>=s&&c.la<=n};if(!dentro(zona))ponZona([0,1,2].find(dentro)??2);elige(c)};
+const cerca2=e=>{const q=mu.getBoundingClientRect(),x=e.clientX-q.x,y=e.clientY-q.y;return ciudades.map(c=>({c,l:Math.hypot(c.mx-x,c.my-y)-c.mr})).filter(o=>o.l<12).sort((a,b)=>a.l-b.l)[0]?.c};
+mu.onclick=e=>{const c=cerca2(e);if(c)elige(c)};mu.onpointermove=e=>{const c=cerca2(e);if(c)pon(`${c.c}: ${pl(c.v,'visitante','visitantes')}`,e.clientX,e.clientY);else tip.hidden=true};mu.onpointerleave=()=>tip.hidden=true;
+function vuelta2(t){if(T2&&!quieto&&!document.hidden&&t-ultimo2>50){fase2=(fase2+Math.min(t-ultimo2,100)/4000)%1;ultimo2=t;pintaMapa()}requestAnimationFrame(vuelta2)}
+document.fonts.load("20px 'ADM Pixel'").finally(async()=>{alcance(800);ponZona(0);ponCRT(CRT);let n=1;try{n=+(new URLSearchParams(location.search).get('tema')||localStorage['adm-tema'])}catch{}if(n===2)tema(2);await carga();setInterval(()=>{if(!document.hidden)carga()},60000);new ResizeObserver(()=>{if(cv.clientWidth!==W)prepara()}).observe(cv);new ResizeObserver(()=>{if(mu.clientWidth!==MW||mu.clientHeight!==MH)preparaMapa()}).observe(mu);requestAnimationFrame(vuelta2);requestAnimationFrame(vuelta)});
 </script></body></html>

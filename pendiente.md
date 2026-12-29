@@ -41,8 +41,9 @@ Al crear partida se podrá elegir: **en local** (la sala en tu móvil o PC, por 
 
 Para saber si la gente juega. Maqueta aprobada por Jorge el 24-12-2026: `prototipos/estadisticas/panel.html` (datos inventados). **En la Pi desde el 24-12-2026; falta abrirlo a Tailscale** (paso 2 del panel en `pi/LEEME.md`).
 
-- **Qué se guarda**: salas creadas y si entra alguien; partidas empezadas (personas, bots, mapa, oficios); terminadas (resultado, noches, duración, cuántas personas escapan y cuántas ganan según su objetivo); abandonadas (noche y fase); tutorial empezado y acabado.
-- **Privacidad**: solo números. Ni nombres, ni IP, ni nada que identifique a nadie, así que las personas se cuentan con repetidas.
+- **Radar de visitas** (diseño aprobado por Jorge el 27-12-2026, `prototipos/estadisticas/radar.html`): el panel pasa a estilo radar CRT y suma el tráfico de la web con la ciudad de cada visita. **Publicado en la Pi el 27-12-2026** con `Actualizar la Pi.cmd`; los archivos de antes están en la Pi, en `anterior-2026-12-27-radar`. La ciudad depende de «Add visitor location headers» en Cloudflare (`pi/LEEME.md`). **Segundo tema, «Consola»** (29-12-2026, en `estadisticas.html`): todo en una pantalla, según una referencia de Jorge; con filtro CRT que se puede quitar; publicado en la Pi el 29-12-2026.
+- **Qué se guarda**: visitas (página, ciudad aproximada, origen, móvil o no); salas creadas y si entra alguien; partidas empezadas (personas, bots, mapa, oficios); terminadas (resultado, noches, duración, cuántas personas escapan y cuántas ganan según su objetivo); abandonadas (noche y fase); tutorial empezado y acabado.
+- **Privacidad**: números y, desde el radar, la ciudad de cada visita (decidido por Jorge el 27-12-2026). Ni nombres, ni IP, ni nada que identifique a nadie, así que las personas se cuentan con repetidas.
 - **Dónde**: en la Pi, en un puerto aparte del juego y abierto solo por Tailscale (decidido por Jorge). El túnel de Cloudflare no debe llegar a él; comprobarlo desde fuera.
 - **Datos**: un archivo pequeño en la Pi que sobreviva a las actualizaciones (el contenedor es de solo lectura: hace falta un volumen) y que entre en las copias de seguridad. Las partidas de prueba, marcadas aparte.
 - **Límites**: solo cuenta las partidas en red, desde el día en que se instale.
