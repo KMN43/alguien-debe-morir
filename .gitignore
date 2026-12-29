@@ -47,3 +47,7 @@ juego/web/mapa-*.webp
 juego/web/mapa-*.bin
 juego/web/mapa-*.json
 prototipos/belico/explosiones/datos/
+
+# Ciudad del Catastro: zona real, solo en local (se regenera con ciudad.py)
+prototipos/belico/ciudad/fuentes/
+prototipos/belico/ciudad/datos/

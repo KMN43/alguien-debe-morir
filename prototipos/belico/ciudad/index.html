@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ciudad · volumen</title><meta name="theme-color" content="#231a16"><link rel="icon" href="data:,">
+<script src="/juego/fuente.js"></script>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#231a16;overscroll-behavior:none}
+body{color:#f2e7cc;font:20px/24px 'ADM Pixel',monospace;-webkit-font-smoothing:none;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
+#variantes{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:6px}
+#mandos{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:6px}
+button{font:inherit;color:inherit;height:48px;padding:0 14px;border:0;background:#231a16;box-shadow:inset 0 0 0 2px #e6d6b0;cursor:pointer}button:hover{background:#3b2d25}button[aria-pressed=true]{background:#e0ae3c;color:#231a16;box-shadow:none}:focus-visible{outline:2px solid #e0ae3c;outline-offset:3px}
+@media(max-width:640px){#mandos{top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:auto;left:10px}}
+#pie{position:absolute;left:0;bottom:0;padding:4px 10px;background:#231a16;font-size:16px;line-height:20px}
+</style></head><body>
+<canvas aria-label="Volúmenes de la avenida Compromiso de Caspe"></canvas>
+<div id="variantes" role="group" aria-label="Fachadas"><button data-variante="plana">Plana</button><button data-variante="relieve">Relieve</button><button data-variante="gastada">Gastada</button></div>
+<div id="mandos"><button id="manzana">Manzana</button><button id="dron">Dron</button><button id="planta">Planta</button></div>
+<div id="pie">Cargando…</div>
+<script type="module" src="visor.js"></script>
+</body></html>

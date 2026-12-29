@@ -1,0 +1,27 @@
+// Capturas con el procesador (SwiftShader), nunca con la gráfica. Con el servidor 8840 en marcha:
+// node ver-sin-grafica.mjs '{"inclina":42}' '{"inclina":90,"giro":0}'   (y "fachada":"plana", "relieve" o "gastada") -> imprime la carpeta con 0.png, 1.png...
+import { spawn } from 'node:child_process'; import { writeFileSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os';
+const vistas = process.argv.slice(2), S = tmpdir().replaceAll('\\', '/') + '/adm-ver-ciudad', puerto = 9377, d = ms => new Promise(r => setTimeout(r, ms)); mkdirSync(S, { recursive: true });
+const p = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing', '--no-first-run', '--incognito', '--disk-cache-size=1', `--user-data-dir=${S}/chrome`, `--remote-debugging-port=${puerto}`, '--window-size=2000,1300', 'about:blank'], { stdio: 'ignore' });
+let ws, n = 0, roto = 0; const espera = new Map(), fin = c => { try { ws.send(JSON.stringify({ id: 9999, method: 'Browser.close' })); } catch {} setTimeout(() => { p.kill(); process.exit(c); }, 700); }; setTimeout(() => { console.log('TIEMPO'); fin(2); }, 55000);
+let t; for (let i = 0; i < 50 && !t; i++) { await d(200); try { t = (await (await fetch(`http://127.0.0.1:${puerto}/json`)).json()).find(x => x.type === 'page'); } catch {} }
+ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
+ws.onmessage = m => { const o = JSON.parse(m.data); if (o.id) espera.get(o.id)?.(o); else if (o.method === 'Runtime.exceptionThrown') { roto = 1; console.log('ERROR', o.params.exceptionDetails.exception?.description?.slice(0, 400)); } else if (o.method === 'Log.entryAdded' && o.params.entry.level === 'error') console.log(o.params.entry.text, o.params.entry.url); };
+const pide = (method, params = {}) => new Promise(r => { espera.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); }), ev = async e => { const r = (await pide('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; return r.exceptionDetails ? 'FALLO ' + r.exceptionDetails.exception?.description : r.result.value; };
+const R = String(await ev(`(()=>{const g=document.createElement('canvas').getContext('webgl2');return g?g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL):'sin webgl'})()`)); console.log(R); if (!/SwiftShader/.test(R)) { fin(3); await d(5000); }
+await pide('Runtime.enable'); await pide('Log.enable'); await pide('Page.enable'); await pide('Page.navigate', { url: 'http://localhost:8840/prototipos/belico/ciudad/index.html' });
+for (let i = 0; i < 100 && !roto && await ev('!!window.ciudad') !== true; i++) await d(200); if (roto) { fin(1); await d(5000); } console.log(await ev(`document.querySelector('#pie').textContent`));
+// los mandos: arrastrar mueve, Mayús gira e inclina, la rueda acerca y los botones cambian de vista
+console.log('mandos', await ev(`(()=>{const c=document.querySelector('canvas'),v=ciudad.v,a={...v},P=(t,x,y,o={})=>c.dispatchEvent(new PointerEvent(t,{pointerId:1,clientX:x,clientY:y,buttons:1,bubbles:true,...o}));c.setPointerCapture=()=>{};
+P('pointerdown',500,400);P('pointermove',560,430);P('pointerup',560,430);const m=v.x!==a.x&&v.y!==a.y&&v.giro===a.giro;
+P('pointerdown',500,400);P('pointermove',560,430,{shiftKey:true});P('pointerup',560,430);const g=v.giro>a.giro&&v.inclina>a.inclina;
+c.dispatchEvent(new WheelEvent('wheel',{deltaY:-200,cancelable:true}));const z=v.lejos<a.lejos;document.querySelector('#planta').click();const p=v.inclina===90&&v.giro===0;document.querySelector('#dron').click();const q=v.inclina===a.inclina;Object.assign(v,a);return JSON.stringify({mover:m,girar:g,acercar:z,planta:p,dron:q})})()`));
+// el reparto: cruzar la zona moviéndose cuadro a cuadro acaba con las mismas manzanas vestidas de cerca que llegar de golpe
+console.log('reparto', await ev(`(async()=>{const a=ciudad.armario,c=document.querySelector('canvas'),guarda={...ciudad.v};if(!a)return'sin fachadas';const cerca=()=>a.lista.filter(m=>m.puesta===a.variante()).map(m=>m.q).sort().join();ciudad.mira({x:-600,y:0,lejos:150});
+const pasos=[];let real=a.ajusta;a.ajusta=(...q)=>{const t=performance.now(),r=real(...q);pasos.push(performance.now()-t);return r};const cuadro=()=>new Promise(r=>requestAnimationFrame(r));
+for(let x=-600;x<=500;x+=100){ciudad.v.x=x;c.dispatchEvent(new WheelEvent('wheel',{deltaY:0,cancelable:true}));await cuadro();}
+for(let i=0;i<120;i++){const n=pasos.length;await cuadro();await cuadro();if(pasos.length===n)break;}
+const suelto=cerca(),n=pasos.length,peor=Math.max(...pasos);a.ajusta=real;const megas=a.info().megas;ciudad.mira({});const golpe=cerca();Object.assign(ciudad.v,guarda);
+const S=suelto.split(','),G=golpe.split(',');return JSON.stringify({cuadros:n,peorMs:Math.round(peor),cerca:S.length,distintas:S.filter(q=>!G.includes(q)).length+G.filter(q=>!S.includes(q)).length,megas})})()`));
+for (let i = 0; i < vistas.length; i++) { const h = Date.now(), tri = await ev(`(({fachada,...o})=>{if(fachada)ciudad.viste(fachada);return JSON.stringify(ciudad.mira(o))})(${vistas[i]})`), f = String(await ev('ciudad.foto()')); if (f.startsWith('data:')) writeFileSync(`${S}/${i}.png`, Buffer.from(f.split(',')[1], 'base64')); console.log(i, tri, Date.now() - h, 'ms', f.length); }
+console.log(S); fin(0);
