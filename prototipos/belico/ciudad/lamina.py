@@ -4,6 +4,7 @@ python lamina.py danos: los aspectos de daño, con los mismos impactos, en la 80
 python lamina.py marcas: balas, metralla e incendio, antes y después -> datos/lamina-marcas.png.
 python lamina.py derribo: esferas restadas y edificio hundido -> datos/lamina-derribo.png.
 python lamina.py armas: la misma fachada con seis armas -> datos/lamina-armas.png.
+python lamina.py explosiones: un disparo de carro y un derrumbe, paso a paso -> datos/lamina-explosiones.png.
 python lamina.py miniatura: tres intensidades del aspecto de maqueta -> datos/lamina-miniatura.png.
 python lamina.py danada: la zona dañada por semilla -> datos/lamina-danada.png."""
 import json, os, subprocess, sys, tempfile
@@ -32,6 +33,13 @@ if sys.argv[1:] == ['armas']:
     M = 10; w = 648; h = 675; o = Image.new('RGB', (3 * w + 4 * M, 2 * (h + 46) + 40), '#231a16'); d = ImageDraw.Draw(o)
     for k, (_, t) in enumerate(A): x = M + k % 3 * (w + M); y = k // 3 * (h + 46); d.text((x, y + 6), t, font=f(26), fill='#e0ae3c'); o.paste(Image.open(os.path.join(D, f'{k}.png')).convert('RGB').crop((560, 30, 992, 480)).resize((w, h), Image.NEAREST), (x, y + 42))
     d.text((M, o.height - 28), FUENTE + ' · daños inventados', font=f(16), fill='#b9a98c'); o.save(os.path.join(AQUI, 'datos', 'lamina-armas.png')); print(o.size); sys.exit()
+if sys.argv[1:] == ['explosiones']:
+    P, Q = dict(x=120, y=112, lejos=100, giro=-112, inclina=38, danos=None), dict(x=84, y=78, lejos=60, giro=-12, inclina=46, danos=dict(esferas=[[92, 74, 2, 3.2]]))
+    A = [('Carro, explosivo: sale (0,03 s)', dict(P, mini='a', fachada='relieve', tiros=[[.4, .33, 'carroHE']], en=.03)), ('0,25 s: impacto, y polvo en la boca', dict(en=.25)), ('1,1 s: polvo en los dos sitios', dict(en=1.1)), ('Derrumbe: 0,5 s', dict(Q, tiros=[[.72, .62, 'carroHE'], [.63, .62, 'artilleria']], en=.5)), ('1,9 s: los trozos llegan abajo', dict(en=1.9)), ('6 s: el polvo rueda por la calle', dict(en=6))]
+    subprocess.run(['node', 'ver-sin-grafica.mjs', *(json.dumps(v) for _, v in A)], cwd=AQUI, check=True, env=dict(os.environ, SOLO_VER='1', LIMITE='110'))
+    M = 10; w = 992; h = 602; o = Image.new('RGB', (2 * w + 3 * M, 3 * (h + 46) + 34), '#231a16'); d = ImageDraw.Draw(o)
+    for k, (t, _) in enumerate(A): x = M + k % 2 * (w + M); y = k // 2 * (h + 46); d.text((x, y + 6), t, font=f(26), fill='#e0ae3c'); o.paste(Image.open(os.path.join(D, f'{k}.png')).convert('RGB').resize((w, h), Image.LANCZOS), (x, y + 42))
+    d.text((M, o.height - 26), FUENTE + ' · daños inventados', font=f(16), fill='#b9a98c'); o.save(os.path.join(AQUI, 'datos', 'lamina-explosiones.png')); print(o.size); sys.exit()
 if sys.argv[1:] == ['miniatura']:
     P, Q = (92, 71, 78, -14, 44), (300, 215, 300, -25, 42); A = [('Sin efecto', '', P, 'parcial'), ('A · Suave', 'a', P, None), ('B · Maqueta', 'b', P, None), ('C · Juguete', 'c', P, None), ('B, toda la zona dañada', 'b', Q, dict(semilla=4)), ('B, foco del este de cerca', 'b', (262, 248, 90, -83, 48), None)]
     I = []

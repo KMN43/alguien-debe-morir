@@ -107,6 +107,17 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - **Luz:** sol más cálido, sombra malva, color más vivo y esquinas algo oscuras.
 - **Coste:** pinta a resolución completa (sin el efecto, a la mitad) con tres pasadas más. Solo al moverse o cambiar algo. **No probado en una gráfica real.**
 
+### Disparos y explosiones animados (rama `explosiones-ciudad`)
+`estallido.js`. Cada clic dispara el arma elegida: sale de un origen, vuela, impacta y rompe. En la calle hay explosión, pero no cráter. Lámina: `python lamina.py explosiones`.
+
+- **Velocidad real** (pedido por Jorge, 29-12-2026), tabla `VUELO`: fusil 900 m/s, flecha de carro 1.650, cohete 220, dron 40. A 80 m la flecha tarda unos 50 ms: se ve el trazo que recorre en un cuadro, no una bala.
+- **Origen** (`apunta`, en `visor.js`): el tiro directo sale de la calle, a la vista de la cámara si se puede, hasta 110 m y sin muros en medio. Artillería, bombas, morteros y drones vienen del cielo, sin boca a la vista. La esfera entra ya en la dirección del disparo, no en la de la cámara.
+- **Polvo** (pedido por Jorge): abanico en la calle al salir, según el tamaño de la boca, y rebufo en los cohetes. En el impacto, un cono hacia fuera, un velo que resbala por el muro y el de la acera.
+- **Explosión:** las recetas del sandbox (`explosiones-recetas.js`) en tres dimensiones. Contra una fachada, lo que iría hacia dentro se dobla hacia la calle. Destello y onda alumbran y recorren la ciudad.
+- **Derrumbe:** hasta 420 trozos del muro que falta caen y levantan polvo. La malla rota aparece de golpe, detrás de ellos.
+- **Coste:** la ciudad se pinta una vez y se guarda; mientras dura (13-15 s como mucho) solo se pinta lo que se mueve, a 30 cuadros por segundo o menos. Si el vuelo pasa de 0,1 s, el daño se calcula al llegar; si no, antes de salir.
+- **Sin animación:** `?quieto`, o si el sistema pide menos movimiento. Para capturas, `"tiros":[[x,y,arma]],"en":segundos` en `ver-sin-grafica.mjs`; `VIVO=1` prueba la animación en marcha.
+
 ### Derribo: esferas restadas y edificio hundido
 `derribo.js`. Con el aspecto `guerra`, un golpe es una esfera `[x, y, z, radio]` que se resta de fachada, forjados, tabiques y tejado, en cubos de 0,25 m y con borde irregular. Ver: `?ejemplo` y `?ejemplo=hundido`; ahí, cada clic resta una esfera donde da, también dentro del agujero. Lámina: `python lamina.py derribo`.
 

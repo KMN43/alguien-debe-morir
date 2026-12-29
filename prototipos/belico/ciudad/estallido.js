@@ -1,0 +1,91 @@
+// Explosiones de la ciudad. Las recetas son las del sandbox (explosiones-recetas.js): aquí se llevan a tres dimensiones y contra una fachada.
+// La primera mitad no usa pantalla: de una explosión y una hora salen bocanadas, cascotes, chispas, luces y ondas. La segunda lo pinta en su propia escena, encima de la ciudad ya pintada.
+import * as T from '../../../juego/web/three.module.min.js'; import { azar, posBrasa, receta } from '../../../juego/web/explosiones-recetas.js'; import { materialHumo } from './miniatura.js';
+// arma -> [receta, escala]. Sin receta: chispas y polvo, [impactos, chispas por impacto]
+export const TIPO = { fusil: [null, 3, 3], ametralladora: [null, 9, 3], canon: [null, 1, 14], carro: [null, 1, 34], canonHE: ['dron', .45], cohete: ['dron', .95], dron: ['dron', 1.1], carroHE: ['dron', 1.5], mortero: ['mortero', 1], artilleria: ['artilleria', .8], pesada: ['pesada', .8], bomba: ['bomba', .85], termobarica: ['municion', .9], municion: ['municion', .9], aire: ['aire', .8], fosforo: ['fosforo', .8] };
+export const FAMILIAS = ['humo', 'cascote', 'gris', 'blanco'], MAXIMO = 14, G = 9.8, VIENTO = [2, -.8];
+const TOPE = { pesada: 13, bomba: 15, municion: 12, termobarica: 12, fosforo: 12 }, suave = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+// p: [x, y, z] del impacto. n: hacia dónde mira la fachada, o nada si es un tejado o la calle. calle: altura del suelo. piezas: trozos de muro que caen, [x, y, z, tx, ty, color]
+export function estallido({ arma, p, n = null, calle, semilla = 1, piezas = [], suelo = false, radio = 0 }) {
+  const [tipo, esc, cada] = TIPO[arma] || TIPO.artilleria, r = azar(semilla), cae = piezas.length > 0, e = { arma, p, n, calle, piezas: [], esc: tipo ? esc : 1, cae };
+  if (tipo) e.rec = receta(tipo, suelo ? 'calle' : 'edificio', semilla, { cae, arde: false });
+  else { const N = esc, bolas = [], chispas = [], destellos = []; for (let k = 0; k < N; k++) { const t0 = k * .07, x = (r() - .5) * N * .3, y = (r() - .5) * N * .3; bolas.push({ x, y, vx: (r() - .5) * 2, vy: (r() - .5) * 2, h: (r() - .5) * N * .12, sube: .5, r0: .15, r1: .5 + r() * .4 + cada * .025, crece: .5, t0, vida: 1 + r() * .7, op: .8, negro: 0, viento: 1, fam: 'cascote' }); destellos.push({ t: t0, x, y, R: .5 + cada * .05, dura: .07 }); for (let j = 0; j < cada; j++) chispas.push({ x, y, a: r() * 6.283, D: 2 + r() * (3 + cada * .25), H: .5 + r() * 3, T: .2 + r() * .4, t0 }); }
+    e.rec = { bolas, chispas, destellos, eyecta: [], brasas: [], onda: null, aire: 0, ancho: 4 }; }
+  // lo que estalla en el aire lo hace delante de la fachada, y sus brasas llegan a la calle
+  e.base = e.rec.aire ? Math.max(calle, p[2] - e.rec.aire * esc * .6) : p[2]; const f = e.rec.aire ? 6 : .7; e.o = n ? [p[0] + n[0] * f, p[1] + n[1] * f] : [p[0], p[1]];
+  // el derrumbe: cada trozo espera a que le falte lo de abajo, cae girando y levanta polvo al llegar
+  const paso = Math.max(1, Math.round(piezas.length / 34)); e.polvo = [];
+  piezas.forEach(([x, y, z, tx, ty, color], i) => { const alto = Math.max(.5, z - calle), t0 = .08 + alto * .035 + r() * .3, q = { x, y, z, tx, ty, color, t0, cae: Math.sqrt(2 * alto / (G * .8)), sale: .4 + r() * 2.2, gira: (r() - .5) * 4, ancho: .7 + r() * 1.1, alto: .5 + r() * .9 }; e.piezas.push(q);
+    if (i % paso === 0) { const a = r() * 6.283, v = 3 + r() * 7; e.polvo.push({ x, y, z: calle + 1 + r() * 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t0: t0 + q.cae * .7, r1: 2.6 + r() * 3, vida: 4 + r() * 4, op: .95, sube: .5 + r() * .7 }, { x, y, z, vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, t0: r() * .25, r1: 1.4 + r() * 1.6, vida: 2 + r() * 1.5, op: .9, sube: -1.2 }); } });
+  // el polvo que escupe el muro: un cono hacia fuera, un velo que resbala por la fachada y, si es gordo, el de la acera
+  const R = Math.max(.35, radio), nd = Math.round(8 + R * 6), [nx, ny] = n || [0, 0], bola = (x, y, z, vx, vy, sube, t0, r1, vida, op = .95) => e.polvo.push({ x, y, z, vx, vy, sube, t0, r1, vida, op });
+  for (let k = 0; k < nd; k++) { const a = r() * 6.283, w = (.35 + r() * .65) * (2.5 + R * 3), ab = n ? .55 : 1; bola(p[0] + nx * .3, p[1] + ny * .3, p[2], nx * w + Math.cos(a) * w * ab, ny * w + Math.sin(a) * w * ab, (r() - (n ? .4 : 0)) * (1 + R * .6), r() * .06, (.5 + R * .75) * (.6 + r() * .7), 1.3 + R * .6 + r() * 1.5); }
+  if (n) for (let k = 0; k < nd / 2; k++) { const l = (r() - .5) * R * 2.4; bola(p[0] - ny * l + nx * .4, p[1] + nx * l + ny * .4, p[2] - r() * R, nx * (.5 + r()), ny * (.5 + r()), -1.2 - r() * 2.2, .1 + r() * .5, .5 + R * .5 * r(), 1.8 + r() * 2, .8); }
+  if (n && R > 1.2 && p[2] - calle < 16) for (let k = 0; k < R * 4; k++) { const l = (r() - .5) * R * 5; bola(p[0] - ny * l + nx, p[1] + nx * l + ny, calle + .5, nx * (1 + r() * 4) - ny * l * .4, ny * (1 + r() * 4) + nx * l * .4, .3 + r() * .5, .25 + r() * .6, .8 + R * .5 * r(), 2 + r() * 2.5, .8); }
+  const fin = Math.max(...e.rec.bolas.map(b => b.t0 + b.vida), ...e.polvo.map(b => b.t0 + b.vida), ...e.rec.brasas.map(b => b.t0 + b.T + b.arde), 1); e.dura = Math.min(fin, cae ? 13 : TOPE[tipo] || 9);
+  return e;
+}
+// De dónde sale cada disparo y a qué velocidad va, en m/s: las de verdad, redondeadas. boca: tamaño del fogonazo y del polvo que levanta al salir, en metros. tiros: [cuántos, cada cuánto]. alto: viene del cielo, sin boca a la vista. detras: rebufo. estela: humo del motor
+export const VUELO = { fusil: { v: 900, boca: .3, tiros: [3, .07] }, ametralladora: { v: 850, boca: .45, tiros: [9, .07] }, canon: { v: 1100, boca: 1.1 }, canonHE: { v: 1100, boca: 1.1 }, carro: { v: 1650, boca: 3 }, carroHE: { v: 900, boca: 3 }, cohete: { v: 220, boca: 1.2, detras: 1, estela: 1 }, termobarica: { v: 220, boca: 1.6, detras: 1, estela: 1 },
+  dron: { v: 40, alto: 1, desde: 70 }, mortero: { v: 220, alto: 1, desde: 200 }, artilleria: { v: 480, alto: 1, desde: 320 }, pesada: { v: 560, alto: 1, desde: 360 }, bomba: { v: 270, alto: 1, desde: 320 }, aire: { v: 480, alto: 1, desde: 320 }, fosforo: { v: 480, alto: 1, desde: 320 } };
+// Un disparo en marcha: del origen «de» al impacto «a». suelo: altura de la calle en el origen, o nada si sale del aire
+export function vuelo({ arma, de, a, suelo = null, semilla = 1 }) {
+  const V = VUELO[arma], r = azar(semilla), d = a.map((c, i) => c - de[i]), dist = Math.hypot(...d), dir = d.map(c => c / dist), hor = Math.hypot(dir[0], dir[1]) || 1, H = [dir[0] / hor, dir[1] / hor], [n, cada] = V.tiros || [1, 0], m = V.alto ? 0 : V.boca, bolas = [];
+  const pon = (x, y, z, vx, vy, vz, t0, r1, vida, op, fam, freno) => bolas.push({ x, y, z, vx, vy, vz, t0, r1, vida, op, fam, freno });
+  if (m) for (const sentido of V.detras ? [1, -1] : [1]) { const S = sentido < 0 ? 1.5 : 1;
+    for (let k = 0; k < 6 + m * 9; k++) { const l = (.2 + r()) * m * 4.5 * S, ab = l * .3, t0 = Math.floor(r() * n) * cada; pon(...de, sentido * dir[0] * l + (r() - .5) * ab, sentido * dir[1] * l + (r() - .5) * ab, sentido * dir[2] * l + (r() - .5) * ab, t0, m * (.25 + r() * .4) * S, .6 + m * .35 + r() * .8, .85, 2, 5); } // gases, en cono
+    if (suelo !== null) for (let k = 0; k < 8 + m * 13; k++) { const g = (r() - .5) * 1.9, c = Math.cos(g), s = Math.sin(g), l = (.25 + r()) * m * 3.6 * S, bx = sentido * (H[0] * c - H[1] * s), by = sentido * (H[1] * c + H[0] * s); pon(de[0] + bx * m * .3, de[1] + by * m * .3, suelo + .15, bx * l, by * l, .15 + m * .25 * r(), .02 + Math.floor(r() * n) * cada + r() * .06, m * (.35 + r() * .55), 1.4 + m * .7 + r() * 1.6, .95, 1, 2.6); } } // polvo de la calle, en abanico
+  if (V.estela) for (let l = 4; l < dist; l += 1.1) pon(de[0] + dir[0] * l, de[1] + dir[1] * l, de[2] + dir[2] * l, (r() - .5) * .8, (r() - .5) * .8, .3, l / V.v, .4 + r() * .4, 1 + r() * .9, .7, 2, 2);
+  return { arma, de, a, dir, dist, llega: dist / V.v, v: V.v, n, cada, m, suelo, bolas, detras: V.detras, alto: V.alto, dura: Math.max(dist / V.v + n * cada + .1, ...bolas.map(b => b.t0 + b.vida)) };
+}
+function enVuelo(e, t) { const R = { bolas: [], trozos: [], chispas: [], luces: [], ondas: [], trazas: [] }; if (t < 0 || t >= e.dura) return R; const va = l => e.de.map((c, i) => c + e.dir[i] * l);
+  for (const [i, b] of e.bolas.entries()) { const u = t - b.t0; if (u <= 0 || u >= b.vida) continue; const f = 1 - Math.exp(-b.freno * u), radio = Math.max(.25, b.r1 * (.35 + .65 * Math.min(1, u / .7) ** .6 + u * .12)); R.bolas.push([b.x + b.vx * f + VIENTO[0] * u * .2, b.y + b.vy * f + VIENTO[1] * u * .2, Math.max((e.suelo ?? -1e9) + radio * .3, b.z + b.vz * (b.freno > 4 ? f : u)), radio, b.op * Math.min(1, (b.vida - u) / (b.vida * .6)) * Math.min(1, .35 + u * 12), 0, i * .618 % 1, b.fam, 0, 1, .2]); }
+  for (let k = 0; k < e.n; k++) { const u = t - k * e.cada; if (u < 0) continue;
+    if (e.m && u < .07) { for (const s of e.detras ? [1, -1] : [1]) for (let j = 0; j < 4; j++) { const l = s * e.m * (.3 + j * .55) * (.6 + u * 8); R.bolas.push([...va(l), e.m * (.62 - j * .11), 1.6, 0, .3, 0, 1 - u * 4 - j * .1, 1, 0]); } R.luces.push([...va(e.m), 6 + e.m * 6, 2.2 * (1 - u / .07)]); }
+    // lo que recorre en un cuadro (1/30 s): a estas velocidades se ve un trazo, no una bala
+    const fin = Math.min(e.dist, u * e.v + e.v / 60), ini = Math.max(0, Math.min(fin - (e.alto ? 1.2 : 0), u * e.v - e.v / 60)); if (ini < e.dist - .01) R.trazas.push([...va(ini), ...va(fin), e.alto ? .34 : .07 + e.m * .05, e.alto ? 1 : 0]); }
+  return R;
+}
+// Contra una fachada no hay explosión hacia dentro: lo que iría al otro lado se dobla hacia la calle
+const dobla = (n, x, y) => { if (!n) return [x, y]; const a = x * n[0] + y * n[1]; if (a >= 0) return [x, y]; return [x - n[0] * a * 1.75, y - n[1] * a * 1.75]; };
+// Todo lo que se ve a los t segundos. bolas: [x, y, z, radio, visible, hollín, grano, familia, calor, lleno, lado]
+export function momento(e, t, sol = [-.7, .7]) {
+  if (e.v) return enVuelo(e, t);
+  const R = { bolas: [], trozos: [], chispas: [], luces: [], ondas: [] }; if (t < 0 || t >= e.dura) return R; const s = e.esc, q = e.rec, acaba = Math.min(1, (e.dura - t) / 2.5), an = q.ancho || 4;
+  for (const [i, b] of q.bolas.entries()) { const u = t - b.t0; if (u <= 0 || u >= b.vida) continue; const k = Math.min(1, u / b.crece), fr = 1 - Math.exp(-1.9 * u), arr = Math.max(0, u - .5) * b.viento * Math.min(1, u / 3), r = Math.max(.3, (b.r0 + (b.r1 - b.r0) * (1 - (1 - k) ** 3) + u * .12) * s), rueda = e.cae && b.fam === 'cascote' && b.vida >= 7 || b.op === .42;
+    if (b.op === .42 && e.base - e.calle > 9) continue; const vis = b.op * Math.min(1, (b.vida - u) / (b.vida * .5)) * Math.min(1, u * 9) * acaba; if (vis < .05) continue;
+    const ox = b.x + b.vx * fr, oy = b.y + b.vy * fr, [x, y] = dobla(e.n, ox * s, oy * s), h = (b.h + b.sube * b.vida * .6 * (1 - Math.exp(-u / (b.vida * .6)))) * (e.n && !rueda ? b.fuego ? .3 : .55 : 1) - (e.n && b.fuego ? 1 : 0), z = Math.max(e.calle + r * .35, (rueda ? e.calle : e.base) + h * s), cal = b.fuego ? Math.max(0, 1 - u / b.fuego) : 0;
+    R.bolas.push([e.o[0] + x + VIENTO[0] * arr, e.o[1] + y + VIENTO[1] * arr, z, r, vis, Math.max(0, (b.negro || 0) * (1 - u / (b.vida * 1.1)) * 1.15), i * .618 % 1, Math.max(0, FAMILIAS.indexOf(b.fam)), cal, b.penacho || b.hilo ? 0 : 1, b.penacho || b.hilo ? 0 : Math.max(-1, Math.min(1, (ox * sol[0] + oy * sol[1]) / an + b.h / an * .5 - .1))]);
+    if (cal > .15 && i % 4 === 0) R.luces.push([e.o[0] + x, e.o[1] + y, z, r * 5, .8 * cal]); }
+  for (const [i, b] of e.polvo.entries()) { const u = t - b.t0; if (u <= 0 || u >= b.vida) continue; const fr = 1 - Math.exp(-1.5 * u), [dx, dy] = dobla(e.n, b.vx * fr, b.vy * fr), r = .8 + (b.r1 - .8) * (1 - (1 - Math.min(1, u / 1.6)) ** 3); R.bolas.push([b.x + dx + VIENTO[0] * u * .25, b.y + dy + VIENTO[1] * u * .25, Math.max(e.calle + r * .35, b.z + b.sube * u), r, b.op * Math.min(1, (b.vida - u) / (b.vida * .55)) * Math.min(1, u * 7) * acaba, 0, i * .618 % 1, 1, 0, 1, (dx * sol[0] + dy * sol[1]) / 8]); }
+  for (const c of q.eyecta) { const u = t - c.t0; if (u <= 0) continue; const H = c.H * s * (e.n ? .45 : .8), v = Math.sqrt(2 * G * H), D = c.D * s * (e.n ? .7 : .85), sube = e.base - e.calle, llega = (v + Math.sqrt(v * v + 2 * G * sube)) / G, w = Math.min(u, llega), [x, y] = dobla(e.n, Math.cos(c.a) * D * w / c.T, Math.sin(c.a) * D * w / c.T), queda = 1 - suave(llega + .8, llega + 2.4, u); if (queda <= 0) continue;
+    R.trozos.push([e.o[0] + x, e.o[1] + y, e.base + v * w - G * w * w / 2 + .1, c.g * .34 * queda, c.g * .28 * queda, c.g * .3 * queda, c.a * 3 + w * 5 * (c.tono - .5), c.a + w * 7 * c.tono, c.tono]); }
+  for (const c of e.piezas) { const u = t - c.t0, w = Math.max(0, Math.min(u, c.cae)), queda = 1 - suave(c.cae, c.cae + .35, u); if (queda <= 0) continue; const f = c.sale * w; R.trozos.push([c.x + (e.n?.[0] || 0) * f, c.y + (e.n?.[1] || 0) * f, c.z - G * .4 * w * w, c.ancho * queda, c.alto * queda, .3 * queda, Math.atan2(c.ty, c.tx) + c.gira * w * .3, c.gira * w * .6, c.color]); }
+  for (const c of q.chispas) { const u = (t - c.t0) / c.T; if (u <= 0 || u >= 1) continue; const D = c.D * (1 - (1 - u) ** 2) * s, [x, y] = dobla(e.n, ((c.x || 0) + Math.cos(c.a) * D), ((c.y || 0) + Math.sin(c.a) * D)); R.chispas.push([e.o[0] + x, e.o[1] + y, Math.max(e.calle, e.base + 4 * c.H * s * u * (1 - u) - 2 * u * u), .22 * (1 - u * .6), u]); }
+  for (const b of q.brasas) { const u = t - b.t0; if (u <= 0 || u > b.T + b.arde) continue; const g = posBrasa(b, Math.min(1, u / b.T)), [x, y] = dobla(e.n, g.x * s, g.y * s), z = Math.max(e.calle + .2, e.base + g.h * s); R.chispas.push([e.o[0] + x, e.o[1] + y, z, .3 * b.g * (u < b.T ? 1 : 1 - (u - b.T) / b.arde), u < b.T ? 0 : .5]); if (R.luces.length < 5) R.luces.push([e.o[0] + x, e.o[1] + y, z, 8, .5]); }
+  for (const d of q.destellos) { const u = t - d.t; if (u < 0 || u >= .5) continue; const [x, y] = dobla(e.n, d.x * s, d.y * s), z = e.base + (q.aire || 0) * s; R.luces.push([e.o[0] + x, e.o[1] + y, z + 1, d.R * s * 7, 2 * (1 - u / .5) ** 2]); if (u < d.dura) R.bolas.push([e.o[0] + x, e.o[1] + y, z, d.R * s * (.5 + u / d.dura * .3), 1.6, 0, .5, 0, 1, 1, 0]); }
+  if (q.onda && t < q.onda.dura) { const k = t / q.onda.dura; R.ondas.push([e.o[0], e.o[1], e.base + (q.aire || 0) * s, q.onda.R * s * (1 - (1 - k) ** 1.9), (1 - k) ** 1.15 * Math.min(1, q.onda.fuerza)]); }
+  return R;
+}
+
+// ---- pantalla ----
+const GRANO = ['#60524a', '#ac9e8a', '#8a4a34', '#e4d8c4'], BOLAS = 2400, TROZOS = 1600, CHISPAS = 500;
+export function polvorin(sol) {
+  const escena = new T.Scene(), luz = new T.DirectionalLight(), cielo = new T.HemisphereLight(), dir = sol.position.clone().sub(sol.target.position).normalize(), lado = Math.hypot(dir.x, dir.z), haciaSol = [dir.x / lado, -dir.z / lado]; luz.position.copy(dir); escena.add(luz, cielo);
+  const plano = new T.PlaneGeometry(2, 2), nube = new T.InstancedBufferGeometry(); nube.index = plano.index; nube.setAttribute('position', plano.attributes.position); for (const [k, n] of [['bola', 4], ['aire', 3], ['clase', 4]]) nube.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(BOLAS * n), n).setUsage(T.DynamicDrawUsage));
+  const humo = new T.Mesh(nube, materialHumo(dir, true)), caja = new T.BoxGeometry(1, 1, 1), trozos = new T.InstancedMesh(caja, new T.MeshLambertMaterial(), TROZOS), chispas = new T.InstancedMesh(caja, new T.MeshBasicMaterial(), CHISPAS); for (const m of [humo, trozos, chispas]) { m.frustumCulled = false; escena.add(m); } trozos.setColorAt(0, new T.Color()); chispas.setColorAt(0, new T.Color());
+  const eje = new T.Vector3(0, 0, 1), w = new T.Vector3(), acero = new T.Color('#2b2a2e'), m = new T.Matrix4(), q = new T.Quaternion(), g = new T.Euler(0, 0, 0, 'YXZ'), p = new T.Vector3(), s = new T.Vector3(), tono = GRANO.map(c => new T.Color(c)), c = new T.Color(), chispa = ['#fff6d8', '#ffc24a', '#ff7a1c'].map(k => new T.Color(k)), colores = new Map(); let vivos = [];
+  const color = k => typeof k === 'number' ? tono[Math.min(3, Math.floor(k * 4))] : colores.get(k) || colores.set(k, new T.Color(k)).get(k);
+  return { escena, luces: [], ondas: [], get vivos() { return vivos; },
+    nace(e, t) { vivos.push({ e, t }); if (vivos.length > MAXIMO) return vivos.shift(); },
+    limpia() { vivos = []; this.luces = []; this.ondas = []; },
+    // pone cada cosa en su sitio a esa hora; devuelve las explosiones que ya han acabado
+    pon(ahora, solReal, cieloReal) { luz.color.copy(solReal.color); luz.intensity = solReal.intensity; cielo.color.copy(cieloReal.color); cielo.groundColor.copy(cieloReal.groundColor); cielo.intensity = cieloReal.intensity;
+      const fuera = vivos.filter(v => ahora - v.t >= v.e.dura); if (fuera.length) vivos = vivos.filter(v => !fuera.includes(v)); let nb = 0, nt = 0, nc = 0; this.luces = []; this.ondas = []; const { bola, aire, clase } = nube.attributes;
+      for (const v of vivos) { const M = momento(v.e, ahora - v.t, haciaSol); this.luces.push(...M.luces); this.ondas.push(...M.ondas);
+        for (const b of M.bolas) { if (nb >= BOLAS) break; bola.array.set([b[0], b[2], -b[1], b[3]], nb * 4); aire.array.set([b[4], b[5], b[6]], nb * 3); clase.array.set([b[7], b[8], b[9], b[10]], nb++ * 4); }
+        for (const b of M.trozos) { if (nt >= TROZOS) break; m.compose(p.set(b[0], b[2], -b[1]), q.setFromEuler(g.set(b[7], b[6], 0)), s.set(b[3], b[4], b[5])); trozos.setMatrixAt(nt, m); trozos.setColorAt(nt++, color(b[8])); }
+        for (const b of M.trazas || []) { if (nc >= CHISPAS) break; p.set((b[0] + b[3]) / 2, (b[2] + b[5]) / 2, -(b[1] + b[4]) / 2); w.set(b[3] - b[0], b[5] - b[2], b[1] - b[4]); const l = w.length() || .1; m.compose(p, q.setFromUnitVectors(eje, w.normalize()), s.set(b[6], b[6], l)); chispas.setMatrixAt(nc, m); chispas.setColorAt(nc++, b[7] ? acero : chispa[0]); }
+        for (const b of M.chispas) { if (nc >= CHISPAS) break; m.compose(p.set(b[0], b[2], -b[1]), q.identity(), s.setScalar(b[3])); chispas.setMatrixAt(nc, m); chispas.setColorAt(nc++, c.copy(chispa[Math.min(2, Math.floor(b[4] * 3))])); } }
+      nube.instanceCount = nb; trozos.count = nt; chispas.count = nc; humo.visible = nb > 0; for (const a of [bola, aire, clase, trozos.instanceMatrix, trozos.instanceColor, chispas.instanceMatrix, chispas.instanceColor]) a.needsUpdate = true; this.luces.sort((a, b) => b[4] * b[3] - a[4] * a[3]); return fuera; } };
+}
