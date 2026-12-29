@@ -15,19 +15,28 @@ export function cubiertas(b, cub, muro, murosDe) { // murosDe: color propio de p
     if (mat[i] === MURO) c.set(murosDe?.get(col[i]) || gris); else c.copy(tonos[col[i]]); for (let k = 0; k < 3; k++) { nor.set([nx / l, ny / l, nz / l], p + k * 3); color.set([c.r, c.g, c.b], p + k * 3); clase[i * 3 + k] = mat[i]; }
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(color, 3)); g.setAttribute('clase', new T.BufferAttribute(clase, 1));
-  const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), roto = { value: new T.DataTexture(new Uint8Array(1), 1, 1, T.RedFormat) }, marco = { value: new T.Vector3(0, 0, 0) }; roto.value.needsUpdate = true; // roto: dónde falta tejado, a 0,5 m; marco: esquina y encendido
   m.onBeforeCompile = s => {
+    s.uniforms.roto = roto; s.uniforms.marco = marco;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float clase;varying float vClase;varying vec3 vSitio;varying vec3 vCara;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvClase=clase;vSitio=position;vCara=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vClase;varying vec3 vSitio;varying vec3 vCara;${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vClase;varying vec3 vSitio;varying vec3 vCara;uniform sampler2D roto;uniform vec3 marco;${RUIDO}`).replace('#include <color_fragment>', `#include <color_fragment>
+      float falta=marco.z>0.?texelFetch(roto,ivec2(floor((vec2(vSitio.x,-vSitio.z)-marco.xy)*2.)),0).r:0.; if(falta>.5)discard;
       vec2 q=floor(vSitio.xz/.25); float lejos=clamp(length(fwidth(vSitio.xz))/.25-.6,0.,1.), k=1.;
       if(vClase>.5&&vClase<1.5){ // teja: canales en el sentido de la caída y piezas con tono propio
         vec2 h=length(vCara.xz)>.05?normalize(vCara.xz):vec2(1.,0.); vec2 w=(q+.5)*.25; float canal=floor(dot(w,vec2(-h.y,h.x))/.5), fila=floor(dot(w,h)/.75);
         k=mix(mix(.9,1.06,step(.5,fract(dot(w,vec2(-h.y,h.x))/.5)))*(.9+.2*azar(vec2(canal,fila)+300.)),1.,lejos)*(.93+.14*azar(floor(vSitio.xz/3.)+900.));
       } else if(vClase<.5) k=mix(.93+.14*azar(q+500.),1.,lejos)*(.96+.08*azar(floor(vSitio.xz/4.)+900.));
       else if(vClase<2.5) k=mix(step(.25,fract(vSitio.x/1.))*.1+.92,1.,lejos);
-      diffuseColor.rgb*=k;`);
+      diffuseColor.rgb*=k; if(falta>0.)diffuseColor.rgb*=1.-min(.9,falta*2.);`);
   };
-  return { geometria: g, material: m };
+  // muerde: quita el tejado dentro de esos cuadriláteros (x este, y norte), con el borde roto
+  const muerde = ({ faltan, tiznes, volumenes }, s) => { const lista = [...tiznes.map(q => [q, 1]), ...faltan.map(q => [q, 0])]; const hay = lista.length + volumenes.length; marco.value.z = hay ? 1 : 0; if (!hay) return; const w = (s.nx - 1) * 10, h = (s.ny - 1) * 10; marco.value.set(s.x, s.y, 1); if (roto.value.image.width !== w) { roto.value.dispose(); roto.value = new T.DataTexture(new Uint8Array(w * h), w, h, T.RedFormat); roto.value.unpackAlignment = 1; } const D = roto.value.image.data; D.fill(0);
+    for (const [q, tizna] of lista) { const X = q.map(v => v[0]), Y = q.map(v => v[1]), [a, b, , e] = q, L = Math.hypot(b[0] - a[0], b[1] - a[1]), F = Math.hypot(e[0] - a[0], e[1] - a[1]);
+      for (let j = Math.floor((Math.min(...Y) - s.y) * 2); j <= (Math.max(...Y) - s.y) * 2; j++) for (let i = Math.floor((Math.min(...X) - s.x) * 2); i <= (Math.max(...X) - s.x) * 2; i++) { const x = s.x + (i + .5) / 2 - a[0], y = s.y + (j + .5) / 2 - a[1], u = (x * (b[0] - a[0]) + y * (b[1] - a[1])) / L, f = (x * (e[0] - a[0]) + y * (e[1] - a[1])) / F, r = Math.abs(Math.sin(i * 12.9 + j * 78.2) * 43758.5) % 1; if (tizna) { const v = 1 - f / F + r * .5 - .25 - Math.max(0, -u, u - L) * .3 - Math.abs(Math.sin(Math.floor(u * 1.3) * 7.7 + a[0])) * .3; if (v > 0 && u > -3 && u < L + 3 && i >= 0 && j >= 0 && i < w && j < h) D[j * w + i] = Math.max(D[j * w + i], Math.min(120, 15 + v * 150)); } else if (u > -.25 && u < L + .25 && f > 0 && f < F - .2 - r * .9 && i >= 0 && j >= 0 && i < w && j < h) D[j * w + i] = 255; } }
+    for (const v of volumenes) { if (v.mascara) { for (const k of v.mascara) D[k] = 255; continue; } const M = v.mascara = [], [a, b, c, e] = v.caja(); for (let j = Math.floor((b - s.y) * 2); j <= (e - s.y) * 2; j++) for (let i = Math.floor((a - s.x) * 2); i <= (c - s.x) * 2; i++) if (i >= 0 && j >= 0 && i < w && j < h && v.techo(s.x + (i + .5) / 2, s.y + (j + .5) / 2)) { D[j * w + i] = 255; M.push(j * w + i); } }
+    roto.value.needsUpdate = true; };
+  const sombra = new T.MeshDepthMaterial({ side: T.DoubleSide }); sombra.onBeforeCompile = s => { s.uniforms.roto = roto; s.uniforms.marco = marco; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlanta;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlanta=vec2(position.x,-position.z);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlanta;uniform sampler2D roto;uniform vec3 marco;').replace('void main() {', 'void main() {\nif(marco.z>0.&&texelFetch(roto,ivec2(floor((vPlanta-marco.xy)*2.)),0).r>.5)discard;'); }; sombra.customProgramCacheKey = () => 'sombra-tejado';
+  return { geometria: g, material: m, muerde, sombra };
 }
 
 export async function calle(c, png) {
