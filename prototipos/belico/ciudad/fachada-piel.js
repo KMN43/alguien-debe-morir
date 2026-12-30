@@ -1,7 +1,7 @@
 // Pinta las fachadas: material del muro por código (ladrillo, revoco, medianera) y las piezas del kit por papeles.
 import * as T from '../../../juego/web/three.module.min.js';
-import { manzanaDe } from './danos.js'; import { pinta, rejilla } from './marcas.js'; import { derriba } from './derribo.js';
-import { ASPECTOS, ANCHO, ALTO, N_PIEZAS, MAT, VARIANTES, atlas, construye } from './kit.js';
+import { manzanaDe } from './danos.js'; import { pinta, rejilla } from './marcas.js'; import { derriba, derribaA } from './derribo.js';
+import { ASPECTOS, ANCHO, ALTO, N_PIEZAS, MAT, VARIANTES, atlas, construyeA } from './kit.js';
 // color de cada papel; los que dependen del edificio (muro, tono, ropa) los resuelve el sombreador
 const PALETA = ['#000000', '#c2beb3', '#3f4a52', '#74848f', '#000000', '#000000', '#000000', '#000000', '#000000', '#45403e', '#6b4630', '#9a9a96', '#7b7b79', '#1d1b1c', '#e9e4d6', '#000000', '#b5afa3', '#d9d2c0', '#141112', '#93604a', '#5d3f35'];
 const lineal = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
@@ -12,9 +12,9 @@ const LADO = 4096, TOPE_ALTO = 8192;
 function mural() {
   let alta = 256, datos, x = 0, y = 0, alto = 0, entera = true; const sitios = new Map(), uniforme = { value: null };
   const tela = () => { const antes = datos; datos = new Uint8Array(LADO * alta * 2); if (antes) datos.set(antes); uniforme.value?.dispose(); const t = uniforme.value = new T.DataTexture(datos, LADO, alta, T.RGFormat); t.unpackAlignment = 1; t.needsUpdate = true; entera = true; t.onUpdate = () => { entera = false; }; }; tela();
-  return { uniforme, sitios, megas: () => LADO * alta * 2 / 1e6, pon(m, mapa) { const { x0, y0, w, h } = rejilla(m); let s = sitios.get(m); if (!s) { if (x + w > LADO) { x = 0; y += alto; alto = 0; } if (y + h > TOPE_ALTO) return false; while (y + h > alta) { alta = alta < 1024 ? alta * 2 : alta + 1024; tela(); } s = { x, y }; x += w; alto = Math.max(alto, h); sitios.set(m, { ...s, dx: s.x - x0, dy: s.y - y0, x0, y0, w, h }); } sitios.get(m).mapa = mapa;
+  return { uniforme, sitios, megas: () => LADO * alta * 2 / 1e6, sube() { uniforme.value.needsUpdate = true; }, pon(m, mapa, luego = false) { const { x0, y0, w, h } = rejilla(m); let s = sitios.get(m); if (!s) { if (x + w > LADO) { x = 0; y += alto; alto = 0; } if (y + h > TOPE_ALTO) return false; while (y + h > alta) { alta = alta < 1024 ? alta * 2 : alta + 1024; tela(); } s = { x, y }; x += w; alto = Math.max(alto, h); sitios.set(m, { ...s, dx: s.x - x0, dy: s.y - y0, x0, y0, w, h }); } sitios.get(m).mapa = mapa;
     for (let j = 0; j < h; j++) datos.set(mapa.subarray(j * w * 2, (j + 1) * w * 2), ((s.y + j) * LADO + s.x) * 2);
-    const tex = uniforme.value; if (!entera) for (let j = 0; j < h; j++) tex.addUpdateRange(((s.y + j) * LADO + s.x) * 4, w * 4); tex.needsUpdate = true; // three cuenta cuatro valores por píxel, sea cual sea el formato
+    const tex = uniforme.value; if (!entera) for (let j = 0; j < h; j++) tex.addUpdateRange(((s.y + j) * LADO + s.x) * 4, w * 4); if (!luego) tex.needsUpdate = true; // three cuenta cuatro valores por píxel, sea cual sea el formato
     return true; } };
 }
 const sinMarcas = { value: new T.DataTexture(new Uint8Array(2), 1, 1, T.RGFormat) }; sinMarcas.value.needsUpdate = true;
@@ -36,7 +36,7 @@ export function materiales(gasto, marcas = sinMarcas) {
       else if(mat==2) k=mix(.93+.14*azar2(q+200.),1.,lejos)*(.86+.24*azar2(floor(q/vec2(17.,12.))+30.));
       else if(mat==3) k=mix(.96+.08*azar2(q+800.),1.,lejos);
       if((ban&2)!=0&&ab.y<1.)k*=.72; // zócalo
-      if((ban&4)!=0)k*=.72;
+      if((ban&4)!=0){ if(mat==${MAT.DENTRO})tizne=.8; else k*=.72; }
       if((ban&1)!=0&&p.y==11){m=mix(m,vec3(.62,.58,.52),.6);k=1.;}
       ${gasto ? `// abandono: chorretones que nacen arriba, desconchados y color comido
       float g=dot(m,vec3(.3,.6,.1)); m=mix(m,vec3(g)*vec3(1.02,.98,.9),.38)*.86;
@@ -44,6 +44,10 @@ export function materiales(gasto, marcas = sinMarcas) {
         float d=azar2(floor(q/vec2(5.,4.))+vec2(s,11.))+.35*azar2(q+60.); if(mat!=1&&d>1.14)m=mix(${lineal('#8c5a44')},${lineal('#76695c')},step(.5,azar2(q+9.))); }` : ''}
       if((ban&16)!=0&&r==0){ vec2 b=floor(q/5.),o=q-b*5.-1.-floor(2.99*vec2(azar2(b+s+3.),azar2(b+s+23.))); float g=azar2(b+s+43.),h=abs(o.x)+abs(o.y); if(g>.42&&h<(g>.8?2.5:1.5)){ m=o.y>0.?PAL[20]:PAL[19]; k=1.; } } // muro picado
       m*=k;
+      if(mat==${MAT.DENTRO}){ // por dentro, nada queda limpio: revoco caído, grietas, mugre y polvo; si ardió, negro y ceniza
+        float g1=azar2(floor(q/vec2(7.,5.))+17.),g2=azar2(floor(q/vec2(3.,2.))+33.),g3=azar2(q+91.),roto=g1*.55+g2*.3+g3*.15,grieta=step(.94,azar2(vec2(floor((q.x+floor(3.*azar2(vec2(floor(q.y/3.),5.))))/6.),floor(q.y/9.))+61.))*step(mod(q.x+floor(3.*azar2(vec2(floor(q.y/3.),5.))),6.),.5);
+        if((ban&4)!=0){ m=mix(vec3(.011,.0095,.009),vec3(.05,.046,.044),smoothstep(.35,.8,roto)); if(roto>.74)m=vec3(.13,.125,.12)*(.7+.5*g3); if(grieta>.5)m*=.4; }
+        else { vec3 obra=mod(q.y,2.)<.5?vec3(.2,.17,.15):mix(vec3(.23,.095,.06),vec3(.16,.07,.05),g3); if(roto>.6)m=mix(obra,vec3(.2,.19,.175),step(.6,g1)); m*=(.5+.5*g2)*(.8+.35*g3); if(roto<.22)m*=.42; if(grieta>.5)m*=.3; m=mix(m,vec3(.3,.28,.25)*(.6+.5*g3),.18); } }
       if(capa>0&&(r==0||capa>12)&&mat!=4){ float h=mod(q.y,2.); vec3 L=mix(PAL[19],PAL[20],.75*azar2(vec2(floor((q.x+h)/2.),q.y)+11.)); if(mat==1)L=mix(L,vec3(.3,.26,.23),.62); // en un muro de ladrillo visto, lo que asoma es el hueco pálido de detrás
         m=capa==1?L:capa==2?mix(m,vec3(.62,.58,.52),.72):capa==3?m*.13:capa==4?m*.55:capa==5?L*.42:capa==13?L*(.55+.5*azar2(q+77.)):vec3(.4,.38,.34)*(.75+.3*azar2(q+5.)); r=0; }
       if(S>0.||calc>0.){ S*=1.-.8*calc; vec3 hollin=vec3(.0085,.0075,.007); if(r==0)return vec4(mix(mix(m,vec3(.5,.42,.35),calc*.7),hollin,S),1.); }
@@ -73,8 +77,9 @@ export function materiales(gasto, marcas = sinMarcas) {
   return { solido: mat(false), calado: mat(true), sombra };
 }
 
-function levanta(plan, muros, variante, M, danos, aspecto) {
-  const g = construye({ ...plan, muros }, variante, danos, aspecto), grupo = new T.Group(); grupo.userData.triangulos = g.info.triangulos; grupo.userData.bytes = 0; grupo.userData.mordiscos = g.mordiscos; grupo.userData.tiznes = g.tiznes;
+function levanta(...q) { const g = levantaA(...q); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+function* levantaA(plan, muros, variante, M, danos, aspecto) {
+  const g = yield* construyeA({ ...plan, muros }, variante, danos, aspecto), grupo = new T.Group(); grupo.userData.triangulos = g.info.triangulos; grupo.userData.bytes = 0; grupo.userData.mordiscos = g.mordiscos; grupo.userData.tiznes = g.tiznes;
   for (const k of ['solido', 'calado']) {
     const o = g[k], b = new T.BufferGeometry(); if (!o.idx.length) continue; b.setAttribute('position', new T.BufferAttribute(o.pos, 3)); b.setAttribute('normal', new T.BufferAttribute(o.nor, 4, true)); b.setAttribute('uv2', new T.BufferAttribute(o.uv, 2)); b.setAttribute('ab', new T.BufferAttribute(o.ab, 2));
     b.setAttribute('muro4', new T.BufferAttribute(o.muro, 4, true)); b.setAttribute('tono4', new T.BufferAttribute(o.tono, 4, true)); b.setAttribute('dato', new T.BufferAttribute(o.dato, 4)); if (o.marca) b.setAttribute('marca', new T.BufferAttribute(o.marca, 4)); b.setIndex(new T.BufferAttribute(o.idx, 1));
@@ -98,7 +103,15 @@ export function ropero(plan, escena) {
       for (const q of m.muros) if (piden.has(q) && (danos.has(q) || danos.marcas?.has(q) || danos.fuego?.has(q) || danos.vol?.get(q.k)?.alcanza(q) || lienzo.sitios.has(q))) { if (!lienzo.pon(q, pinta(plan, q, danos))) console.warn('No caben más marcas'); n++; } uMarcas.value = lienzo.uniforme.value; }
     m.mordiscos = null; m.puesta = null; for (const k of [...m.pieles.keys()]) quita(m, k); return n; };
   const pon = (m, v) => { if (m.sucia) resuelve(m); if (!m.pieles.has(v)) { const g = levanta(plan, m.muros, v, tela(v), danos, aspecto); m.pieles.set(v, g); escena.add(g); if (!m.mordiscos) { m.mordiscos = g.userData.mordiscos; m.tiznes = g.userData.tiznes; techoSucio = true; } } for (const [k, g] of m.pieles) g.visible = k === v; m.puesta = v; };
+  // Un disparo, repartido entre cuadros: la manzana vieja sigue a la vista hasta que la nueva está entera, y entonces se cambian las dos cosas a la vez, malla y marcas
+  const obras = []; function* obra(m) { const piden = m.sucia, v = m.puesta, vale = m.turno; m.sucia = null; danos.abreTecho = ASPECTOS[aspecto].techo; const L = lienzo ??= mural(); danos.mapas = L.sitios; yield;
+    if (danos.esferas) for (const q of yield* derribaA(plan, m.muros, danos)) piden.add(q);
+    for (const q of m.muros) if (piden.has(q) && (danos.has(q) || danos.marcas?.has(q) || danos.fuego?.has(q) || danos.vol?.get(q.k)?.alcanza(q) || L.sitios.has(q))) { yield; if (!L.pon(q, pinta(plan, q, danos), true)) console.warn('No caben más marcas'); }
+    const g = yield* levantaA(plan, m.muros, v, tela(v), danos, aspecto); L.sube(); uMarcas.value = L.uniforme.value; for (const k of [...m.pieles.keys()]) quita(m, k); m.pieles.set(v, g); escena.add(g); m.mordiscos = g.userData.mordiscos; m.tiznes = g.userData.tiznes; techoSucio = true; return [m, vale]; }
   return {
+    // «rehaz» sin prisa: apunta las manzanas y devuelve cuáles; «avanza» trabaja «ms» milisegundos y dice qué ha terminado
+    encarga(muros) { const tocan = new Set(); for (const q of muros) { const m = manzanas.get(manzanaDe(plan, q)); (m.sucia ??= new Set()).add(q); m.medio = false; tocan.add(m); } return [...tocan].filter(m => m.puesta).map(m => { m.turno = (m.turno || 0) + 1; if (!m.obra) { m.obra = true; obras.push(m); } return [m, m.turno]; }); },
+    avanza(ms) { const fin = performance.now() + ms, hechas = []; while (obras.length && performance.now() < fin) { const m = obras[0], r = (m.paso ??= obra(m)).next(); if (!r.done) continue; m.paso = null; obras.shift(); hechas.push(r.value); if (m.sucia) obras.push(m); else m.obra = false; } return { hechas, queda: obras.length > 0 }; },
     lista, danos, variante: () => variante, viste: v => { variante = v; },
     // Tras cambiar «danos», rehace las manzanas de esos muros: en el mismo cuadro o, con «luego», una por cuadro desde la más cercana
     rehaz(muros, luego = false) { const t = performance.now(), tocan = new Set(); for (const q of muros) { const m = manzanas.get(manzanaDe(plan, q)); (m.sucia ??= new Set()).add(q); m.medio = false; tocan.add(m); } let pintados = 0;
@@ -109,7 +122,7 @@ export function ropero(plan, escena) {
     ajusta(camara, pixeles, cupo = 1) {
       const lejos = VARIANTES[variante].lejos, porMetro = 2 * Math.tan(camara.fov * Math.PI / 360) / pixeles; let suma = 0, cambia = false, queda = false;
       for (const m of lista) m.d = m.caja.distanceToPoint(camara.position);
-      for (const m of [...lista].sort((a, b) => a.d - b.d)) { if (m.sucia) { if (cupo <= 0) { queda = true; continue; } if (cupo < 9 && !m.medio && danos.esferas) { m.medio = true; for (const q of derriba(plan, m.muros, danos)) m.sucia.add(q); cupo--; queda = true; continue; } resuelve(m); } // en dos cuadros: primero qué cae, luego levantarla
+      for (const m of [...lista].sort((a, b) => a.d - b.d)) { if (m.obra) { if (m.puesta === variante) suma += m.pieles.get(variante).userData.triangulos; continue; } if (m.sucia) { if (cupo <= 0) { queda = true; continue; } if (cupo < 9 && !m.medio && danos.esferas) { m.medio = true; for (const q of derriba(plan, m.muros, danos)) m.sucia.add(q); cupo--; queda = true; continue; } resuelve(m); } // en dos cuadros: primero qué cae, luego levantarla
         const cerca = m.puesta === variante, t = m.pieles.get(variante)?.userData.triangulos ?? m.celdas * 9; let v = lejos; // margen del 10 % para que no cambie a cada paso en el límite
         if (m.d * porMetro < LEJOS * (cerca ? 1.1 : 1) && suma + t <= TOPE) { v = variante; suma += t; }
         if (m.puesta !== v) { if (m.pieles.has(v) || cupo > 0) { if (!m.pieles.has(v)) cupo--; pon(m, v); cambia = true; } else queda = true; }
@@ -119,7 +132,7 @@ export function ropero(plan, escena) {
       return { cambia, queda };
     },
     // Antes de cambiar todos los daños: lo que ya está puesto conserva su textura hasta que le toque rehacerse
-    limpia() { viejas.push({ u: uMarcas, l: lienzo }); telas = new Map(); uMarcas = { value: sinMarcas.value }; lienzo = null; danos.clear(); danos.fuego = danos.marcas = danos.esferas = danos.vol = danos.focos = danos.mapas = undefined; },
+    limpia() { for (const m of obras) { m.obra = false; m.paso = null; } obras.length = 0; viejas.push({ u: uMarcas, l: lienzo }); telas = new Map(); uMarcas = { value: sinMarcas.value }; lienzo = null; danos.clear(); danos.fuego = danos.marcas = danos.esferas = danos.vol = danos.focos = danos.mapas = undefined; },
     info: () => ({ pendientes: lista.filter(m => m.sucia).length, marcasMB: lienzo ? Math.round(lienzo.megas()) : 0, manzanas: lista.length, cerca: lista.filter(m => m.puesta === variante).length, fachadas: lista.reduce((s, m) => s + (m.pieles.get(m.puesta)?.userData.triangulos || 0), 0), megas: +(lista.reduce((s, m) => s + [...m.pieles.values()].reduce((t, g) => t + g.userData.bytes, 0), 0) / 1e6).toFixed(1) }),
   };
 }

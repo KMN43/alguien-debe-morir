@@ -6,6 +6,8 @@ python lamina.py derribo: esferas restadas y edificio hundido -> datos/lamina-de
 python lamina.py armas: la misma fachada con seis armas -> datos/lamina-armas.png.
 python lamina.py explosiones: un disparo de carro y un derrumbe, paso a paso -> datos/lamina-explosiones.png.
 python lamina.py miniatura: tres intensidades del aspecto de maqueta -> datos/lamina-miniatura.png.
+python lamina.py fuego: los tres tipos de fuego y el efecto del viento, en la parcela -> datos/lamina-fuego.png y datos/fuego-animado.mp4 (ffmpeg).
+python lamina.py ambientes: Óxido y Ceniza, de día y de noche -> datos/lamina-ambientes.png
 python lamina.py danada: la zona dañada por semilla -> datos/lamina-danada.png."""
 import json, os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -22,6 +24,29 @@ if sys.argv[1:] == ['marcas']:
     w = (W - 2 * M) // 3
     for c, (t, k, q) in enumerate((('Incendio', 2, Z[1][1]), ('Proyectil, metralla y balas', 2, Z[2][1]), ('Ráfagas en revoco gris', 3, Z[3][1]))): x = M + c * (w + M); d.text((x, 1306), t, font=f(26), fill='#e0ae3c'); o.paste(I[k].crop(q).resize((w, round(w * 260 / 360)), Image.NEAREST), (x, 1342))
     d.text((M, o.height - 24), FUENTE + ' · daños inventados', font=f(16), fill='#b9a98c'); o.save(os.path.join(AQUI, 'datos', 'lamina-marcas.png')); print(o.size); sys.exit()
+if sys.argv[1:] == ['ambientes']:
+    E = [('Óxido, día', 'oxido-dia'), ('Óxido, noche', 'oxido-noche'), ('Ceniza, día', 'ceniza-dia'), ('Ceniza, noche', 'ceniza-noche')]; dan = dict(aspecto='guerra', disparos=[['termobarica', 80, -2, 9], ['fosforo', 52, 1.6, 9], ['artilleria', 104, -4, 9]], incendios=[[82, 73, 9, 2, 3], [150, 62, 5, 2, 3]])
+    vs = [dict(zip(CLAVES, c), ambiente=k, en=28) for c in ((118, 60, 270, -12, 40), (80, 10, 95, 6, 32)) for _, k in E]; vs[0].update(mini='a', danos=dan, viento=[5, 45])
+    subprocess.run(['node', 'ver-sin-grafica.mjs', *map(json.dumps, vs)], cwd=AQUI, check=True, env=dict(os.environ, SOLO_VER='1', MAS='&parcela', LIMITE='110', VENTANA='700,640')); I = [Image.open(os.path.join(D, f'{k}.png')).convert('RGB') for k in range(8)]
+    w, h = I[0].size; M = 10; o = Image.new('RGB', (4 * w + 5 * M, 50 + 2 * (h + M) + 30), '#231a16'); d = ImageDraw.Draw(o)
+    for k, i in enumerate(I): o.paste(i, (M + k % 4 * (w + M), 50 + k // 4 * (h + M)))
+    for k, (t, _) in enumerate(E): d.text((M + k * (w + M), 8), t, font=f(32), fill='#e0ae3c')
+    d.text((M, o.height - 28), FUENTE + ' · daños inventados', font=f(18), fill='#b9a98c'); o.save(os.path.join(AQUI, 'datos', 'lamina-ambientes.png')); sys.exit()
+if sys.argv[1:] == ['fuego']:
+    E = [('Con vendaval', 'd', 'La misma columna, tumbada y más deshecha'), ('Edificio', 'd', 'Negro y a jirones: 60 s de media'), ('Combustible', 'e', 'Más llama y columna más alta: 90 s'), ('Vehículo', 'f', 'Columna fina de puntos: 45 s')]; V = lambda j: [17, 90] if j == 0 else [5, 45]
+    dan = dict(aspecto='guerra', incendios=[[104, -4, 4, 3, 2], [52, 1.6, 8, 1, 3], [82, 73, 9, 2, 3], [150, 62, 9, 2, 3]]); cerca, todo = dict(zip(CLAVES, (62, 40, 150, 8, 36))), dict(zip(CLAVES, (122, 66, 250, -12, 42))); corre = lambda vs, **e: subprocess.run(['node', 'ver-sin-grafica.mjs', *map(json.dumps, vs)], cwd=AQUI, check=True, env=dict(os.environ, SOLO_VER='1', MAS='&parcela', LIMITE='200', **e))
+    corre([dict(todo, mini='a', danos=dan, fuego=k, viento=V(j), en=20) if j == 0 else dict(todo, fuego=k, viento=V(j), en=20) for j, (_, k, _) in enumerate(E)] + [dict(cerca, fuego='d', viento=V(0), en=20)], VENTANA='760,760'); I = [Image.open(os.path.join(D, f'{k}.png')).convert('RGB') for k in range(5)]
+    corre([dict(cerca, mini='a', danos=dan, fuego=k, viento=V(1), en=20) if j == 0 else dict(cerca, fuego=k, viento=V(1), en=20) for j, (_, k, _) in enumerate(E[1:])], VENTANA='760,760', PELI='60'); N = [I[4]] + [Image.open(os.path.join(D, f'{k}.png')).convert('RGB') for k in range(3)]
+    corta = lambda i, w: i.crop(((i.width - w) // 2, 0, (i.width + w) // 2, i.height)); W, H, M, CAB = 620, I[0].height, 10, 84; h = round(H * W / I[0].width); o = Image.new('RGB', (4 * W + 5 * M, CAB + H + h + 2 * M + 34), '#231a16'); d = ImageDraw.Draw(o)
+    for c, (t, _, s) in enumerate(E): x = M + c * (W + M); d.text((x, 8), t, font=f(32), fill='#e0ae3c'); d.text((x, 50), s, font=f(20), fill='#f2e7cc'); o.paste(corta(N[c], W), (x, CAB)); o.paste(I[c].resize((W, h), Image.LANCZOS), (x, CAB + H + M))
+    d.text((M, o.height - 28), FUENTE + ' · incendios inventados', font=f(18), fill='#b9a98c'); o.save(os.path.join(AQUI, 'datos', 'lamina-fuego.png')); print(o.size)
+    P = tempfile.mkdtemp(); w = 480
+    T = [[corta(Image.open(os.path.join(D, f'{k}-{q:02d}.png')).convert('RGB'), w) for q in range(60)] for k in range(3)]
+    for q in range(60):
+        o = Image.new('RGB', (3 * w + 4 * M, (H + 56) // 2 * 2), '#231a16'); d = ImageDraw.Draw(o)
+        for c in range(3): d.text((M + c * (w + M), 8), E[c + 1][0], font=f(30), fill='#e0ae3c'); o.paste(T[c][q], (M + c * (w + M), 48))
+        o.save(os.path.join(P, f'{q:02d}.png'))
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '12', '-stream_loop', '1', '-i', os.path.join(P, '%02d.png'), '-c:v', 'libx264', '-crf', '15', '-pix_fmt', 'yuv420p', os.path.join(AQUI, 'datos', 'fuego-animado.mp4')], check=True); sys.exit()
 if sys.argv[1:] == ['derribo']:
     V = [(84, 78, 60, -12, 46), (98, 73, 34, -28, 48)]; subprocess.run(['node', 'ver-sin-grafica.mjs', *(json.dumps(dict(zip(CLAVES, v), fachada='relieve', danos=n)) for n, v in ((None, V[0]), ('ejemplo', V[0]), ('hundido', V[0])))], cwd=AQUI, check=True, env=dict(os.environ, SOLO_VER='1'))
     I = [Image.open(os.path.join(D, f'{k}.png')).convert('RGB').crop((560, 0, 992, 480)) for k in range(3)]; M = 10; w = 648; o = Image.new('RGB', (3 * w + 4 * M, 720 + 84), '#231a16'); d = ImageDraw.Draw(o)

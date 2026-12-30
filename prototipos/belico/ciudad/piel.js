@@ -40,7 +40,8 @@ export function cubiertas(b, cub, muro, murosDe) { // murosDe: color propio de p
 }
 
 export async function calle(c, png) {
-  const lado = c.ancho / 2, tex = await Promise.all(png.map(async b => { // índices de paleta: así un ambiente nuevo es otra paleta
+  // con recorte (parcela.js), cada mitad se compone con el trozo que le toca de las dos imágenes
+  const lado = c.ancho / 2, mitades = c.recorte ? await Promise.all([0, 1].map(async h => { const l = new OffscreenCanvas(lado, c.alto), g = l.getContext('2d'); for (const [k, b] of png.entries()) { const im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); g.drawImage(im, k * c.entero / 2 - c.recorte[0] - h * lado, -c.recorte[1]); im.close(); } return l; })) : png, tex = await Promise.all(mitades.map(async b => { // índices de paleta: así un ambiente nuevo es otra paleta
     const im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), l = new OffscreenCanvas(lado, c.alto).getContext('2d', { willReadFrequently: true }); l.drawImage(im, 0, 0); const p = l.getImageData(0, 0, lado, c.alto).data, r = new Uint8Array(lado * c.alto); for (let i = 0; i < r.length; i++) r[i] = p[i * 4];
     const t = new T.DataTexture(r, lado, c.alto, T.RedFormat, T.UnsignedByteType); t.unpackAlignment = 1; t.needsUpdate = true; return t; }));
   const col = new T.Color(), pal = new T.DataTexture(new Float32Array(c.paleta.flatMap(h => [...col.set(h).toArray(), 1])), c.paleta.length, 1, T.RGBAFormat, T.FloatType); pal.needsUpdate = true;

@@ -2,28 +2,28 @@
 // Los nombres son los de disparos-recetas.js y explosiones-recetas.js. PROPUESTA: los números son de juego, se cambian aquí y nada más.
 import { azar, castigo, centro, huella, largo, manzanaDe } from './danos.js'; import { incendia, marca, ruido } from './marcas.js'; import { alcance } from './derribo.js';
 export const radio = dano => +(.36 * Math.cbrt(dano)).toFixed(2); // el volumen que se lleva es proporcional al daño: para el doble de radio hace falta ocho veces más
-// dano: 0, solo marca. entra: metros que se mete antes de estallar (en las flechas, lo que atraviesa). fuego: metros de fachada que prende siempre. prende: probabilidad de que la explosión deje un incendio
+// dano: 0, solo marca. entra: metros que se mete antes de estallar (en las flechas, lo que atraviesa). fuego: metros de fachada que prende siempre. arde: qué se quema, si no es el propio edificio (fuego.js). prende: probabilidad de que la explosión deje un incendio
 export const ARMAS = {
   fusil: { nombre: 'Fusil', dano: 0, rafaga: [6, .5] }, ametralladora: { nombre: 'Ametralladora', dano: 0, rafaga: [16, .55] },
   canon: { nombre: '25 mm, flecha', dano: 1.5, entra: 5, flecha: true }, canonHE: { nombre: '25 mm, explosivo', dano: 8, prende: .06, entra: .1 },
   carro: { nombre: 'Carro, flecha', dano: 6, entra: 12, flecha: true }, carroHE: { nombre: 'Carro, explosivo', dano: 200, prende: .3, entra: .8 },
   cohete: { nombre: 'Cohete RPG', dano: 45, prende: .25, entra: .3 }, dron: { nombre: 'Dron FPV', dano: 65, prende: .3, entra: .3 }, mortero: { nombre: 'Mortero', dano: 120, prende: .15, entra: .3 },
   artilleria: { nombre: 'Artillería', dano: 600, prende: .35, entra: .8 }, pesada: { nombre: 'Artillería pesada', dano: 1700, prende: .5, entra: 1.5 }, bomba: { nombre: 'Bomba aérea', dano: 9000, prende: .7, entra: 4 },
-  termobarica: { nombre: 'Termobárica', dano: 6000, entra: 2, fuego: 14 }, aire: { nombre: 'Estallido en el aire', dano: 0, metralla: 6 }, fosforo: { nombre: 'Fósforo', dano: 0, fuego: 7 }, municion: { nombre: 'Munición que estalla', dano: 2500, entra: 1, fuego: 9 },
+  termobarica: { nombre: 'Termobárica', dano: 6000, entra: 2, fuego: 14, arde: 'combustible' }, aire: { nombre: 'Estallido en el aire', dano: 0, metralla: 6 }, fosforo: { nombre: 'Fósforo', dano: 0, fuego: 7, arde: 'combustible' }, municion: { nombre: 'Munición que estalla', dano: 2500, entra: 1, fuego: 9, arde: 'combustible' },
 };
 const dentro = (m, [x, y], r) => Math.min(m.a[0], m.b[0]) < x + r && Math.max(m.a[0], m.b[0]) > x - r && Math.min(m.a[1], m.b[1]) < y + r && Math.max(m.a[1], m.b[1]) > y - r;
 // Resta una esfera [x, y, z, radio], z absoluta, y pica el muro de alrededor. Devuelve los muros que toca
 export function resta(p, danos, e, calle, pica = 1.7) { (danos.esferas ??= []).push(e); const T = new Set(p.muros.filter(m => dentro(m, e, alcance(e[3])))); if (pica) for (const m of marca(p, danos, [e[0], e[1]], e[2] - calle, { t: 'metralla', r: Math.max(.5, e[3] * pica) })) T.add(m); return T; }
-// Un incendio con su foco, para el humo: danos.focos, [x, y, z, ancho, volumen]
-export function prende(p, danos, [x, y, z], ancho, desde, semilla) { const T = incendia(p, danos, [x, y], ancho, desde, semilla), m = [...T][0]; if (m) (danos.focos ??= []).push([x, y, z, ancho, m.k]); return T; }
+// Un incendio con su foco, para el humo: danos.focos, [x, y, z, ancho, volumen, qué arde]
+export function prende(p, danos, [x, y, z], ancho, desde, semilla, tipo = 'edificio') { const T = incendia(p, danos, [x, y], ancho, desde, semilla), m = [...T][0]; if (m) (danos.focos ??= []).push([x, y, z, ancho, m.k, tipo]); return T; }
 // Un disparo que da en [x, y, z] y viaja hacia «dir» (unitario). calle: altura de la calle. t: de 0 a 1, para variar
 export function dispara(p, danos, arma, [x, y, z], dir, calle, t = .5) {
   const A = ARMAS[arma], T = new Set(), suma = l => { for (const m of l) T.add(m); }, zc = z - calle;
   if (A.rafaga) suma(marca(p, danos, [x, y], zc, { t: 'rafaga', ang: (t - .5) * .9, n: A.rafaga[0], paso: A.rafaga[1] }));
   if (A.metralla) suma(marca(p, danos, [x, y], zc, { t: 'metralla', r: A.metralla }));
-  if (A.dano) { const r = radio(A.dano), va = d => [x + dir[0] * d, y + dir[1] * d, z + dir[2] * d, r]; if (A.flecha) for (let d = 0; d <= A.entra; d += Math.max(.25, r * .9)) suma(resta(p, danos, va(d), calle, d ? 0 : 1.7)); else suma(resta(p, danos, va(A.entra), calle)); }
+  if (A.dano) { const r = radio(A.dano), va0 = [x, y], lejos = A.entra + r * 3 + 30, P = { ...p, muros: p.muros.filter(m => dentro(m, va0, lejos)) }, va = d => [x + dir[0] * d, y + dir[1] * d, z + dir[2] * d, r]; if (A.flecha) for (let d = 0; d <= A.entra; d += Math.max(.25, r * .9)) suma(resta(P, danos, va(d), calle, d ? 0 : 1.7)); else suma(resta(P, danos, va(A.entra), calle)); } // P: solo los muros de alrededor, que la flecha los repasa a cada paso
   const suerte = ruido(Math.round(x * 8), Math.round(y * 8), Math.round(z * 8)), ancho = A.fuego || (suerte < (A.prende || 0) ? 2.5 + radio(A.dano) * 1.5 : 0);
-  if (ancho) suma(prende(p, danos, [x, y, z], ancho, Math.max(0, zc < p.bajo ? 0 : 1 + Math.floor((zc - p.bajo) / p.planta)), Math.floor(t * 97)));
+  if (ancho) suma(prende(p, danos, [x, y, z], ancho, Math.max(0, zc < p.bajo ? 0 : 1 + Math.floor((zc - p.bajo) / p.planta)), Math.floor(t * 97), A.arde));
   return T;
 }
 // Qué cae en cada sitio según lo castigado que está (f, 0 a 1). La misma semilla da lo mismo en cada manzana. «cuanto»: proyectiles por cada 100 celdas en pleno foco

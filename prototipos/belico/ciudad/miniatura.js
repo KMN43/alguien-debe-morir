@@ -1,6 +1,6 @@
 // Aspecto de maqueta fotografiada de cerca: teleobjetivo, poca profundidad de campo, sombra suave en los encuentros y color de juguete.
 // Tres pasadas sobre la escena ya pintada: oclusión (a media resolución), color y foco, y desenfoque. Solo se pinta cuando algo cambia.
-import * as T from '../../../juego/web/three.module.min.js';
+import * as T from '../../../juego/web/three.module.min.js'; import { AIRE, valores } from './ambiente.js';
 // fov: grados (menos, más maqueta). borron: radio máximo, en partes del alto. nitido: franja enfocada y cuánto tarda en perderse, en partes de la distancia. roce: fuerza de la oclusión. color: saturación
 export const ESTILOS = {
   a: { nombre: 'Suave', fov: 20, borron: .008, nitido: [.09, .5], roce: .8, color: 1.12 },
@@ -33,30 +33,32 @@ const FOCO = `in vec2 vUv;uniform sampler2D cuadro;uniform vec2 punto;uniform fl
 
 const TRAMA = `const float BAYER[16]=float[](${[0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => ((v + .5) / 16).toFixed(5))});float trama(ivec2 c){return BAYER[(c.y&3)*4+(c.x&3)];}`;
 // La ciudad ya pintada, con la luz de las explosiones y su onda, cada una a píxeles tramados. Copia también el fondo, para que lo vivo quede detrás de lo que tiene delante
-const FONDO = `in vec2 vUv;uniform sampler2D cuadro,hondo;uniform mat4 vuelve;uniform vec4 luz[6],onda[4];uniform float fuerza[6],brio[4];out vec4 sale;${TRAMA}
+const FONDO = `in vec2 vUv;uniform sampler2D cuadro,hondo;uniform mat4 vuelve;uniform vec4 luz[6],onda[4];uniform float fuerza[6],brio[4],lumbre;out vec4 sale;${TRAMA}
   void main(){ float h=texture(hondo,vUv).r; vec3 c=texture(cuadro,vUv).rgb; gl_FragDepth=h; if(h<1.){ vec4 q=vuelve*vec4(vec3(vUv,h)*2.-1.,1.); vec3 p=q.xyz/q.w,n=normalize(cross(dFdx(p),dFdy(p))); float t=trama(ivec2(gl_FragCoord.xy)),l=0.;
-    for(int i=0;i<6;i++){ if(fuerza[i]<=0.)continue; vec3 d=luz[i].xyz-p; float k=dot(d,d)/(luz[i].w*luz[i].w); if(k<1.)l+=fuerza[i]*(1.-k)*(1.-k)*(.35+.65*max(0.,dot(n,normalize(d)))); } l=floor(l*6.+t)/6.; c+=(c+.03)*l*vec3(2.6,1.55,.7);
+    for(int i=0;i<6;i++){ if(fuerza[i]<=0.)continue; vec3 d=luz[i].xyz-p; float k=dot(d,d)/(luz[i].w*luz[i].w); if(k<1.)l+=fuerza[i]*(1.-k)*(1.-k)*(.35+.65*max(0.,dot(n,normalize(d)))); } l=floor(l*6.+t)/6.; c+=(c*lumbre+.03*min(1.,1.6/(lumbre+.6)))*l*mix(vec3(2.6,1.55,.7),vec3(2.7,1.15,.38),clamp((lumbre-1.)*.5,0.,1.));
     for(int i=0;i<4;i++){ if(brio[i]<=0.)continue; float d=onda[i].w-distance(p,onda[i].xyz); if(d>0.&&d<1.6&&t<brio[i]*.8)c=mix(c,vec3(.95,.9,.76),.5); else if(d>1.6&&d<5.&&t<brio[i]*.3)c*=.8; } } sale=vec4(c,1.); }`;
 const LISO = 'in vec2 vUv;uniform sampler2D cuadro;out vec4 sale;void main(){sale=linearToOutputTexel(vec4(texture(cuadro,vUv).rgb,1.));}';
 export function miniatura(pinta) {
-  let w = 0, h = 0, finura = 0, A, B, C, D, cuenta = {}; const plano = new T.Mesh(new T.PlaneGeometry(2, 2)), escena = new T.Scene(), cam = new T.Camera(); plano.frustumCulled = false; escena.add(plano);
+  let w = 0, h = 0, finura = 0, A, B, C, D, G = null, cuenta = {}; const plano = new T.Mesh(new T.PlaneGeometry(2, 2)), escena = new T.Scene(), cam = new T.Camera(); plano.frustumCulled = false; escena.add(plano);
   const u = v => ({ value: v }), comunes = { hondo: u(null), rango: u(new T.Vector2()), abre: u(new T.Vector2()) }, mat = (fragmentShader, uniforms) => new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VERTICE, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
   const roce = mat(ROCE, { ...comunes, punto: u(new T.Vector2()) }), color = mat(COLOR, { ...comunes, punto: u(new T.Vector2()), cuadro: u(null), roce: u(null), nitido: u(new T.Vector2()), foco: u(1), borron: u(1), fuerza: u(1) }), foco = mat(FOCO, { cuadro: u(null), punto: u(new T.Vector2()), borron: u(1), color: u(1), vela: u(.22) });
   const pasa = (m, destino) => { plano.material = m; pinta.setRenderTarget(destino); pinta.render(escena, cam); };
-  const fondo = new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VERTICE, fragmentShader: FONDO, depthFunc: T.AlwaysDepth, uniforms: { cuadro: u(null), hondo: u(null), vuelve: u(new T.Matrix4()), luz: u(Array.from({ length: 6 }, () => new T.Vector4())), onda: u(Array.from({ length: 4 }, () => new T.Vector4())), fuerza: u(new Float32Array(6)), brio: u(new Float32Array(4)) } }), liso = mat(LISO, { cuadro: u(null) });
-  const mide = (W, H, F) => { if (W === w && H === h && F === finura) return false; w = W; h = H; finura = F; for (const t of [A, B, C, D]) t?.dispose(); D = null; const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; A = new T.WebGLRenderTarget(w, h, { ...o, samples: F }); A.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); B = new T.WebGLRenderTarget(w >> 1, h >> 1, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }); C = new T.WebGLRenderTarget(w, h, { ...o, depthBuffer: false });
+  const fondo = new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VERTICE, fragmentShader: FONDO, depthFunc: T.AlwaysDepth, uniforms: { cuadro: u(null), hondo: u(null), vuelve: u(new T.Matrix4()), luz: u(Array.from({ length: 6 }, () => new T.Vector4())), onda: u(Array.from({ length: 4 }, () => new T.Vector4())), fuerza: u(new Float32Array(6)), brio: u(new Float32Array(4)), lumbre: u(1) } }), aire = mat(AIRE, { ciudad: u(null), cuadro: u(null), hondo: u(null), vuelve: u(new T.Matrix4()), centro: u(new T.Vector3()), medida: u(new T.Vector2()), bruma: u(null), manto: u(null), tinte: u(null), borde: u(null), cuanto: u(null), color: u(null) }), liso = mat(LISO, { cuadro: u(null) });
+  const mide = (W, H, F) => { if (W === w && H === h && F === finura) return false; w = W; h = H; finura = F; for (const t of [A, B, C, D, G]) t?.dispose(); D = G = null; const o = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; A = new T.WebGLRenderTarget(w, h, { ...o, samples: F }); A.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); B = new T.WebGLRenderTarget(w >> 1, h >> 1, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }); C = new T.WebGLRenderTarget(w, h, { ...o, depthBuffer: false });
     comunes.hondo.value = A.depthTexture; roce.uniforms.punto.value.set(1 / w, 1 / h); color.uniforms.punto.value.set(1 / w, 1 / h); foco.uniforms.punto.value.set(1 / w, 1 / h); color.uniforms.cuadro.value = A.texture; color.uniforms.roce.value = B.texture; foco.uniforms.cuadro.value = C.texture; return true; };
   return { // enfoque: distancia de la cámara a lo que se mira
     // vida: explosiones en marcha ({ escena, luces, ondas }); si la ciudad no ha cambiado (sucia = false), no se vuelve a pintar. E puede faltar: sin efecto
-    pinta(mundo, camara, enfoque, E, vida, sucia = true) { const t = pinta.getDrawingBufferSize(new T.Vector2()), nuevo = mide(t.x, t.y, E ? 4 : 0);
+    pinta(mundo, camara, enfoque, E, vida, sucia = true, amb = null) { // amb: { A, centro, radio } de ambiente.js
+      const t = pinta.getDrawingBufferSize(new T.Vector2()), nuevo = mide(t.x, t.y, E ? 4 : 0);
       if (nuevo || sucia) { pinta.setRenderTarget(A); pinta.render(mundo, camara); cuenta = { ...pinta.info.render }; } let X = A;
-      if (vida) { if (!D) { D = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); D.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); } const f = fondo.uniforms; f.cuadro.value = A.texture; f.hondo.value = A.depthTexture; f.vuelve.value.multiplyMatrices(camara.matrixWorld, camara.projectionMatrixInverse);
+      if (vida) { if (!D) { D = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); D.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); } const f = fondo.uniforms; f.lumbre.value = amb ? amb.A.lumbre : 1; f.cuadro.value = A.texture; f.hondo.value = A.depthTexture; f.vuelve.value.multiplyMatrices(camara.matrixWorld, camara.projectionMatrixInverse);
         for (let i = 0; i < 6; i++) { const q = vida.luces[i]; f.fuerza.value[i] = q ? q[4] : 0; if (q) f.luz.value[i].set(q[0], q[2], -q[1], q[3]); } for (let i = 0; i < 4; i++) { const q = vida.ondas[i]; f.brio.value[i] = q ? q[4] : 0; if (q) f.onda.value[i].set(q[0], q[2], -q[1], q[3]); }
         pasa(fondo, D); pinta.autoClear = false; pinta.render(vida.escena, camara); pinta.autoClear = true; X = D; }
+      const Z = X; if (amb) { G ??= new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }); const f = aire.uniforms; for (const [k, q] of Object.entries(valores(amb.A))) f[k].value = q; f.cuadro.value = X.texture; f.hondo.value = X.depthTexture; f.ciudad.value = A.depthTexture; f.vuelve.value.multiplyMatrices(camara.matrixWorld, camara.projectionMatrixInverse); f.centro.value.copy(amb.centro); f.medida.value.set(amb.radio, 0); pasa(aire, G); X = G; }
       if (!E) { liso.uniforms.cuadro.value = X.texture; pasa(liso, null); return cuenta; }
-      const k = Math.tan(camara.fov * Math.PI / 360); comunes.hondo.value = X.depthTexture; color.uniforms.cuadro.value = X.texture; comunes.rango.value.set(camara.near, camara.far); comunes.abre.value.set(k * camara.aspect, k); color.uniforms.nitido.value.fromArray(E.franja); color.uniforms.foco.value = enfoque; color.uniforms.fuerza.value = E.roce; color.uniforms.borron.value = foco.uniforms.borron.value = E.borron * h; foco.uniforms.color.value = E.color;
+      const k = Math.tan(camara.fov * Math.PI / 360); comunes.hondo.value = Z.depthTexture; color.uniforms.cuadro.value = X.texture; comunes.rango.value.set(camara.near, camara.far); comunes.abre.value.set(k * camara.aspect, k); color.uniforms.nitido.value.fromArray(E.franja); color.uniforms.foco.value = enfoque; color.uniforms.fuerza.value = E.roce; color.uniforms.borron.value = foco.uniforms.borron.value = E.borron * h; foco.uniforms.color.value = E.color;
       pasa(roce, B); pasa(color, C); pasa(foco, null); return cuenta; },
-    suelta() { for (const t of [A, B, C, D]) t?.dispose(); D = null; w = 0; },
+    suelta() { for (const t of [A, B, C, D, G]) t?.dispose(); D = G = null; w = 0; },
   };
 }
 
@@ -65,40 +67,58 @@ export function miniatura(pinta) {
 // focos: [x, y, z, ancho, tx, ty]; t, la dirección de la fachada. sol: hacia dónde está
 const TONOS = [[74, 74, 80], [122, 120, 120], [172, 167, 158], [212, 206, 192], [28, 26, 27], [44, 41, 41], [66, 62, 60], [92, 87, 82]].map(c => `vec3(${c.map(v => ((v / 255) ** 2.2).toFixed(4))})`).join();
 const PLANO = 'vec4 mvPosition=viewMatrix*vec4(bola.xyz,1.);mvPosition.xy+=position.xy*bola.w;gl_Position=projectionMatrix*mvPosition;';
-const lineal = l => l.map(c => `vec3(${c.map(v => ((v / 255) ** 2.2).toFixed(4))})`).join(), FAMI = lineal([[74, 74, 80], [122, 120, 120], [172, 167, 158], [212, 206, 192], [118, 106, 94], [160, 147, 130], [198, 185, 166], [226, 215, 196], [92, 90, 88], [134, 130, 124], [170, 165, 155], [198, 192, 180], [150, 156, 164], [192, 196, 198], [224, 225, 220], [246, 245, 238]]), LLAMA = lineal([[255, 252, 232], [255, 226, 128], [247, 164, 52], [205, 86, 32], [112, 46, 34]]);
+const lineal = l => l.map(c => new T.Vector3(...c.map(v => (v / 255) ** 2.2))), FAMI = lineal([[74, 74, 80], [122, 120, 120], [172, 167, 158], [212, 206, 192], [118, 106, 94], [160, 147, 130], [198, 185, 166], [226, 215, 196], [92, 90, 88], [134, 130, 124], [170, 165, 155], [198, 192, 180], [150, 156, 164], [192, 196, 198], [224, 225, 220], [246, 245, 238]]), LLAMA = lineal([[255, 252, 232], [255, 226, 128], [247, 164, 52], [205, 86, 32], [112, 46, 34]]);
 // vivo: para las explosiones; añade a cada bocanada «clase» [familia de color, calor, borde lleno, lado del sol]
-export const materialHumo = (sol, vivo = false) => new T.ShaderMaterial({ glslVersion: T.GLSL3, defines: vivo ? { VIVO: 1 } : {}, uniforms: { sol: { value: sol.clone().normalize() } },
+export const materialHumo = (sol, vivo = false) => new T.ShaderMaterial({ glslVersion: T.GLSL3, defines: vivo ? { VIVO: 1 } : {}, uniforms: { sol: { value: sol.clone().normalize() }, ...(vivo && { fami: { value: FAMI.map(c => c.clone()) }, llama: { value: LLAMA.map(c => c.clone()) }, grano: { value: .1 }, rompe: { value: new T.Vector2(1, 1) }, mueve: { value: new T.Vector2() }, alSol: { value: new T.Vector3(1, 1, 1) }, aSombra: { value: new T.Vector3(.66, .7, .84) }, mapaSol: { value: null }, matrizSol: { value: new T.Matrix4() }, foco: { value: Array.from({ length: 5 }, () => new T.Vector4(0, 0, 0, 1)) }, brillo: { value: new Float32Array(5) } }) }, // vivo: los colores, el grano y la irregularidad (humo, polvo) los pone estallido.js
     vertexShader: `in vec4 bola;in vec3 aire;
 #ifdef VIVO
-in vec4 clase;flat out vec4 vK;
+in vec4 clase;flat out vec4 vK;out float vSol,vFoco;uniform highp sampler2DShadow mapaSol;uniform mat4 matrizSol;uniform vec4 foco[5];uniform float brillo[5];
 #endif
 uniform vec3 sol;out vec2 vP;out vec2 vM;flat out vec3 vA;flat out vec2 vS;flat out vec2 vC;flat out float vR;void main(){
 #ifdef VIVO
-vK=clase;
+vK=clase; vec3 X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),en=bola.xyz+(X*position.x+Y*position.y)*bola.w*.6; vec4 s=matrizSol*vec4(en+normalize(sol)*1.2,1.); vec3 m=s.xyz/max(s.w,1e-4); // si le da el sol o la luna, por el mapa de sombras de la ciudad, y cuánto le alumbran los fuegos
+vSol=s.w<=0.||m.x<=0.||m.y<=0.||m.x>=1.||m.y>=1.?1.:texture(mapaSol,vec3(m.xy,m.z-.0005)); vFoco=0.; for(int i=0;i<5;i++){ float c=max(0.,1.-distance(en,foco[i].xyz)/foco[i].w); vFoco+=brillo[i]*c*(.4+.6*c); } vFoco=min(vFoco,.75);
 #endif
 vP=position.xy;vA=aire;vR=bola.w;vS=(viewMatrix*vec4(sol,0.)).xy;vC=vec2(dot(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),bola.xyz),dot(vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),bola.xyz));vM=vC+position.xy*bola.w;${PLANO}}`,
     fragmentShader: `
 #ifdef VIVO
-flat in vec4 vK;const vec3 FAMI[16]=vec3[](${FAMI});const vec3 LLAMA[5]=vec3[](${LLAMA});
+flat in vec4 vK;in float vSol,vFoco;uniform vec3 alSol,aSombra;uniform vec3 fami[16],llama[5];uniform float grano;uniform vec2 rompe,mueve;
+float hz(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float rz(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 o=vec2(0,1);return mix(mix(mix(hz(i),hz(i+o.yxx),f.x),mix(hz(i+o.xyx),hz(i+o.yyx),f.x),f.y),mix(mix(hz(i+o.xxy),hz(i+o.yxy),f.x),mix(hz(i+o.xyy),hz(i+o.yyy),f.x),f.y),f.z);}
+vec3 luces(int n){return mix(aSombra,alSol,clamp(vSol,0.,1.)*(.55+.15*float(n)))+vec3(1.,.5,.2)*vFoco;}
+float jiron(vec3 p){return rz(p)*.6+rz(p*2.3+7.)*.27+rz(p*5.+3.)*.13;}
 #endif
 in vec2 vP;in vec2 vM;flat in vec3 vA;flat in vec2 vS;flat in vec2 vC;flat in float vR;out vec4 sale;${TRAMA}const vec3 TONO[8]=vec3[](${TONOS});float azar(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
-      void main(){ float g=.25*exp2(max(0.,ceil(log2(length(vec2(dFdx(vM.x),dFdy(vM.y)))/.25)))); vec2 c=floor(vM/g),p=((c+.5)*g-vC)/vR; float q=dot(p,p),t=trama(ivec2(c)); 
+      void main(){ float pix=length(vec2(dFdx(vM.x),dFdy(vM.y)));
 #ifdef VIVO
-if(q>1.||t>vA.x*(vK.z>.5?(1.-q*q*q)*1.2:1.-q*.75))discard;
+float g=grano*exp2(max(0.,ceil(log2(pix*.75/grano)*2.)*.5)); // explosiones: grano fino (pedido por Jorge), de 10 cm de partida y nunca mucho más de un píxel de pantalla
+#else
+float g=.25*exp2(max(0.,ceil(log2(pix/.25))));
+#endif
+vec2 c=floor(vM/g),p=((c+.5)*g-vC)/vR; float q=dot(p,p),t=trama(ivec2(c)); 
+#ifdef VIVO
+// Que no se vean las bolas: cada bocanada se estira y gira a su manera, el borde se rasga con ruido y la luz va por sus bultos, no por la esfera
+float I=vK.x>.5&&vK.x<1.5?rompe.y:rompe.x,re=0.,bu=0.; if(I>0.){ float h=fract(vA.z*17.3),H=vK.x>.5&&vK.x<1.5?mueve.y:mueve.x,gasta=1.-min(1.,vA.x),a=vA.z*41.+H*(h-.5)*.45,k=1.+.45*I*h+.25*I*sin(H*.6+vA.z*50.); mat2 G=mat2(cos(a),-sin(a),sin(a),cos(a)); vec2 e=G*(p*(1.+.45*I))*vec2(1./k,k); if(dot(e,e)>3.)discard;
+vec3 w=vec3(p*(1.+.45*I)*(1.05+.2*min(vR,5.)),vA.z*53.+vR*.22+H*.32); w.y-=H*.16; w.xy+=(vec2(rz(w*.8+11.),rz(w*.8+29.))-.5)*1.5*I; bu=jiron(w); re=(bu-jiron(w+vec3(normalize(vS+vec2(.001))*.45,0.)))*min(I,1.5); float l=length(e)+(bu-.5)*2.*I*(1.+1.1*gasta)+gasta*.28; l=max(l,0.); q=l*l; p*=mix(1.,.62,min(I,1.)); }
+if(q>1.||t>mix(vA.x,sqrt(vA.x),step(.001,I)*step(vA.x,1.))*(vK.z>.5?(1.-q*q*q)*1.2:1.-q*.75))discard;
 #else
 if(q>1.||t>vA.x*(1.-q*.75))discard;
 #endif
 
         float nz=sqrt(1.-q),luz=dot(p,normalize(vS+vec2(.001)))*.67*.72+nz*.3+.27+(azar(floor(c/2.)+vA.z*97.)-.5)*.2+(t-.5)*.22;
 #ifdef VIVO
-luz+=vK.w*.3; if(vK.y>0.){float f=(1.-vK.y)*4.6+(1.-nz)*1.5+(t-.5)*.7; if(f<4.6){sale=linearToOutputTexel(vec4(LLAMA[int(clamp(floor(f),0.,4.))]*1.6,1.));return;}}
+luz+=(I>0.?max(vK.w,-.35):vK.w)*.3+re*1.25+(I>0.?(rz(vec3(vM*.24,3.))-.5)*.5*min(I,1.):0.); if(vK.y>0.){float f=(1.-vK.y)*4.6+(1.-nz)*1.5+(bu-.5)*I*step(.001,I)*4.+(t-.5)*.7; if(f<4.6){sale=linearToOutputTexel(vec4(llama[int(clamp(floor(f),0.,4.))]*1.6,1.));return;}}
 #endif
 int n=luz>.84?3:luz>.5?2:luz>.16?1:0;
 
 #ifdef VIVO
-        if(vA.y<=0.||t>=vA.y&&vA.y<=.2){sale=linearToOutputTexel(vec4(FAMI[int(vK.x)*4+n],1.));return;}
+        if(vA.y<=0.||t>=vA.y&&vA.y<=.2){sale=linearToOutputTexel(vec4(fami[int(vK.x)*4+n]*luces(n),1.));return;}
 #endif
-        sale=linearToOutputTexel(vec4(TONO[t<vA.y?n+4:vA.y>.2?max(0,n-(vA.y>.55?2:1)):n],1.)); }` });
+        vec3 hollin=TONO[t<vA.y?n+4:vA.y>.2?max(0,n-(vA.y>.55?2:1)):n];
+#ifdef VIVO
+hollin*=luces(n);
+#endif
+sale=linearToOutputTexel(vec4(hollin,1.)); }` });
 export function humo(escena, sol) {
   const llama = new T.ConeGeometry(1, 2.6, 5).translate(0, 1, 0), F = new T.MeshBasicMaterial(), cuadro = new T.PlaneGeometry(2, 2); let mallas = [];
   const M = materialHumo(sol);

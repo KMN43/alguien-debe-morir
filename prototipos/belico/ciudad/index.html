@@ -5,17 +5,24 @@
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#231a16;overscroll-behavior:none}
 body{color:#f2e7cc;font:20px/24px 'ADM Pixel',monospace;-webkit-font-smoothing:none;user-select:none;-webkit-user-select:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:grab}
-#variantes{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:6px}
-#danos{position:absolute;left:10px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);display:flex;gap:6px}
+#aire{pointer-events:none}#aire[hidden]{display:none}#variantes{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:6px}
+#danos{position:absolute;left:10px;right:10px;flex-wrap:wrap;pointer-events:none;top:calc(max(10px,env(safe-area-inset-top)) + 54px);display:flex;gap:6px}
 #mandos{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:6px}
-select{font:inherit;color:inherit;height:48px;padding:0 10px;border:0;background:#231a16;box-shadow:inset 0 0 0 2px #e6d6b0;cursor:pointer}button{font:inherit;color:inherit;height:48px;padding:0 14px;border:0;background:#231a16;box-shadow:inset 0 0 0 2px #e6d6b0;cursor:pointer}button:hover{background:#3b2d25}button[aria-pressed=true]{background:#e0ae3c;color:#231a16;box-shadow:none}:focus-visible{outline:2px solid #e0ae3c;outline-offset:3px}
+#danos>*{pointer-events:auto}select{font:inherit;color:inherit;height:48px;padding:0 10px;border:0;background:#231a16;box-shadow:inset 0 0 0 2px #e6d6b0;cursor:pointer}button{font:inherit;color:inherit;height:48px;padding:0 14px;border:0;background:#231a16;box-shadow:inset 0 0 0 2px #e6d6b0;cursor:pointer}button:hover{background:#3b2d25}button[aria-pressed=true]{background:#e0ae3c;color:#231a16;box-shadow:none}:focus-visible{outline:2px solid #e0ae3c;outline-offset:3px}
 @media(max-width:640px){#mandos{top:calc(max(10px,env(safe-area-inset-top)) + 108px);right:auto;left:10px}}
+#ajustes{position:absolute;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);bottom:10px;width:min(340px,calc(100vw - 20px));overflow:auto;padding:12px;background:#231a16;box-shadow:inset 0 0 0 2px #e6d6b0;font-size:16px;line-height:20px;scrollbar-color:#e6d6b0 #3b2d25}#ajustes [hidden]{display:none!important}#ajustes[hidden]{display:none}body:has(#ajustes:not([hidden])) #danos{right:360px}
+#ajustes .fila+.fila{margin-top:6px}#ajustes .fila{display:flex;flex-wrap:wrap;gap:6px}#ajustes .fila>*{flex:1 1 auto}#ajustes button,#ajustes select{height:40px;padding:0 10px}#ajustes fieldset{border:0;margin:0;padding:0}#ajustes legend{padding:14px 0 4px;color:#e0ae3c}#ajustes label{display:grid;grid-template-columns:1fr auto;padding:3px 0}#ajustes input[type=range]{grid-column:1/3;width:100%;height:20px;margin:0;accent-color:#e0ae3c;cursor:pointer}#ajustes .marca{display:flex;gap:8px;align-items:center;padding:10px 0 0;cursor:pointer}#ajustes .marca input{width:20px;height:20px;accent-color:#e0ae3c}#ajustes .tintas{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}#ajustes .tintas span{flex:1 0 100%}#ajustes input[type=color]{flex:1;min-width:0;height:32px;padding:0;border:0;background:none;cursor:pointer}#ajustes textarea{width:100%;margin:14px 0 6px;padding:8px;border:0;background:#3b2d25;color:inherit;font:13px/17px monospace;resize:vertical;user-select:text;-webkit-user-select:text}#ajustes p{margin:6px 0 0;min-height:20px;color:#e0ae3c}
 #pie{position:absolute;left:0;bottom:0;padding:4px 10px;background:#231a16;font-size:16px;line-height:20px}
 </style></head><body>
 <canvas aria-label="Volúmenes de la avenida Compromiso de Caspe"></canvas>
-<div id="variantes" role="group" aria-label="Fachadas"><button data-variante="plana">Plana</button><button data-variante="relieve">Relieve</button><button data-variante="gastada">Gastada</button></div>
-<div id="danos" role="group" aria-label="Daños"><button id="entera" aria-pressed="true">Entera</button><button id="danada" aria-pressed="false">Dañada</button><select id="arma" aria-label="Arma de cada clic"></select></div>
-<div id="mandos"><button id="miniatura" aria-pressed="false">Miniatura</button><button id="manzana">Manzana</button><button id="dron">Dron</button><button id="planta">Planta</button></div>
+<canvas id="aire" hidden aria-hidden="true"></canvas>
+<div id="variantes" role="group" aria-label="Fachadas"><button data-variante="plana">Plana</button><button data-variante="relieve">Relieve</button><button data-variante="gastada">Gastada</button><select id="ambiente" aria-label="Ambiente"></select></div>
+<div id="danos" role="group" aria-label="Daños"><button id="entera" aria-pressed="true">Entera</button><button id="danada" aria-pressed="false">Dañada</button><select id="arma" aria-label="Arma de cada clic"></select><select id="fuego" aria-label="Fuego y humo"></select><select id="viento" aria-label="Fuerza del viento"></select><select id="rumbo" aria-label="Hacia dónde sopla"></select></div>
+<div id="mandos"><button id="ajusta" aria-pressed="false">Ajustes</button><button id="miniatura" aria-pressed="false">Miniatura</button><button id="manzana">Manzana</button><button id="dron">Dron</button><button id="planta">Planta</button></div>
 <div id="pie">Cargando…</div>
-<script type="module" src="visor.js"></script>
+<script type="module">
+// El servidor no dice cuándo caduca cada archivo y el navegador puede quedarse con uno viejo: antes de arrancar se pregunta por todos (si no han cambiado, no se vuelven a bajar)
+const vistos = new Set(), mira = async u => { if (vistos.has(u)) return; vistos.add(u); const t = await (await fetch(u, { cache: 'no-cache' })).text(); await Promise.all([...t.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)].map(m => mira(new URL(m[1], u).href))); };
+try { await mira(new URL('visor.js', location.href).href); } catch {} await import('./visor.js');
+</script>
 </body></html>

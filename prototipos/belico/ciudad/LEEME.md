@@ -3,10 +3,11 @@
 Una zona urbana real para el sandbox: avenida Compromiso de Caspe y alrededores. **Hechas las fases 1 (volumen), 2 (tejados y calle), 3 (fachadas: los 718 edificios vestidos) y 4 (daños).** Jorge eligió «Relieve» (29-12-2026); «Plana» y «Gastada» siguen como opciones. Vista de dron inclinable (elegida por Jorge).
 
 - **Abrir:** servidor `alguien-debe-morir` (8840), `http://localhost:8840/prototipos/belico/ciudad/index.html`.
+- **Parcela:** `index.html?parcela` levanta solo cuatro manzanas; `?parcela=80292,81291`, las que se digan. Para probar efectos sin cargar la zona.
 - **Manejo:** arrastrar mueve; botón derecho o Mayús gira e inclina; rueda acerca. Con dos dedos, todo a la vez. «Dron» y «Planta» colocan la vista; «Manzana» va a la 80292, la del piloto, y «Plana», «Relieve» y «Gastada» cambian la fachada de toda la zona (también `?fachada=plana`).
 - **Daños:** un clic en una fachada es un impacto; en un tejado, un derrumbe de la fachada más cercana. «Dañada» reparte daños por semilla en toda la zona (cada pulsación, otra; también `?danos=4`) y «Entera» los quita todos, también los de los clics.
-- **Regenerar, en este orden:** `python ciudad.py`, `python cubiertas.py`, `node tejados.mjs`, `python calle.py`, `node fachadas.mjs` (con un prefijo de referencia, solo esa manzana). **Comprobar:** `node prueba.mjs` (unos 17 s; `node prueba.mjs fachadas`, `danos`..., solo esa parte).
-- **Capturas sin usar la gráfica:** `node ver-sin-grafica.mjs '{"inclina":42}'` (también prueba los mandos; `"fachada":"gastada"` elige variante). `python lamina.py` → las tres variantes, `datos/lamina-fachadas.png`; `python lamina.py zona` → conjunto y familias, `datos/lamina-zona.png`; `danos` → los tres aspectos de daño; `danada` → la zona dañada. Con `"danos":{"semilla":4}` en la vista sale dañada. `SOLO_VER=1` salta las comprobaciones de mandos, reparto y daños; `PUERTO=9378` permite otra tanda a la vez. No lanzarla junto a `prueba.mjs`: se agotan sus 55 s.
+- **Regenerar, en este orden:** `python ciudad.py`, `python cubiertas.py`, `node tejados.mjs`, `python calle.py`, `node fachadas.mjs` (con un prefijo de referencia, solo esa manzana). **Comprobar:** `node prueba.mjs` (unos 20 s; `node prueba.mjs fachadas`, `danos`..., solo esa parte).
+- **Capturas sin usar la gráfica:** `node ver-sin-grafica.mjs '{"inclina":42}'` (también prueba los mandos; `"fachada":"gastada"` elige variante). `python lamina.py` → las tres variantes, `datos/lamina-fachadas.png`; `python lamina.py zona` → conjunto y familias, `datos/lamina-zona.png`; `danos` → los tres aspectos de daño; `danada` → la zona dañada. Con `"danos":{"semilla":4}` en la vista sale dañada. `SOLO_VER=1` salta las comprobaciones de mandos, reparto y daños; `PUERTO=9378` permite otra tanda a la vez; `MAS='&parcela'` añade algo a la dirección; `VENTANA=900,600` pinta menos y va más deprisa; `PELI=24` saca 24 fotogramas seguidos de cada vista; `LIMITE=100` amplía el tiempo. No lanzarla junto a `prueba.mjs`: se agotan sus 55 s.
 
 ## Cómo funciona
 `ciudad.py` cruza el Catastro (WFS INSPIRE: planta, plantas, año, uso, viviendas) con el relieve del IGN → `datos/avenida.json` → `volumen.js` (geometría, sin pantalla) → `visor.js`. `fuentes/` y `datos/` son de una zona real: solo en local, fuera de Git.
@@ -113,10 +114,73 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - **Velocidad real** (pedido por Jorge, 29-12-2026), tabla `VUELO`: fusil 900 m/s, flecha de carro 1.650, cohete 220, dron 40. A 80 m la flecha tarda unos 50 ms: se ve el trazo que recorre en un cuadro, no una bala.
 - **Origen** (`apunta`, en `visor.js`): el tiro directo sale de la calle, a la vista de la cámara si se puede, hasta 110 m y sin muros en medio. Artillería, bombas, morteros y drones vienen del cielo, sin boca a la vista. La esfera entra ya en la dirección del disparo, no en la de la cámara.
 - **Polvo** (pedido por Jorge): abanico en la calle al salir, según el tamaño de la boca, y rebufo en los cohetes. En el impacto, un cono hacia fuera, un velo que resbala por el muro y el de la acera.
+- **Sin bolas a la vista** (pedido por Jorge, 30-12-2026): en `materialHumo` cada bocanada se estira, gira y se rasga con ruido, y la luz va por sus bultos y no por la esfera. `irregular` en `ESTALLA`: el de `explosion` vale para el humo y las llamas, el de `impacto` para todo el polvo; 0 devuelve las bolas lisas.
+- **La luz llega al humo y al polvo** (pedido por Jorge, 30-12-2026): `ilumina` y `alumbra` en `estallido.js`. La nube mira el mapa de sombras de la ciudad: donde le da, el color del sol o la luna; donde no, el del cielo; y se enciende cerca de fuegos y fogonazos. El humo de los incendios toma los mismos colores del ambiente (`claro` y `umbra` en `fuego.js`).
+- **Valores por defecto:** los del JSON de Jorge del 30-12-2026 (`datos/fuego-jorge.json`), fuego y explosiones.
+- **Tope de humo:** `TOPE` en `fuego.js`, 7.000 planos entre todos los incendios. Con pocos no cambia nada; con la ciudad dañada (más de 60 focos) cada columna lleva menos bocanadas y más gordas.
+- **Disparar sin tirones** (30-12-2026): en vivo, el daño se reparte entre cuadros (`encarga` y `avanza` en `fachada-piel.js`, con `derribaA`, `construyeA` y `emiteA`, que se paran a trozos). La manzana vieja sigue a la vista hasta que la nueva está entera; lo que se derrumba sale entonces, como una segunda explosión (`solo` en `estallido`). En las capturas (`quieto`) y con «Dañada» se sigue haciendo de golpe. El clic se busca por casillas (`busca.js`). Medido sin gráfica: el cuadro más largo pasa de 150-215 ms a menos de 30.
+- **Escombros en cono** (pedido por Jorge, 30-12-2026): salen del impacto dentro de un cono cuyo eje es la perpendicular a la superficie (`eje`: fachada, calle o tejado con su inclinación). `cono` (grados, 56) y `lanza` (fuerza) en `ESTALLA.explosion`. En un derrumbe, los trozos junto al impacto salen despedidos y el resto se desploma. Los mayores dejan estela de polvo.
+- **La nube se deforma** (pedido por Jorge, 30-12-2026): tras el golpe el ruido hierve con la hora, cada bocanada da vueltas y se hincha a su ritmo (`revuelve`) y al gastarse se rompe en jirones. Mando `deforma`, en `explosion` (humo) e `impacto` (todo el polvo).
 - **Explosión:** las recetas del sandbox (`explosiones-recetas.js`) en tres dimensiones. Contra una fachada, lo que iría hacia dentro se dobla hacia la calle. Destello y onda alumbran y recorren la ciudad.
 - **Derrumbe:** hasta 420 trozos del muro que falta caen y levantan polvo. La malla rota aparece de golpe, detrás de ellos.
+- **Grano:** el polvo y el humo de las explosiones van en una rejilla de 10 cm (antes 25), que de lejos no pasa mucho de un píxel de pantalla; pedido por Jorge (30-12-2026). Está en `materialHumo`, en `miniatura.js`. El de los incendios sigue en 25 cm.
+- **Ajustes** (pedido por Jorge, 30-12-2026): el panel «Ajustes» lleva también la explosión y el polvo del impacto, del disparo y del derrumbe; repite el tiro contra la misma fachada mientras se mueven los mandos y todo va en el mismo JSON. Son la tabla `ESTALLA` de `estallido.js`: casi todo multiplica la receta, y con 1 sale tal cual.
+- **Viento:** el humo y el polvo siguen el viento elegido, como los incendios (`orea`); de cara, resbalan por la fachada.
 - **Coste:** la ciudad se pinta una vez y se guarda; mientras dura (13-15 s como mucho) solo se pinta lo que se mueve, a 30 cuadros por segundo o menos. Si el vuelo pasa de 0,1 s, el daño se calcula al llegar; si no, antes de salir.
-- **Sin animación:** `?quieto`, o si el sistema pide menos movimiento. Para capturas, `"tiros":[[x,y,arma]],"en":segundos` en `ver-sin-grafica.mjs`; `VIVO=1` prueba la animación en marcha.
+- **Sin animación:** `?quieto`, o si el sistema pide menos movimiento. Para capturas, `"tiros":[[x,y,arma]],"en":segundos` en `ver-sin-grafica.mjs`; `VIVO=1` prueba en marcha los disparos y los fuegos dibujados.
+
+### Parcela y fuego dibujado (30-12-2026, fuego con volumen)
+**Parcela** (`parcela.js`): recorta los datos antes de levantar nada, con la misma geometría que la zona entera (lo comprueba `node prueba.mjs parcela`). Las cuatro de partida, 80282, 80286, 80292 y 81291, rodean un cruce; la calle de en medio mide unos 180 m, larga para un tiro de carro.
+
+| Medido sin gráfica | Zona entera, en planta | Parcela |
+|---|---|---|
+| Edificios | 718 | 38 |
+| Triángulos por cuadro | 1.146.000 | 73.000 |
+| Órdenes de dibujo | 56 | 17 |
+| Memoria de fachadas | 80 MB | 4,2 MB |
+
+**Fuego con volumen** (`fuego.js`), aprobado por Jorge el 30-12-2026: los tres sirven, cada uno para lo que se quema. Por código, sin PixelLab. Cada foco son bocanadas que nacen donde hay algo que arda, suben, se enfrían y se deshacen; cada una es un plano que pinta una bola con relieve y profundidad, así que se cortan entre sí y con los edificios, y el sol les da por su lado. Todas las de un foco comparten la rejilla de 0,25 m. Sin bucle, a 12 pasos por segundo.
+
+| Tipo | `?fuego=` | Cuándo (propuesta) | Sube, sin viento | Dura de media |
+|---|---|---|---|---|
+| Edificio | `d` | Cualquier explosión que prende | 70 m | 60 s |
+| Combustible | `e` | Termobárica, fósforo y munición (`arde` en `asedio.js`) | 100 m | 90 s |
+| Vehículo | `f` | Aún nadie: no hay vehículos en la ciudad. Con el selector, o `"incendios":[[x,y,ancho,1,3,"vehiculo"]]` | 48 m | 45 s |
+
+- **Valores:** los ajustó Jorge con el panel (30-12-2026); su JSON está en `datos/fuego-jorge.json`.
+- **De partida, «según lo que arde»**; el selector «Fuego» puede forzar uno. `?fuego=` vacío deja el tramado quieto.
+- **Dispersión** (dibujo de Jorge): 100 % al salir, la mitad a medio camino y nada al final.
+- **Viento:** fuerza y rumbo en los selectores o con `?viento=10,90` (m/s y grados hacia donde va; 90 es el este). Con más viento la columna se tumba, se alarga y se deshace antes.
+- **Semilla:** sale del punto donde prende. Cambia altura, grosor, tono, ritmo, giro del viento, llamas y duración; el ancho del incendio marca el tamaño de la columna.
+- **Dónde arde** (`arde` en `visor.js`, `sitios` en `derribo.js`): suelos que quedan junto al agujero, el escombro de lo caído y, solo si el muro sigue en pie, sus ventanas.
+- **Se apaga** (como lo pidió Jorge): no salen menos volutas; la columna se afina, baja y se vuelve tenue hasta quedar en un hilo que sigue tras las llamas (`cola`: 2,05 veces en edificio, 1,5 en combustible y 1,25 en vehículo). Luego deja de pintarse. En las capturas quietas los incendios preparados no se apagan.
+- **Panel de ajustes** (`ajustes.js`, botón «Ajustes» o `?ajustes`): deslizadores en vivo para cada tipo, con cuatro fuegos de prueba que no se apagan. «Copiar JSON» saca los tres tipos y el viento; para fijarlos, se pasan a la tabla `VOLUMEN`. «Aplicar» mete un JSON pegado. Lo tocado se recuerda en ese navegador, y se olvida si cambia la tabla.
+- **Coste:** hasta 210 planos por foco. **Falta medirlo en la gráfica de Jorge con muchos focos.** Todo se ajusta en la tabla `VOLUMEN`.
+
+**Ambientes** (`ambiente.js`, selector «Ambiente» o `?amb=oxido-dia`, `oxido-noche`, `ceniza-dia`, `ceniza-noche`). Pedidos por Jorge el 30-12-2026; siguen lo que eligió en el sandbox (D1, N2, C2 y CN1), pero con luz de verdad: sol rasante con sombras largas, luna fría, cielo y bruma por altura y distancia. En Ceniza, manto gris en lo que mira hacia arriba. De noche los fuegos alumbran mucho más y el humo se apaga con la luz. Copos y polvo van en una hoja aparte, con el viento elegido, sin repintar la ciudad. Todo se ajusta en la tabla `AMBIENTES`. Sin ambiente, la ciudad sale como antes. Lámina: `python lamina.py ambientes`. **Valores míos, a la espera de Jorge; coste sin medir en su gráfica** (una pasada más a pantalla completa).
+
+**Interiores rotos.** Lo que se ve por un agujero lleva su propio material (`MAT.DENTRO`): revoco caído, ladrillo, grietas y mugre; si cerca hubo un incendio, negro y ceniza. En los suelos abiertos, cascotes de tres triángulos cerca del agujero, como mucho unos 160 por volumen. Los patios y muros traseros que no tocó la explosión siguen limpios.
+
+**Los dibujados, descartados** (`figuras.js`): pixel art fotograma a fotograma dentro del 3D. Cada dibujo es un plano vertical de dos triángulos que mira a la cámara; un píxel son 0,25 m, como en las fachadas. Lo tapan los edificios de delante, alumbra y da sombra. Con `?fuego=a` se ve Brasa; `ciudad.fuego('b')` y `('c')` en la consola, los otros. **De partida, la página abre con el tramado quieto.** Lámina y vídeo: `python lamina.py fuego` → `datos/lamina-fuego.png` y `datos/fuego-animado.mp4` (unos 3 min).
+
+| Propuesta | De dónde sale | Planos por foco | Dibujos en memoria |
+|---|---|---|---|
+| Tramado (el de ahora) | Por código, quieto | 34, más 14 conos | 0 |
+| A · Brasa | GIF de Jorge: fuego y humo, un solo cuerpo | 1 | 1,1 MB |
+| B · Columna | Columna de humo de ansimuz: densa, a damero, luz de un lado | 4 a 8 | 1,1 MB |
+| C · Recorte | Explosión de Kelync y las nubes del planeta: planas, borde duro | 4 a 8 | 1,1 MB |
+
+- Las referencias solo sirvieron de guía: ninguna imagen suya se ha usado ni subido.
+- **Movimiento:** 12 dibujos por segundo en bucle (24 en A, 32 en B y C). Solo se repinta el fuego; la ciudad guardada, no.
+- **Color:** el sombreador deshace la corrección de la miniatura, así que en pantalla salen las tintas del dibujo.
+- **Rehacer:** los fotogramas salen de PixelLab (`create_image_pro_flash` y `animate_image_pixminimax`, con el primer dibujo también al final para cerrar el bucle) y `python figuras.py <carpeta>`, con una subcarpeta de PNG por figura, monta `figuras/`.
+- **Sin resolver:** el desenfoque de la miniatura ablanda la punta del humo. El humo de C apenas se mueve. El fuego dibujado no se apaga ni cambia de tamaño con el arma.
+- **No probado en una gráfica real.**
+
+**Vídeo del carro** (referencia de Jorge, visto fotograma a fotograma, sin sonido), para la fase siguiente:
+- **Impacto:** bola blanca y amarilla en un solo fotograma, unas 4 plantas de alto a los 0,08 s; naranja con lenguas a los 0,2-0,4 s; sin fuego al segundo. Humo oscuro y roto sobre el tejado entre 1 y 2 s; trozos ardiendo que caen de 1,7 a 3,5 s, con polvo claro al pie; de 4 a 6 s, bruma y llamas pequeñas en las ventanas.
+- **Disparo:** la imagen se quema en un fotograma, sin fuego a los 0,16 s; polvo claro y bajo que se abre a los lados y tarda 2-3 s en irse.
+- **Del disparo al impacto** no se puede medir: son planos distintos, montados. Se mantiene la velocidad real de `VUELO`.
 
 ### Derribo: esferas restadas y edificio hundido
 `derribo.js`. Con el aspecto `guerra`, un golpe es una esfera `[x, y, z, radio]` que se resta de fachada, forjados, tabiques y tejado, en cubos de 0,25 m y con borde irregular. Ver: `?ejemplo` y `?ejemplo=hundido`; ahí, cada clic resta una esfera donde da, también dentro del agujero. Lámina: `python lamina.py derribo`.
