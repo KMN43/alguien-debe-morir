@@ -15,7 +15,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 #pie{position:absolute;left:0;bottom:0;padding:4px 10px;background:#231a16;font-size:16px;line-height:20px}
 /* Interfaz de videojuego (interfaz.js): los controles de siempre siguen debajo, ocultos */
 body.juego #variantes,body.juego #danos,body.juego #mandos{display:none}body.juego.lista #pie{display:none}body.juego #pie{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);padding:14px 22px;font-size:20px;line-height:24px}
-body.juego[data-modo=tirar] canvas,body.juego[data-modo=obrar] canvas{cursor:crosshair}
+body.juego[data-modo=tirar] canvas,body.juego[data-modo=obrar] canvas,body.juego[data-modo=mandar] canvas{cursor:crosshair}
 .ico{display:block;flex:none;width:32px;height:32px;background:currentColor;-webkit-mask:url(interfaz/iconos.png) calc(var(--i)*-32px) 0/auto 32px;mask:url(interfaz/iconos.png) calc(var(--i)*-32px) 0/auto 32px;image-rendering:pixelated}
 .flecha{display:block;width:0;height:0;border:9px solid transparent;border-top:0;border-bottom:22px solid currentColor}
 kbd{font:inherit;font-size:16px;opacity:.6}
@@ -35,7 +35,7 @@ kbd{font:inherit;font-size:16px;opacity:.6}
 #lista{display:flex;flex-direction:column;gap:4px;width:280px;flex:none}#menu h1,#menu h2,#menu h3{font-weight:400;margin:0}#menu h1{font-size:40px;line-height:48px;margin-bottom:12px}#menu h2{font-size:20px;color:#e0ae3c;margin-bottom:14px}#menu h3{font-size:16px;line-height:20px;margin-bottom:6px}
 #lista button{text-align:left}#pagina{flex:0 1 520px;padding:20px 22px;background:#231a16;max-height:100%;overflow:auto}#pagina[hidden]{display:none}#pagina button{background:#3b2d25}#pagina button:hover{background:#5a4a3c}#pagina p{margin:0 0 12px}#pagina a{color:#e0ae3c}.grupo+.grupo{margin-top:18px}.opciones{display:flex;flex-wrap:wrap;gap:4px}.columna{flex-direction:column;margin-bottom:16px}.columna button{text-align:left}
 #pagina dl{display:grid;grid-template-columns:auto 1fr;gap:8px 22px;margin:0}#pagina dt{color:#e0ae3c}#pagina dd{margin:0}
-@media(max-width:700px){#modos button{flex-direction:column;gap:0;height:60px;padding:4px 6px;font-size:16px;line-height:20px}#modos kbd,#pausa kbd,#acciones kbd{display:none}#bandeja{width:100%}#modos{width:100%}#modos button{flex:1}#menu{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:16px}#lista{width:auto}#pagina{flex:none}}
+@media(max-width:880px){#modos kbd{display:none}#modos button{padding:0 8px 0 4px;gap:4px}}@media(max-width:700px){#modos button{flex-direction:column;gap:0;height:60px;padding:4px 6px;font-size:16px;line-height:20px}#modos kbd,#pausa kbd,#acciones kbd{display:none}#bandeja{width:100%}#modos{width:100%}#modos button{flex:1}#menu{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:16px}#lista{width:auto}#pagina{flex:none}}
 </style></head><body>
 <script>if (new URLSearchParams(location.search).get('interfaz') !== 'antes') document.body.classList.add('juego')</script>
 <canvas aria-label="Volúmenes de la avenida Compromiso de Caspe"></canvas>

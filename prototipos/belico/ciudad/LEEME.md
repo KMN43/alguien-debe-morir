@@ -217,6 +217,15 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - **Disparo:** la imagen se quema en un fotograma, sin fuego a los 0,16 s; polvo claro y bajo que se abre a los lados y tarda 2-3 s en irse.
 - **Del disparo al impacto** no se puede medir: son planos distintos, montados. Se mantiene la velocidad real de `VUELO`.
 
+### Tropa: vehículos que se mueven, disparan y arden (31-12-2026)
+Modo **Mandar** (tecla 5): un toque elige; en la calle, mueve; en un edificio, dispara; «Atacar» sirve para cualquier blanco. Los iconos de vehículo despliegan otro. En la parcela ya hay una escuadra y varios vehículos; en la ciudad entera hay que desplegarlos.
+- `rutas.js`, sin pantalla: calle en casillas de 1 m (`terreno`), tabla `MOVILES` (anchura, fuerza, velocidad, arma, `retro`) y tabla `OBSTACULOS` (fuerza para aplastarlo, daño que lo destruye, coste a pie). `trato` dice si uno pasa, aplasta, tira o no puede; `ruta` busca el camino o dice qué lo corta. **Los números son de juego, por ajustar.**
+- `tropa.js`: parado, el vehículo está en la ciudad pintada, con su sombra; en marcha pasa a la capa viva, con sombra sencilla, para no repintar la ciudad. `rotos` guarda los obstáculos destruidos; `crateres.js` los quita (`falta`) y quedan restos bajos que ya no estorban. «Ciudad entera» lo repone todo.
+- El tiro sale de la boca real del arma (`torre.boca` en `piezas-vehiculos.js`) y usa los mismos `tira` y explosiones que Disparar.
+- Retroceso (`retro`, `patada`, `mece`): el cañón recula dentro de la torre y vuelve; el casco se levanta por donde dispara, cede y se frena con un muelle. En ráfaga, un golpe por bala. Casco, torre y cañón son las partes 0, 1 y 2 de la malla (`parte`).
+- Un impacto que supere `aguanta` quema el vehículo: modelo `-roto` y fuego de tipo `vehiculo`.
+- Pruebas: `node prueba.mjs rutas`.
+
 ### Derribo: esferas restadas y edificio hundido
 `derribo.js`. Con el aspecto `guerra`, un golpe es una esfera `[x, y, z, radio]` que se resta de fachada, forjados, tabiques y tejado, en cubos de 0,25 m y con borde irregular. Ver: `?ejemplo` y `?ejemplo=hundido`; ahí, cada clic resta una esfera donde da, también dentro del agujero. Lámina: `python lamina.py derribo`.
 
