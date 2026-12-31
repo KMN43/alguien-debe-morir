@@ -1,6 +1,6 @@
 // Pinta las fachadas: material del muro por código (ladrillo, revoco, medianera) y las piezas del kit por papeles.
 import * as T from '../../../juego/web/three.module.min.js';
-import { manzanaDe } from './danos.js'; import { pinta, rejilla } from './marcas.js'; import { derriba, derribaA } from './derribo.js';
+import { manzanaDe } from './danos.js'; import { pinta, rejilla } from './marcas.js'; import { derriba, derribaA } from './derribo.js'; import { MUEVE } from './pedazos.js';
 import { ASPECTOS, ANCHO, ALTO, N_PIEZAS, MAT, VARIANTES, atlas, construyeA } from './kit.js';
 // color de cada papel; los que dependen del edificio (muro, tono, ropa) los resuelve el sombreador
 const PALETA = ['#000000', '#c2beb3', '#3f4a52', '#74848f', '#000000', '#000000', '#000000', '#000000', '#000000', '#45403e', '#6b4630', '#9a9a96', '#7b7b79', '#1d1b1c', '#e9e4d6', '#000000', '#b5afa3', '#d9d2c0', '#141112', '#93604a', '#5d3f35'];
@@ -59,22 +59,25 @@ export function materiales(gasto, marcas = sinMarcas) {
       if(r==18&&p.y<3)c=vec3(.028,.024,.022);
       return vec4(mix(c*(1.-tizne),vec3(.0085,.0075,.007),S),1.);
     }`;
-  const mat = calado => {
-    const m = new T.MeshLambertMaterial({ side: calado ? T.DoubleSide : T.FrontSide, shadowSide: T.DoubleSide });
+  // suelta: { marcas, hora, luz, fuerza, lumbre } para los trozos que caen (pedazos.js): el mismo muro, con su propio mapa y en movimiento
+  const mat = (calado, suelta = null) => {
+    const m = new T.MeshLambertMaterial({ side: calado || suelta ? T.DoubleSide : T.FrontSide, shadowSide: T.DoubleSide });
     m.onBeforeCompile = s => {
-      s.uniforms.piezas = { value: tex }; s.uniforms.marcas = marcas;
+      s.uniforms.piezas = { value: tex }; s.uniforms.marcas = suelta ? suelta.marcas : marcas; if (suelta) for (const k of ['hora', 'luz', 'fuerza', 'lumbre']) s.uniforms[k] = suelta[k];
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec2 uv2,ab;in vec4 dato,muro4,tono4,marca;flat out vec4 vMarca;flat out vec4 vDato;flat out vec3 vMuro;flat out vec3 vTono;out vec2 vUv2;out vec2 vAb;vec3 lin(vec3 c){return mix(pow(c*.9478672986+.0521327014,vec3(2.4)),c*.0773993808,vec3(lessThanEqual(c,vec3(.04045))));}').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDato=dato;vMarca=marca;vMuro=lin(muro4.rgb);vTono=lin(tono4.rgb);vUv2=uv2;vAb=ab;');
       // de lejos, cuatro muestras por píxel para que las ventanas no parpadeen
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + cabeza).replace('#include <color_fragment>', `#include <color_fragment>
         vec2 dx=dFdx(vUv2),dy=dFdy(vUv2); float paso=length(vec2(length(dx),length(dy))),lejos=clamp(paso-.6,0.,1.); vec2 ax=dFdx(vAb),ay=dFdy(vAb); vec4 f;
         if(paso<1.) f=fachada(vUv2,vAb,lejos); else { f=vec4(0.); for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*.5; vec4 c=fachada(vUv2+dx*o.x+dy*o.y,vAb+ax*o.x+ay*o.y,lejos); f+=vec4(c.rgb*c.a,c.a); } f.rgb/=max(f.a,1.); f.a/=4.; }
         if(f.a<.4)discard; diffuseColor.rgb=f.rgb;`);
+      if (suelta) { s.fragmentShader = s.fragmentShader.replace('if(f.a<.4)discard; diffuseColor.rgb=f.rgb;', 'if(f.a<.4)discard; diffuseColor.rgb=gl_FrontFacing?f.rgb:mix(vec3(.2,.17,.15),vec3(.2,.09,.06),azar2(floor(vAb/.25)))*.8;'); s.vertexShader = s.vertexShader.replace('void main() {', MUEVE.cabeza + '\nvoid main() {').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + MUEVE.normal).replace('vAb=ab;', 'vAb=ab;' + MUEVE.sitio);
+        s.fragmentShader = s.fragmentShader.replace('void main() {', 'in vec3 vSuelto;uniform vec4 luz[8];uniform float fuerza[8],lumbre;\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nfloat alumbra=0.; for(int i=0;i<8;i++){ if(fuerza[i]<=0.)continue; vec3 d=luz[i].xyz-vSuelto; float k=dot(d,d)/(luz[i].w*luz[i].w); if(k<1.)alumbra+=fuerza[i]*(1.-k)*(1.-k)*.7; } gl_FragColor.rgb+=(gl_FragColor.rgb*lumbre+.03*min(1.,1.6/(lumbre+.6)))*alumbra*mix(vec3(2.6,1.55,.7),vec3(2.7,1.15,.38),clamp((lumbre-1.)*.5,0.,1.));'); }
     };
-    m.customProgramCacheKey = () => `fachada-${gasto}-${calado}`; return m;
+    m.customProgramCacheKey = () => `fachada-${gasto}-${calado}-${!!suelta}`; return m;
   };
   // la sombra también pasa por los agujeros
   const sombra = new T.MeshDepthMaterial({ side: T.DoubleSide }); sombra.onBeforeCompile = s => { s.uniforms.marcas = marcas; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec2 ab;in vec4 marca;flat out vec4 vMarca;out vec2 vAb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMarca=marca;vAb=ab;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nflat in vec4 vMarca;in vec2 vAb;uniform sampler2D marcas;').replace('void main() {', 'void main() {\nif(vMarca.z>.5&&texelFetch(marcas,ivec2(floor(vAb/.25)+vMarca.xy),0).g>.938)discard;'); }; sombra.customProgramCacheKey = () => 'sombra-fachada';
-  return { solido: mat(false), calado: mat(true), sombra };
+  return { solido: mat(false), calado: mat(true), sombra, suelto: s => mat(true, s) };
 }
 
 function levanta(...q) { const g = levantaA(...q); for (;;) { const r = g.next(); if (r.done) return r.value; } }
@@ -84,6 +87,7 @@ function* levantaA(plan, muros, variante, M, danos, aspecto) {
     const o = g[k], b = new T.BufferGeometry(); if (!o.idx.length) continue; b.setAttribute('position', new T.BufferAttribute(o.pos, 3)); b.setAttribute('normal', new T.BufferAttribute(o.nor, 4, true)); b.setAttribute('uv2', new T.BufferAttribute(o.uv, 2)); b.setAttribute('ab', new T.BufferAttribute(o.ab, 2));
     b.setAttribute('muro4', new T.BufferAttribute(o.muro, 4, true)); b.setAttribute('tono4', new T.BufferAttribute(o.tono, 4, true)); b.setAttribute('dato', new T.BufferAttribute(o.dato, 4)); if (o.marca) b.setAttribute('marca', new T.BufferAttribute(o.marca, 4)); b.setIndex(new T.BufferAttribute(o.idx, 1));
     for (const v of Object.values(o)) grupo.userData.bytes += v.byteLength;
+    (grupo.userData.mallas ??= []).push({ pos: o.pos, nor: o.nor, uv: o.uv, ab: o.ab, muro: o.muro, tono: o.tono, dato: o.dato, idx: o.idx });
     const m = new T.Mesh(b, M[k]); m.receiveShadow = true; m.castShadow = k === 'solido'; if (o.marca) m.customDepthMaterial = M.sombra; grupo.add(m); // las barandillas no dan sombra: a 0,4 m por píxel de sombra sería un bloque
   }
   return grupo;
@@ -98,24 +102,28 @@ export function ropero(plan, escena) {
   const lista = [...manzanas.values()], tela = v => { const g = VARIANTES[v].gasto; if (!telas.has(g)) telas.set(g, materiales(g, uMarcas)); return telas.get(g); };
   const quita = (m, v) => { const g = m.pieles.get(v); g.traverse(o => o.geometry?.dispose()); escena.remove(g); m.pieles.delete(v); };
   // Aplica a una manzana los daños pendientes: qué falta, qué cae y las marcas de sus muros. Al ponerla se levanta de nuevo
-  const resuelve = m => { const piden = m.sucia; m.sucia = null; danos.abreTecho = ASPECTOS[aspecto].techo; let n = 0;
+  const resuelve = m => { const piden = m.sucia, mallas = m.pieles.get(m.puesta)?.userData.mallas; m.sucia = null; m.cambios = []; danos.abreTecho = ASPECTOS[aspecto].techo; let n = 0;
     if (ASPECTOS[aspecto].marcas) { if (!lienzo) { lienzo = mural(); } uMarcas.value = lienzo.uniforme.value; danos.mapas = lienzo.sitios; if (danos.esferas) for (const q of derriba(plan, m.muros, danos)) piden.add(q);
-      for (const q of m.muros) if (piden.has(q) && (danos.has(q) || danos.marcas?.has(q) || danos.fuego?.has(q) || danos.vol?.get(q.k)?.alcanza(q) || lienzo.sitios.has(q))) { if (!lienzo.pon(q, pinta(plan, q, danos))) console.warn('No caben más marcas'); n++; } uMarcas.value = lienzo.uniforme.value; }
-    m.mordiscos = null; m.puesta = null; for (const k of [...m.pieles.keys()]) quita(m, k); return n; };
+      for (const q of m.muros) if (piden.has(q) && (danos.has(q) || danos.marcas?.has(q) || danos.fuego?.has(q) || danos.vol?.get(q.k)?.alcanza(q) || lienzo.sitios.has(q))) { const viejo = lienzo.sitios.get(q)?.mapa, nuevo = pinta(plan, q, danos); if (mallas) m.cambios.push({ m: q, viejo, nuevo }); if (!lienzo.pon(q, nuevo)) console.warn('No caben más marcas'); n++; } uMarcas.value = lienzo.uniforme.value; }
+    m.mallas = mallas; m.mordiscos = null; m.puesta = null; for (const k of [...m.pieles.keys()]) quita(m, k); return n; };
   const pon = (m, v) => { if (m.sucia) resuelve(m); if (!m.pieles.has(v)) { const g = levanta(plan, m.muros, v, tela(v), danos, aspecto); m.pieles.set(v, g); escena.add(g); if (!m.mordiscos) { m.mordiscos = g.userData.mordiscos; m.tiznes = g.userData.tiznes; techoSucio = true; } } for (const [k, g] of m.pieles) g.visible = k === v; m.puesta = v; };
   // Un disparo, repartido entre cuadros: la manzana vieja sigue a la vista hasta que la nueva está entera, y entonces se cambian las dos cosas a la vez, malla y marcas
-  const obras = []; function* obra(m) { const piden = m.sucia, v = m.puesta, vale = m.turno; m.sucia = null; danos.abreTecho = ASPECTOS[aspecto].techo; const L = lienzo ??= mural(); danos.mapas = L.sitios; yield;
+  const obras = []; function* obra(m) { const piden = m.sucia, v = m.puesta, vale = m.turno; m.sucia = null; danos.abreTecho = ASPECTOS[aspecto].techo; const L = lienzo ??= mural(), cambios = [], mallas = m.pieles.get(v)?.userData.mallas || []; danos.mapas = L.sitios; yield;
     if (danos.esferas) for (const q of yield* derribaA(plan, m.muros, danos)) piden.add(q);
-    for (const q of m.muros) if (piden.has(q) && (danos.has(q) || danos.marcas?.has(q) || danos.fuego?.has(q) || danos.vol?.get(q.k)?.alcanza(q) || L.sitios.has(q))) { yield; if (!L.pon(q, pinta(plan, q, danos), true)) console.warn('No caben más marcas'); }
-    const g = yield* levantaA(plan, m.muros, v, tela(v), danos, aspecto); L.sube(); uMarcas.value = L.uniforme.value; for (const k of [...m.pieles.keys()]) quita(m, k); m.pieles.set(v, g); escena.add(g); m.mordiscos = g.userData.mordiscos; m.tiznes = g.userData.tiznes; techoSucio = true; return [m, vale]; }
+    for (const q of m.muros) if (piden.has(q) && (danos.has(q) || danos.marcas?.has(q) || danos.fuego?.has(q) || danos.vol?.get(q.k)?.alcanza(q) || L.sitios.has(q))) { yield; const viejo = L.sitios.get(q)?.mapa, nuevo = pinta(plan, q, danos); cambios.push({ m: q, viejo, nuevo }); if (!L.pon(q, nuevo, true)) console.warn('No caben más marcas'); }
+    const g = yield* levantaA(plan, m.muros, v, tela(v), danos, aspecto); const cambia = () => { if (!m.obra) return; L.sube(); uMarcas.value = L.uniforme.value; for (const k of [...m.pieles.keys()]) quita(m, k); m.pieles.set(v, g); escena.add(g); m.mordiscos = g.userData.mordiscos; m.tiznes = g.userData.tiznes; techoSucio = true; if (m.sucia) obras.push(m); else m.obra = false; }; return { m, vale, cambios, mallas, cambia }; }
   return {
     // «rehaz» sin prisa: apunta las manzanas y devuelve cuáles; «avanza» trabaja «ms» milisegundos y dice qué ha terminado
     encarga(muros) { const tocan = new Set(); for (const q of muros) { const m = manzanas.get(manzanaDe(plan, q)); (m.sucia ??= new Set()).add(q); m.medio = false; tocan.add(m); } return [...tocan].filter(m => m.puesta).map(m => { m.turno = (m.turno || 0) + 1; if (!m.obra) { m.obra = true; obras.push(m); } return [m, m.turno]; }); },
-    avanza(ms) { const fin = performance.now() + ms, hechas = []; while (obras.length && performance.now() < fin) { const m = obras[0], r = (m.paso ??= obra(m)).next(); if (!r.done) continue; m.paso = null; obras.shift(); hechas.push(r.value); if (m.sucia) obras.push(m); else m.obra = false; } return { hechas, queda: obras.length > 0 }; },
+    avanza(ms) { const fin = performance.now() + ms, hechas = []; while (obras.length && performance.now() < fin) { const m = obras[0], r = (m.paso ??= obra(m)).next(); if (!r.done) continue; m.paso = null; obras.shift(); hechas.push(r.value); } /* la malla no se cambia hasta que se llame a «cambia» */ return { hechas, queda: obras.length > 0 }; },
     lista, danos, variante: () => variante, viste: v => { variante = v; },
     // Tras cambiar «danos», rehace las manzanas de esos muros: en el mismo cuadro o, con «luego», una por cuadro desde la más cercana
     rehaz(muros, luego = false) { const t = performance.now(), tocan = new Set(); for (const q of muros) { const m = manzanas.get(manzanaDe(plan, q)); (m.sucia ??= new Set()).add(q); m.medio = false; tocan.add(m); } let pintados = 0;
-      if (!luego) for (const m of tocan) { const v = m.puesta; pintados += resuelve(m); if (v) pon(m, v); } return { pintados, manzanas: tocan.size, ms: performance.now() - t }; },
+      if (!luego) for (const m of tocan) { const v = m.puesta; pintados += resuelve(m); if (v) pon(m, v); } return { pintados, manzanas: tocan.size, ms: performance.now() - t, partes: luego ? [] : [...tocan].filter(m => m.cambios?.length).map(m => ({ cambios: m.cambios, mallas: m.mallas })) }; },
+    // la malla de lo que cae: geometría de trocea() con el material del muro. luces: los uniformes de miniatura.js
+    suelto(P, luces) { const g = new T.BufferGeometry(), A = (k, n, C, norma = false) => g.setAttribute(k, new T.BufferAttribute(new C(P[k === 'position' ? 'pos' : k === 'normal' ? 'nor' : k === 'uv2' ? 'uv' : k === 'muro4' ? 'muro' : k === 'tono4' ? 'tono' : k]), n, norma)); A('position', 3, Float32Array); A('normal', 3, Float32Array); A('uv2', 2, Float32Array); A('ab', 2, Float32Array); A('muro4', 4, Uint8Array, true); A('tono4', 4, Uint8Array, true); A('dato', 4, Uint8Array); A('marca', 4, Int16Array); A('pivote', 4, Float32Array); A('vuela', 4, Float32Array); A('gira', 4, Float32Array);
+      const t = new T.DataTexture(P.mapa, P.ancho, P.alto, T.RGFormat); t.unpackAlignment = 1; t.needsUpdate = true; const hora = { value: 0 }, M = new T.Mesh(g, tela(variante).suelto({ marcas: { value: t }, hora, luz: luces.luz, fuerza: luces.fuerza, lumbre: luces.lumbre })); M.receiveShadow = true; M.frustumCulled = false; M.layers.set(1); escena.add(M);
+      return { malla: M, dura: P.dura, trozos: P.trozos, triangulos: P.n / 3, pon(s) { hora.value = Math.max(0, s); M.visible = s < P.dura; }, quita() { escena.remove(M); g.dispose(); t.dispose(); M.material.dispose(); } }; },
     aspecto: a => { aspecto = a; }, // los trozos de tejado que faltan, solo si han cambiado desde la última vez
     mordiscos: () => { if (!techoSucio) return null; techoSucio = false; return { faltan: lista.flatMap(m => m.mordiscos || []), tiznes: lista.flatMap(m => m.tiznes || []), volumenes: [...danos.vol?.values() || []] }; },
     // Decide y levanta como mucho «cupo» manzanas por cuadro, para no dar tirones. Devuelve si algo ha cambiado y si queda trabajo
