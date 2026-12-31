@@ -8,6 +8,7 @@ python lamina.py explosiones: un disparo de carro y un derrumbe, paso a paso -> 
 python lamina.py miniatura: tres intensidades del aspecto de maqueta -> datos/lamina-miniatura.png.
 python lamina.py fuego: los tres tipos de fuego y el efecto del viento, en la parcela -> datos/lamina-fuego.png y datos/fuego-animado.mp4 (ffmpeg).
 python lamina.py ambientes: Óxido y Ceniza, de día y de noche -> datos/lamina-ambientes.png
+python lamina.py cielos: Techo de humo, Escarcha y Apagón junto a Ceniza -> datos/lamina-cielos.png
 python lamina.py danada: la zona dañada por semilla -> datos/lamina-danada.png."""
 import json, os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -32,6 +33,14 @@ if sys.argv[1:] == ['ambientes']:
     for k, i in enumerate(I): o.paste(i, (M + k % 4 * (w + M), 50 + k // 4 * (h + M)))
     for k, (t, _) in enumerate(E): d.text((M + k * (w + M), 8), t, font=f(32), fill='#e0ae3c')
     d.text((M, o.height - 28), FUENTE + ' · daños inventados', font=f(18), fill='#b9a98c'); o.save(os.path.join(AQUI, 'datos', 'lamina-ambientes.png')); sys.exit()
+if sys.argv[1:] == ['cielos']:
+    E = [('Ceniza, día (la de antes)', 'ceniza-dia'), ('Techo de humo', 'techo-dia'), ('Escarcha, alba', 'escarcha-alba'), ('Ceniza, noche (la de antes)', 'ceniza-noche'), ('Apagón', 'apagon-noche')]; dan = dict(aspecto='guerra', disparos=[['termobarica', 80, -2, 9], ['fosforo', 52, 1.6, 9], ['artilleria', 104, -4, 9]], incendios=[[82, 73, 9, 2, 3], [150, 62, 5, 2, 3]])
+    vs = [dict(zip(CLAVES, c), ambiente=k, en=28) for c in ((118, 60, 270, -12, 40), (80, 10, 95, 6, 32)) for _, k in E]; vs[0].update(mini='a', danos=dan, viento=[5, 45])
+    subprocess.run(['node', 'ver-sin-grafica.mjs', *map(json.dumps, vs)], cwd=AQUI, check=True, stdin=subprocess.DEVNULL, env=dict(os.environ, SOLO_VER='1', MAS='&parcela', LIMITE='170', VENTANA='700,640')); I = [Image.open(os.path.join(D, f'{k}.png')).convert('RGB') for k in range(len(vs))]
+    w, h = I[0].size; M = 10; o = Image.new('RGB', (5 * w + 6 * M, 50 + 2 * (h + M) + 30), '#231a16'); d = ImageDraw.Draw(o)
+    for k, i in enumerate(I): o.paste(i, (M + k % 5 * (w + M), 50 + k // 5 * (h + M)))
+    for k, (t, _) in enumerate(E): d.text((M + k * (w + M), 8), t, font=f(32), fill='#e0ae3c')
+    d.text((M, o.height - 28), FUENTE + ' · daños inventados', font=f(18), fill='#b9a98c'); o.save(os.path.join(AQUI, 'datos', 'lamina-cielos.png')); sys.exit()
 if sys.argv[1:] == ['fuego']:
     E = [('Con vendaval', 'd', 'La misma columna, tumbada y más deshecha'), ('Edificio', 'd', 'Negro y a jirones: 60 s de media'), ('Combustible', 'e', 'Más llama y columna más alta: 90 s'), ('Vehículo', 'f', 'Columna fina de puntos: 45 s')]; V = lambda j: [17, 90] if j == 0 else [5, 45]
     dan = dict(aspecto='guerra', incendios=[[104, -4, 4, 3, 2], [52, 1.6, 8, 1, 3], [82, 73, 9, 2, 3], [150, 62, 9, 2, 3]]); cerca, todo = dict(zip(CLAVES, (62, 40, 150, 8, 36))), dict(zip(CLAVES, (122, 66, 250, -12, 42))); corre = lambda vs, **e: subprocess.run(['node', 'ver-sin-grafica.mjs', *map(json.dumps, vs)], cwd=AQUI, check=True, env=dict(os.environ, SOLO_VER='1', MAS='&parcela', LIMITE='200', **e))
