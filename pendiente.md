@@ -39,6 +39,8 @@ Al crear partida se podrá elegir: **en local** (la sala en tu móvil o PC, por 
 
 ## Hecho sin publicar todavía
 
+- **Cuentas a la vista** (31-12-2026): tras el dado, fichas que suman (zombis y jugadores) en el saqueo y en la noche.
+- **Planear huida** (31-12-2026): con la última pieza, desde la Defensa y quedándose en la base; sustituye al robo con dos dados.
 - **Animaciones finales**: huida B y caída A en la pantalla final.
 - **Arreglo**: fallo si el vehículo se completaba en plena preparación.
 
