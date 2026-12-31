@@ -21,8 +21,8 @@ export function enseres(o, suelo) { const M = material(), L = Object.fromEntries
       if (z !== undefined) { ax.set(C, 0, -Z); az.set(Z, 0, C); } else { // apoyado en la cuesta
         ax.set(C * 2 * u, suelo(x + C * u, y + Z * u) - suelo(x - C * u, y - Z * u), -Z * 2 * u).normalize(); az.set(Z * 2 * u, suelo(x + Z * u, y - C * u) - suelo(x - Z * u, y + C * u), C * 2 * u).normalize(); }
       ay.crossVectors(az, ax).normalize(); az.crossVectors(ax, ay); Q.setFromRotationMatrix(B.makeBasis(ax, ay, az));
-      X.compose(P.set(x, (z ?? suelo(x, y) + .02) + (l[i].sube || 0), -y), Q, S.set(largo, 1, 1)); m.setMatrixAt(i, X); m.setColorAt(i, c.setScalar(.93 + mezcla(x, y, 3) * .1)); });
+      X.compose(P.set(x, (z ?? suelo(x, y) + .02) + (l[i].sube || 0), -y), Q, S.set(largo, k.startsWith('antena') ? .78 + mezcla(x, y, 29) * .5 : 1, 1)); m.setMatrixAt(i, X); m.setColorAt(i, c.setScalar(.93 + mezcla(x, y, 3) * .1)); });
     if (E.azotea) { borrable(m, l, k); const { quita } = m.userData; m.userData.cae = falta => quita(([x, y, , , , v]) => falta(x, y, v)); delete m.userData.quita; } else if (E.muro) { borrable(m, l, k); const { quita } = m.userData; m.userData.muro = roto => quita(q => q[5] && roto(...q[5], q)); delete m.userData.quita; } else borrable(m, l, k); // sin tejado debajo, desaparece; lo de la calle, si le cae un cráter
-    m.castShadow = E.sombra !== false; m.receiveShadow = true; m.frustumCulled = false; m.name = k; m.userData.fina = ['antena', 'antenavieja', 'parabolica', 'basura', 'alambre', 'papelera', 'ventilacion', 'moto', 'aspillera'].includes(k); m.userData.triangulos = G.idx.length / 3 * l.length; R.push(m); }
+    m.castShadow = E.sombra !== false; m.receiveShadow = true; m.frustumCulled = false; m.name = k; m.userData.fina = k.startsWith('antena') || ['parabolica', 'basura', 'alambre', 'papelera', 'ventilacion', 'moto', 'aspillera'].includes(k); m.userData.triangulos = G.idx.length / 3 * l.length; R.push(m); }
   return R; }
 export const mobiliario = (o, d) => enseres(o, (x, y) => cota(d, x, y));

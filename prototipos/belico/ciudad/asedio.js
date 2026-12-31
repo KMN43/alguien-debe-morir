@@ -20,8 +20,9 @@ export function resta(p, danos, e, calle, pica = 1.7) { (danos.esferas ??= []).p
 // Un incendio con su foco, para el humo: danos.focos, [x, y, z, ancho, volumen, qué arde]
 export function prende(p, danos, [x, y, z], ancho, desde, semilla, tipo = 'edificio') { const T = incendia(p, danos, [x, y], ancho, desde, semilla), m = [...T][0]; if (m) (danos.focos ??= []).push([x, y, z, ancho, m.k, tipo]); return T; }
 // Un disparo que da en [x, y, z] y viaja hacia «dir» (unitario). calle: altura de la calle. t: de 0 a 1, para variar
-export function dispara(p, danos, arma, [x, y, z], dir, calle, t = .5) {
+export function dispara(p, danos, arma, [x, y, z], dir, calle, t = .5, balas = null) {
   const A = ARMAS[arma], T = new Set(), suma = l => { for (const m of l) T.add(m); }, zc = z - calle;
+  if (balas) { const P = { ...p, muros: p.muros.filter(m => dentro(m, [x, y], 26)) }; for (const b of balas) suma(marca(P, danos, [b[0], b[1]], b[2] - calle, { t: 'bala' })); return T; } // una marca por bala, donde ha dado
   if (A.rafaga) suma(marca(p, danos, [x, y], zc, { t: 'rafaga', ang: (t - .5) * .9, n: A.rafaga[0], paso: A.rafaga[1] }));
   if (A.metralla) suma(marca(p, danos, [x, y], zc, { t: 'metralla', r: A.metralla }));
   if (A.dano) { const r = radio(A.dano), va0 = [x, y], lejos = A.entra + r * 3 + 30, P = { ...p, muros: p.muros.filter(m => dentro(m, va0, lejos)) }, va = d => [x + dir[0] * d, y + dir[1] * d, z + dir[2] * d, r]; if (A.flecha) for (let d = 0; d <= A.entra; d += Math.max(.25, r * .9)) suma(resta(P, danos, va(d), calle, d ? 0 : 1.7)); else suma(resta(P, danos, va(A.entra), calle)); } // P: solo los muros de alrededor, que la flecha los repasa a cada paso

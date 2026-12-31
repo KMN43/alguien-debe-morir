@@ -18,7 +18,7 @@ export function plano(p, [x, y], alcance = 12) {
   return p.muros.flatMap(m => { const [a, b, L] = eje(m); if (!m.celdas.length || a * tx + b * ty < .95) return []; const u = (X - m.a[0]) * a + (Y - m.a[1]) * b, f = Math.abs((Y - m.a[1]) * a - (X - m.a[0]) * b); return f < 1 && u > -14 && u < L + 14 ? [[m, u]] : []; });
 }
 // Una marca: rafaga { ang, n, paso } o metralla { r }. z, metros sobre la calle
-export function marca(p, danos, sitio, z, que) { danos.marcas ??= new Map(); const T = new Set(); for (const [m, u] of plano(p, sitio)) { if (!danos.marcas.has(m)) danos.marcas.set(m, []); danos.marcas.get(m).push({ ...que, u, z }); T.add(m); } return T; }
+export function marca(p, danos, sitio, z, que) { danos.marcas ??= new Map(); const T = new Set(); for (const [m, u] of plano(p, sitio)) { if (que.t === 'bala' && (u < -.4 || u > largo(m) + .4)) continue; if (!danos.marcas.has(m)) danos.marcas.set(m, []); danos.marcas.get(m).push({ ...que, u, z }); T.add(m); } return T; }
 // La onda de una explosión en [x, y, z] (z absoluta) rompe cristales hasta «lejos» metros, solo en las ventanas que la ven: ni a la vuelta de la esquina ni detrás de otro edificio
 export function onda(p, danos, [x, y, z], lejos) { const T = new Set(); if (lejos < 1) return T; danos.marcas ??= new Map();
   const cerca = p.muros.filter(m => Math.min(m.a[0], m.b[0]) < x + lejos && Math.max(m.a[0], m.b[0]) > x - lejos && Math.min(m.a[1], m.b[1]) < y + lejos && Math.max(m.a[1], m.b[1]) > y - lejos), lado = (a, b, X, Y) => (b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0]);
@@ -47,6 +47,7 @@ export function pinta(p, m, danos, viento = .18) {
     // 2. Ráfaga: puntos en línea que se abren hacia el final, con el arma subiendo; cada bala, cráter oscuro y polvo claro al lado
     const bala = (px, py) => { const g = r(); pon(px, py, C.CRATER); if (g < .8) pon(px - 1, py, C.POLVO); if (g < .5) pon(px, py + 1, C.POLVO); if (g > .45) pon(px + 1, py, C.DESCONCHE); if (g > .65) pon(px, py - 1, C.CRATER); if (g > .85) pon(px + 1, py - 1, C.LADRILLO); };
     if (q.t === 'rociada') for (let i = 0; i < q.n; i++) { const a = r() * 6.283, d = q.r / PX * (r() + r()) / 2 * 1.4; bala(cx + Math.cos(a) * d * 1.25, cy + Math.sin(a) * d); } // fuego sostenido contra una ventana: nube de impactos
+    if (q.t === 'bala') bala(cx, cy);
     if (q.t === 'rafaga') { let x = cx, y = cy, a = q.ang; for (let i = 0; i < q.n; i++) { const abre = .5 + i / q.n * 1.8, px = x + (r() - .5) * 2 * abre, py = y + (r() - .5) * 2 * abre; bala(px, py); a += .03 * (r() - .35); x += Math.cos(a) * q.paso / PX; y += Math.sin(a) * q.paso / PX; } }
   }
   // 3. Donde se juntan muchos impactos, el revoco se cae entero
