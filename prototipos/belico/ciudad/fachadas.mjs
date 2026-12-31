@@ -1,7 +1,7 @@
 // node fachadas.mjs [prefijo de referencia]: decide qué lleva cada módulo de fachada de toda la zona, o solo de una manzana -> datos/fachadas.json. Sin pantalla.
 // Un muro se parte en tramos según lo que tiene delante; un tramo, en columnas de unos 3 m, y cada columna, en plantas. Una celda, una pieza.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { inflateSync } from 'node:zlib';
-import { rejilla, lee, leeBin } from './tejados.mjs'; import { alto, cota } from './volumen.js'; import { empaca, LOCAL } from './kit.js';
+import { DATOS, rejilla, lee, leeBin } from './tejados.mjs'; import { alto, cota } from './volumen.js'; import { empaca, LOCAL } from './kit.js';
 export const MODULO = 3, LUCES = 60, M = .5; // ancho buscado, m² por debajo de los que un hueco es patio de luces, rejilla
 // V ventana, B balcón, T terraza, G galería, M mirador, v ventanuco, P paño ciego · bajo: D portal, C cierre metálico, E escaparate, J garaje, R ventana con reja
 export const HUECOS = 'VBTGMvDCEJR', SALEN = 'BTGM';
@@ -17,10 +17,15 @@ const sup = r => r.reduce((t, q) => t + q.reduce((s, [x, y], i) => { const [a, b
 export function calzadas() { const lee = leeCalle(); return (x, y) => { const v = lee(x, y); return v < 0 ? null : v >= 3 && v <= 7 || v === 15 || v === 16; }; } // asfalto, marcas, bordillo y bici
 // el índice de la paleta de la calle en un punto; -1 fuera del plano
 export function leeCalle() {
-  const c = lee('calle'), w = c.ancho / 2, T = [0, 1].map(k => { const b = readFileSync(new URL(`./datos/calle-${k}.png`, import.meta.url)), z = []; if (b[24] !== 8 || b[25] !== 0 || b[28]) throw Error('calle.png no es de grises de 8 bits'); for (let i = 8; i < b.length;) { const n = b.readUInt32BE(i); if (b.toString('latin1', i + 4, i + 8) === 'IDAT') z.push(b.subarray(i + 8, i + 8 + n)); i += n + 12; }
+  const c = lee('calle'), w = c.ancho / 2, T = [0, 1].map(k => { const b = readFileSync(new URL(`calle-${k}.png`, DATOS)), z = []; if (b[24] !== 8 || b[25] !== 0 || b[28]) throw Error('calle.png no es de grises de 8 bits'); for (let i = 8; i < b.length;) { const n = b.readUInt32BE(i); if (b.toString('latin1', i + 4, i + 8) === 'IDAT') z.push(b.subarray(i + 8, i + 8 + n)); i += n + 12; }
     const q = inflateSync(Buffer.concat(z)), o = new Uint8Array(w * c.alto); for (let y = 0; y < c.alto; y++) { const f = q[y * (w + 1)]; for (let x = 0; x < w; x++) { const i = y * w + x, a = x ? o[i - 1] : 0, u = y ? o[i - w] : 0, e = x && y ? o[i - w - 1] : 0, p = a + u - e, A = Math.abs(p - a), U = Math.abs(p - u), X = Math.abs(p - e); o[i] = q[y * (w + 1) + 1 + x] + (f === 1 ? a : f === 2 ? u : f === 3 ? a + u >> 1 : f === 4 ? A <= U && A <= X ? a : U <= X ? u : e : 0); } } return o; });
   return (x, y) => { const i = Math.floor((x - c.x) / c.mpp), j = Math.floor((c.y - y) / c.mpp); if (i < 0 || j < 0 || i >= c.ancho || j >= c.alto) return -1; return T[i < w ? 0 : 1][j * w + i % w]; };
 }
+
+// Lo anterior a 1940 en la zona grande (medio casco): revocos claros, balcones de forja alineados y algún mirador; ni terrazas, ni galerías de aluminio, ni garaje. Es una regla, no un dato de cada casa
+const VIEJO = { baja: ['VV', 'BV'], barrio: ['BB', 'BVB', 'BBV', 'VBV'], medio: ['BB', 'BVB', 'BMB', 'BBV'], alto: ['BB', 'BMB'] }, CAL = [...REVOCO, '#cdb48c', '#bfae95', '#c7a07c', '#d8cdb4'];
+export const antiguo = (e, C) => { if (!(e.ano > 0 && e.ano < 1940)) return C; const mat = suerte(e.ref, 'mat') < .16 ? 'ladrillo' : 'revoco', color = uno(mat === 'ladrillo' ? LADRILLO : CAL, e.ref, 'color'), casa = C.clase === 'vivienda', comercio = casa && C.familia !== 'baja' ? suerte(e.ref, 'com') < .7 : C.comercio;
+  return { ...C, epoca: 1, mat, color, ante: color, comercio, garaje: false, bajo: comercio ? C.comercio ? C.bajo : '#b9b2a6' : color, imposta: 1, patron: casa ? uno(VIEJO[C.familia], e.ref, 'patron') : 'VPV' }; };
 
 // Carácter del edificio: sale de plantas, año y viviendas; la ficha, si la hay, corrige color y ritmo
 export function caracter(e, ficha = {}) {
@@ -34,7 +39,7 @@ export function caracter(e, ficha = {}) {
     imposta: ficha.imposta ?? +(suerte(e.ref, 'imp') < .35), patron: ficha.patron || (clase === 'vivienda' ? uno(PATRON[fam], e.ref, 'patron') : clase === 'nave' ? 'VP' : 'VVV'), medianera: uno(MEDIANERA, e.ref, 'med'), patio: uno(PATIO, e.ref, 'pat'), persiana: uno(PERSIANA, e.ref, 'per') };
 }
 
-export function plan(d, cub, tej, manzana, fichas = {}, calzada = () => null) {
+export function plan(d, cub, tej, manzana, fichas = {}, calzada = () => null, nuevo = () => false) { // nuevo(e): edificios con las reglas del casco (antiguo, calles estrechas y peatonales)
   const todas = d.edificios.flatMap(e => e.partes.map(p => ({ e, p }))), suyas = todas.map((v, i) => i).filter(i => todas[i].e.ref.startsWith(manzana)), E = d.edificios.filter(e => e.ref.startsWith(manzana));
   const R = rejilla({ ...d, edificios: E }), { nx, ny, id, partes } = R, H = Float32Array.from(id, k => k ? partes[k - 1].e.suelo + alto(partes[k - 1].p, d) : -1e9);
   const celda = (x, y) => { const i = Math.floor((x - R.x0) / M), j = Math.floor((y - R.y0) / M); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; }, vecinas = i => [i % nx ? i - 1 : -1, i % nx < nx - 1 ? i + 1 : -1, i - nx, i + nx].filter(v => v >= 0 && v < id.length);
@@ -51,9 +56,9 @@ export function plan(d, cub, tej, manzana, fichas = {}, calzada = () => null) {
   const frente = en => [.2, .5, .8].some(t => { for (let f = .7; f < 28; f += .5) { const q = en(t, f), c = calzada(...q); if (c !== false) return true; if (f > 1.2 && R.en(...q)) return false; } return false; });
   // las semillas cuentan dentro de cada manzana: vestir más zona no cambia lo ya visto
   const cuentaE = new Map(), cuentaK = new Map(), sigue = (M, e) => { const q = e.ref.slice(0, 5), n = M.get(q) || 0; M.set(q, n + 1); return n; }, orden = new Map(E.map((e, i) => [e, i])), kl = partes.map(p => sigue(cuentaK, p.e));
-  const muros = [], fichasE = E.map(e => ({ ...caracter(e, fichas[e.ref]), i: sigue(cuentaE, e), pie: e.pie, suelo: e.suelo }));
+  const muros = [], fichasE = E.map(e => ({ ...(e.ficha ? { ...caracter(e, e.ficha), clase: 'publico', garaje: false, medianera: e.ficha.color, patio: e.ficha.color } : nuevo(e) && !fichas[e.ref] ? antiguo(e, caracter(e)) : caracter(e, fichas[e.ref])), i: sigue(cuentaE, e), pie: e.pie, suelo: e.suelo }));
   partes.forEach((p, k) => {
-    const { e } = p, ie = orden.get(e), C = fichasE[ie], casa = C.clase === 'vivienda', h = e.suelo + alto(p.p, d), s = sup(p.r);
+    const { e } = p, ie = orden.get(e), C = fichasE[ie], casa = C.clase === 'vivienda', estrecha = nuevo(e), h = e.suelo + alto(p.p, d), s = sup(p.r);
     p.r.forEach((q, iq) => q.forEach((a, ia) => {
       const b = q[(ia + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .02) return;
       const tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l, en = (u, f) => [a[0] + tx * u + ty * f, a[1] + ty * u - tx * f], n = Math.max(1, Math.round(l / M)); let tr = [];
@@ -74,9 +79,10 @@ export function plan(d, cub, tej, manzana, fichas = {}, calzada = () => null) {
           for (let f = f0; f < p.p; f++) {
             const r = suerte(...sem, c, f), x = { c, f, s: azar(...sem, c, f) % 251 }; let z = 'P';
             if (W < 1.55 || caseton) z = 'P';
+            else if (e.ficha?.ciego && (m.tipo !== 'calle' || p.p > 7)) z = 'P'; // iglesias: muro liso; las torres llevan sus huecos en singulares-zona.js
             else if (m.tipo === 'luces') z = c % 2 === 0 || r < .5 ? 'v' : 'P';
             else if (m.tipo === 'patio') z = f === 0 || !casa ? (r < .5 ? 'V' : 'P') : 'VGVV'[(c + azar(e.ref) % 4) % 4]; // pocas galerías y cocinas a ventana
-            else if (f) { const P = C.patron, j = c % (2 * P.length); z = P[j < P.length ? j : 2 * P.length - 1 - j]; if ((z === 'B' || z === 'T') && C.ano < 1990 && r < .28) z = 'G'; }
+            else if (f) { const P = C.patron, j = c % (2 * P.length); z = P[j < P.length ? j : 2 * P.length - 1 - j]; if ((z === 'B' || z === 'T') && C.ano < 1990 && !C.epoca && r < .28) z = 'G'; }
             else z = '?';
             if (f === f0 && w && techo(o - 1, ...en(uc, .4)) > z0(f) + .8) z = 'P';
             // cada pieza necesita su ancho; donde no cabe entera va la menor
@@ -86,6 +92,7 @@ export function plan(d, cub, tej, manzana, fichas = {}, calzada = () => null) {
             // solo sale a la calle o al patio lo que tiene sitio delante, y nunca sobre la propia cubierta
             if (SALEN.includes(z)) x.sale = +[-1, 0, 1].every(q => [.4, .9, 1.5].every(g => { const i = celda(...en(uc + q * (W / 2 - .1), g)); return i < 0 || libre(i, f0 === f && w ? -1e8 : z0(f) - 1); }));
             if (x.sale && [.1, W / 2, W - .1].some(u => [.5, .8, 1.1].some(g => { const v = exacto(...en(uc - W / 2 + u, g)); return v && cima(v) > z0(f) - .35; }))) x.sale = 0;
+            if (x.sale && estrecha && !(z === 'B' ? [2, 2.4] : [2, 2.6, 3.2]).every(g => libre(celda(...en(uc, g)), z0(f) - 1))) { x.z = z = 'V'; x.sale = undefined; } // enfrente también puede haber un voladizo: en una calle estrecha, ventana
             if (f === 0) x.base = Math.round(4 * Math.max(-.75, Math.min(.75, Math.max(...base) - e.suelo))) / 4; // la puerta, a la cota de su acera
             x.z = z; x.per = [0, 1, 1, 1, 2, 2, 2, 3, 3][Math.floor(suerte(...sem, c, f, 'p') * 9)]; const g = suerte(...sem, c, f, 'x');
             if (f && 'VM'.includes(z) && g < .15) x.mas = 'aire'; else if (!casa) ; else if (f && m.tipo === 'calle' && 'TB'.includes(z) && g < .22) x.mas = 'toldo'; else if (f && m.tipo !== 'calle' && 'Vv'.includes(z) && g < .4) x.mas = 'ropa';
@@ -97,13 +104,13 @@ export function plan(d, cub, tej, manzana, fichas = {}, calzada = () => null) {
   });
   // bajos a la calle: un portal en el tramo más largo; lo demás, locales de uno a tres módulos o ventanas con reja
   E.forEach((e, ie) => {
-    const cabe = m => +(Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) / m.n >= 2.1), C = fichasE[ie], T = muros.filter(m => m.e === ie && m.celdas.some(x => x.z === '?')).sort((a, b) => cabe(b) - cabe(a) || b.frente - a.frente || b.n - a.n || a.k - b.k); let nl = 0;
+    const cabe = m => +(Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) / m.n >= 2.1), C = fichasE[ie], T0 = muros.filter(m => m.e === ie && m.celdas.some(x => x.z === '?')); if (nuevo(e) && T0.length && !T0.some(m => m.frente)) { const m = T0.reduce((a, b) => cabe(b) - cabe(a) || b.n - a.n > 0 ? b : a); m.frente = true; } /* a una calle peatonal: su muro más largo hace de fachada */ const T = T0.sort((a, b) => cabe(b) - cabe(a) || b.frente - a.frente || b.n - a.n || a.k - b.k); let nl = 0;
     T.forEach((m, im) => {
       const ancho = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) / m.n, B = m.celdas.filter(x => x.z === '?').sort((a, b) => a.c - b.c), por = im ? -1 : Math.floor(B.length / 2), gar = !im && C.garaje && B.length > 2 ? 0 : -1;
       const tienda = C.comercio && m.frente && ancho >= 2.5; if (ancho < 2.1 || im && C.comercio && m.frente && !tienda) { for (const x of B) x.z = 'P'; return; } // un chaflán estrecho, sin local
       for (let i = 0; i < B.length;) {
         if (i === por) { B[i++].z = 'D'; continue; } if (i === gar) { B[i++].z = 'J'; continue; }
-        if (C.clase === 'nave') { B[i].z = i % 3 === 1 ? 'J' : 'P'; i++; continue; }
+        if (e.ficha?.ciego) { B[i++].z = 'P'; continue; } if (C.clase === 'nave') { B[i].z = i % 3 === 1 ? 'J' : 'P'; i++; continue; }
         if (!tienda) { B[i++].z = 'R'; continue; }
         const n = 1 + azar(e.ref, 'l', nl) % 3, color = LOCAL[azar(e.ref, 'c', nl) % LOCAL.length], cerrado = suerte(e.ref, 'a', nl) < .45, toldo = suerte(e.ref, 't', nl) < .3, pinta = suerte(e.ref, 'q', nl) < .5; nl++;
         for (let j = 0; j < n && i < B.length && i !== por && i !== gar; j++, i++) Object.assign(B[i], { z: cerrado || suerte(e.ref, 'b', nl, j) < .2 ? 'C' : 'E', local: nl, color, pinta: +pinta, rotulo: 1, ...(toldo && !cerrado ? { mas: 'toldo' } : {}) });
@@ -115,9 +122,9 @@ export function plan(d, cub, tej, manzana, fichas = {}, calzada = () => null) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const manzana = process.argv[2] || '', f = new URL('./fuentes/fichas.json', import.meta.url), p = plan(lee('avenida'), lee('cubiertas'), leeBin(), manzana, existsSync(f) ? lee('../fuentes/fichas') : {}, calzadas());
+  const manzana = process.argv[2] || '', f = new URL('./fuentes/fichas.json', import.meta.url), hoy = new URL('./datos/avenida.json', import.meta.url), suyos = process.env.ZONA === 'grande' && new Set(JSON.parse(readFileSync(hoy)).edificios.map(e => e.ref)), p = plan(lee('avenida'), lee('cubiertas'), leeBin(), manzana, existsSync(f) ? JSON.parse(readFileSync(f)) : {}, calzadas(), suyos ? e => !suyos.has(e.ref) : undefined); // los edificios de la ciudad de siempre no cambian
   if (!p.muros.length) { console.log('No hay edificios en la manzana', manzana); process.exit(1); }
-  writeFileSync(new URL('./datos/fachadas.json', import.meta.url), JSON.stringify(empaca(p))); const cuenta = (l, f) => l.reduce((o, x) => (o[f(x)] = (o[f(x)] || 0) + 1, o), {});
+  writeFileSync(new URL('fachadas.json', DATOS), JSON.stringify(empaca(p))); const cuenta = (l, f) => l.reduce((o, x) => (o[f(x)] = (o[f(x)] || 0) + 1, o), {});
   console.log(p.edificios.length, 'edificios; muros', cuenta(p.muros, m => m.tipo), 'piezas', cuenta(p.muros.flatMap(m => m.celdas), x => x.z), 'añadidos', cuenta(p.muros.flatMap(m => m.celdas), x => x.mas || '-'));
   console.log('familias', cuenta(p.edificios, e => e.familia), 'clases', cuenta(p.edificios, e => e.clase), 'con locales', p.edificios.filter(e => e.comercio).length);
 }

@@ -3,11 +3,12 @@ Real: calzadas, aceras y pasos (calle.py). Inventado con regla: qué hay en cada
 import json, os
 import numpy as np
 from PIL import Image
-AQUI = os.path.dirname(os.path.abspath(__file__)); MPP = .25
+from raster import DATOS, GRANDE
+AQUI = os.path.dirname(os.path.abspath(__file__)); MPP = .25; VECES = 3 if GRANDE else 1  # la zona ampliada tiene el triple de calles
 
 
 def sitios():
-    m = np.concatenate([np.array(Image.open(os.path.join(AQUI, 'datos', f'calle-{i}.png'))) for i in (0, 1)], 1); cal = json.load(open(os.path.join(AQUI, 'datos', 'calle.json'), encoding='utf8')); R = np.random.default_rng(7)
+    m = np.concatenate([np.array(Image.open(os.path.join(DATOS, f'calle-{i}.png'))) for i in (0, 1)], 1); cal = json.load(open(os.path.join(DATOS, 'calle.json'), encoding='utf8')); R = np.random.default_rng(7)
     calz = np.isin(m, (3, 4, 5, 6, 7)); acera = m < 3; blanco = m == 6; H, W = m.shape; xy = lambda c, f: (round(cal['x'] + (c + .5) * MPP, 2), round(cal['y'] - (f + .5) * MPP, 2))
     pc = lambda x, y: (int((x - cal['x']) / MPP), int((cal['y'] - y) / MPP))
     ocup = np.zeros((H, W), bool); O = dict(coche=[], furgon=[], moto=[], basura=[], bolsas=[], papelera=[], iglu=[], cascote=[], palet=[], puesto=[])
@@ -38,7 +39,7 @@ def sitios():
         O[k].append([*xy(q[0] - .5, q[1] - .5), round((ang(t) + (180 if R.random() < .5 else 0) + R.normal(0, 1.5)) % 360, 1), int(R.random() < .16)])  # último: 1 = quemado
     # en la acera: junto a la calzada, papeleras y palés; en cualquier parte, basura y cascote
     fs, cs = np.nonzero(acera); cerca = lambda f, c, r: suma(f - r, c - r, f + r, c + r) > 0
-    for k, cuantos, r, junto in (('papelera', 260, 2, 1), ('iglu', 60, 5, 1), ('palet', 70, 5, 0), ('cascote', 170, 7, 0), ('basura', 700, 5, 0)):
+    for k, cuantos, r, junto in ((k, n * VECES, r, j) for k, n, r, j in (('papelera', 260, 2, 1), ('iglu', 60, 5, 1), ('palet', 70, 5, 0), ('cascote', 170, 7, 0), ('basura', 700, 5, 0))):
         for _ in range(cuantos * 60):
             if len(O[k]) >= cuantos: break
             i = R.integers(len(fs)); f, c = fs[i], cs[i]
@@ -64,7 +65,7 @@ def sitios():
         O['puesto'].append([x, y, round((n + 90 + (180 if R.random() < .5 else 0)) % 360, 1), round(a[0] * MPP, 2)])
     for k in ('coche', 'furgon', 'moto'):  # nada aparcado dentro de un puesto
         O[k] = [q for q in O[k] if all(np.hypot(q[0] - p[0], q[1] - p[1]) > 13 for p in O['puesto'])]
-    json.dump(O, open(os.path.join(AQUI, 'datos', 'enseres.json'), 'w', encoding='utf8'), separators=(',', ':')); print({k: len(v) for k, v in O.items()}, 'quemados', sum(q[3] for q in O['coche'] + O['furgon']))
+    json.dump(O, open(os.path.join(DATOS, 'enseres.json'), 'w', encoding='utf8'), separators=(',', ':')); print({k: len(v) for k, v in O.items()}, 'quemados', sum(q[3] for q in O['coche'] + O['furgon']))
 
 
 if __name__ == '__main__':

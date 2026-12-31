@@ -1,16 +1,33 @@
 """Rejilla común de 0,25 m: ortofoto y qué volumen hay en cada píxel. Fila 0 al norte."""
 import os, subprocess
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-O, S, E, N, MPP = 677140, 4612258, 678540, 4612983, .25  # EPSG:25830
+GRANDE = os.environ.get('ZONA') == 'grande'  # ZONA=grande: la zona ampliada (zona.py), con sus datos aparte
+DATOS = os.path.join(AQUI, 'datos', *(['grande'] if GRANDE else []))
+O, S, E, N, MPP = (*((676550, 4612139, 678880, 4613661) if GRANDE else (677140, 4612258, 678540, 4612983)), .25)  # EPSG:25830; las dos, con la misma cuadrícula de 2 m
 ANCHO, ALTO, TROZOS = int((E - O) / MPP), int((N - S) / MPP), 4
 WMS = ('https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=EPSG:25830'
        '&BBOX={},{},{},{}&WIDTH={}&HEIGHT={}&FORMAT=image/jpeg')
 
 
+def orto_grande(col=5, fil=3):
+    """Lo mismo que orto(), en trozos de unos 500 m: la zona ampliada no cabe en cuatro tiras."""
+    C, F = [ANCHO * i // col for i in range(col + 1)], [ALTO * j // fil for j in range(fil + 1)]; im = Image.new('RGB', (ANCHO, ALTO))
+    def trozo(q):
+        i, j = q; f = os.path.join(AQUI, 'fuentes', 'grande', f'orto-{i}-{j}.jpg')
+        if not os.path.exists(f):
+            subprocess.run(['curl', '-sSf', '-m', '200', '-o', f + '.baja', WMS.format(O + C[i] * MPP, N - F[j + 1] * MPP, O + C[i + 1] * MPP, N - F[j] * MPP, C[i + 1] - C[i], F[j + 1] - F[j])], check=True); Image.open(f + '.baja').load(); os.replace(f + '.baja', f)
+        return q, f
+    with ThreadPoolExecutor(3) as p:
+        for (i, j), f in p.map(trozo, [(i, j) for i in range(col) for j in range(fil)]): im.paste(Image.open(f).convert('RGB'), (C[i], F[j]))
+    return np.asarray(im)
+
+
 def orto():
+    if GRANDE: return orto_grande()
     im = Image.new('RGB', (ANCHO, ALTO)); m = (E - O) // TROZOS
     for i in range(TROZOS):
         f = os.path.join(AQUI, 'fuentes', f'orto-{i}.jpg')

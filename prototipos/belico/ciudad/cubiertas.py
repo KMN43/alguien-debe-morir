@@ -2,7 +2,7 @@
 import json, os
 import numpy as np
 from ciudad import area, AQUI
-from raster import orto, volumenes
+from raster import DATOS, orto, volumenes
 
 PLANA, TEJA, CHAPA = 0, 1, 2
 # (R-B)/R de la mediana: por encima es teja. Contrastado a ojo sobre la ortofoto
@@ -33,8 +33,8 @@ def clasifica(d):
 
 
 if __name__ == '__main__':
-    d = json.load(open(os.path.join(AQUI, 'datos', 'avenida.json'), encoding='utf-8')); mat, col, medido = clasifica(d)
-    json.dump(dict(mat=mat, col=col, fuente='PNOA CC-BY 4.0 scne.es'), open(os.path.join(AQUI, 'datos', 'cubiertas.json'), 'w'), separators=(',', ':'))
+    d = json.load(open(os.path.join(DATOS, 'avenida.json'), encoding='utf-8')); mat, col, medido = clasifica(d)
+    json.dump(dict(mat=mat, col=col, fuente='PNOA CC-BY 4.0 scne.es'), open(os.path.join(DATOS, 'cubiertas.json'), 'w'), separators=(',', ':'))
     A = [0, 0, 0]
     for m, p in zip(mat, (p for e in d['edificios'] for p in e['partes'])): A[m] += sum(area(q) for q in p['r'])
     print(f'{medido} de {len(mat)} medidas en la foto · m²: plana {A[0]:.0f}, teja {A[1]:.0f}, chapa {A[2]:.0f}')

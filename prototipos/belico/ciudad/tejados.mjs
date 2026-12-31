@@ -92,10 +92,12 @@ export function tejados(d, cub) {
   return { pos: new Float32Array(pos), mat: new Uint8Array(mat), col: new Uint16Array(col), info };
 }
 
-export function leeBin() { const b = readFileSync(new URL('./datos/tejados.bin', import.meta.url)), n = b.readUInt32LE(0), t = (x, y) => b.buffer.slice(b.byteOffset + x, b.byteOffset + y); return { n, pos: new Float32Array(t(4, 4 + n * 36)), col: new Uint16Array(t(4 + n * 36, 4 + n * 38)), mat: new Uint8Array(t(4 + n * 38, 4 + n * 39)) }; }
-export const lee = f => JSON.parse(readFileSync(new URL(`./datos/${f}.json`, import.meta.url)));
+// ZONA=grande: la zona ampliada, con sus datos aparte
+export const DATOS = new URL(process.env.ZONA === 'grande' ? './datos/grande/' : './datos/', import.meta.url);
+export function leeBin() { const b = readFileSync(new URL('tejados.bin', DATOS)), n = b.readUInt32LE(0), t = (x, y) => b.buffer.slice(b.byteOffset + x, b.byteOffset + y); return { n, pos: new Float32Array(t(4, 4 + n * 36)), col: new Uint16Array(t(4 + n * 36, 4 + n * 38)), mat: new Uint8Array(t(4 + n * 38, 4 + n * 39)) }; }
+export const lee = f => JSON.parse(readFileSync(new URL(f + '.json', DATOS)));
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const t = Date.now(), r = tejados(lee('avenida'), lee('cubiertas')), n = r.mat.length; // por triángulo: 9 float32; luego volumen uint16 y material uint8
-  writeFileSync(new URL('./datos/tejados.bin', import.meta.url), Buffer.concat([Buffer.from(Uint32Array.of(n).buffer), Buffer.from(r.pos.buffer), Buffer.from(r.col.buffer), Buffer.from(r.mat.buffer)]));
+  writeFileSync(new URL('tejados.bin', DATOS), Buffer.concat([Buffer.from(Uint32Array.of(n).buffer), Buffer.from(r.pos.buffer), Buffer.from(r.col.buffer), Buffer.from(r.mat.buffer)]));
   console.log(n, 'triángulos en', Date.now() - t, 'ms', r.info);
 }

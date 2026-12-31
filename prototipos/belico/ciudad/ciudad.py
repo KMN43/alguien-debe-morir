@@ -103,8 +103,8 @@ class Relieve:
         return (z[i, j] * (1 - b) + z[i, j + 1] * b) * (1 - a) + (z[i + 1, j] * (1 - b) + z[i + 1, j + 1] * b) * a
 
 
-def genera():
-    w, s, e, n = CAJA; x0, y0 = (w + e) / 2, (s + n) / 2
+def genera(centro=None):  # centro: el origen de las coordenadas; si no se da, el de la caja
+    w, s, e, n = CAJA; x0, y0 = centro or ((w + e) / 2, (s + n) / 2)
     rel = Relieve(); edif = {}
     for t in re.split(r'<bu-ext2d:Building gml:id', lee('building'))[1:]:
         edif[campo(t, 'localId')] = dict(ref=campo(t, 'localId'), ano=int((campo(t, 'beginning') or '0')[:4].strip('-') or 0),

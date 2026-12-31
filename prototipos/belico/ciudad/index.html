@@ -49,5 +49,6 @@ kbd{font:inherit;font-size:16px;opacity:.6}
 // El servidor no dice cuándo caduca cada archivo y el navegador puede quedarse con uno viejo: antes de arrancar se pregunta por todos (si no han cambiado, no se vuelven a bajar)
 const vistos = new Set(), mira = async u => { if (vistos.has(u)) return; vistos.add(u); const t = await (await fetch(u, { cache: 'no-cache' })).text(); await Promise.all([...t.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)].map(m => mira(new URL(m[1], u).href))); };
 try { await mira(new URL('visor.js', location.href).href); } catch {} await import('./visor.js'); if (document.body.classList.contains('juego') && window.ciudad) window.juego = (await import('./interfaz.js')).monta();
+if (window.ciudad && new URLSearchParams(location.search).get('zona') === 'grande') (await import('./zona.js')).monta(window.ciudad);
 </script>
 </body></html>
