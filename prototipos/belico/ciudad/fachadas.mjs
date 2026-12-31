@@ -14,10 +14,12 @@ const suerte = (...n) => azar(...n) / 4294967296, uno = (l, ...n) => l[azar(...n
 const sup = r => r.reduce((t, q) => t + q.reduce((s, [x, y], i) => { const [a, b] = q[(i + 1) % q.length]; return s + x * b - a * y; }, 0) / 2, 0);
 
 // La calle pintada, para saber qué muro da a una calzada: true, false o null si se sale del plano. Solo PNG de grises de 8 bits, que es lo que escribe calle.py
-export function calzadas() {
+export function calzadas() { const lee = leeCalle(); return (x, y) => { const v = lee(x, y); return v < 0 ? null : v >= 3 && v <= 7 || v === 15 || v === 16; }; } // asfalto, marcas, bordillo y bici
+// el índice de la paleta de la calle en un punto; -1 fuera del plano
+export function leeCalle() {
   const c = lee('calle'), w = c.ancho / 2, T = [0, 1].map(k => { const b = readFileSync(new URL(`./datos/calle-${k}.png`, import.meta.url)), z = []; if (b[24] !== 8 || b[25] !== 0 || b[28]) throw Error('calle.png no es de grises de 8 bits'); for (let i = 8; i < b.length;) { const n = b.readUInt32BE(i); if (b.toString('latin1', i + 4, i + 8) === 'IDAT') z.push(b.subarray(i + 8, i + 8 + n)); i += n + 12; }
     const q = inflateSync(Buffer.concat(z)), o = new Uint8Array(w * c.alto); for (let y = 0; y < c.alto; y++) { const f = q[y * (w + 1)]; for (let x = 0; x < w; x++) { const i = y * w + x, a = x ? o[i - 1] : 0, u = y ? o[i - w] : 0, e = x && y ? o[i - w - 1] : 0, p = a + u - e, A = Math.abs(p - a), U = Math.abs(p - u), X = Math.abs(p - e); o[i] = q[y * (w + 1) + 1 + x] + (f === 1 ? a : f === 2 ? u : f === 3 ? a + u >> 1 : f === 4 ? A <= U && A <= X ? a : U <= X ? u : e : 0); } } return o; });
-  return (x, y) => { const i = Math.floor((x - c.x) / c.mpp), j = Math.floor((c.y - y) / c.mpp); if (i < 0 || j < 0 || i >= c.ancho || j >= c.alto) return null; const v = T[i < w ? 0 : 1][j * w + i % w]; return v >= 3 && v <= 7 || v === 15 || v === 16; }; // asfalto, marcas, bordillo y bici
+  return (x, y) => { const i = Math.floor((x - c.x) / c.mpp), j = Math.floor((c.y - y) / c.mpp); if (i < 0 || j < 0 || i >= c.ancho || j >= c.alto) return -1; return T[i < w ? 0 : 1][j * w + i % w]; };
 }
 
 // Carácter del edificio: sale de plantas, año y viviendas; la ficha, si la hay, corrige color y ritmo

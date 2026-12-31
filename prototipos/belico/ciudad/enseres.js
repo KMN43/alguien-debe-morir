@@ -17,12 +17,12 @@ export function puesto([x, y, g, ancho]) { const O = [], c = Math.cos(g * G2), s
 export function enseres(o, suelo) { const M = material(), L = Object.fromEntries(Object.keys(ENSERES).map(k => [k, []])); for (const k in L) for (const q of o[k] || []) L[(q[3] || k === 'contenedor' && mezcla(q[0], q[1], 17) < .07) && L[k + '-roto'] ? k + '-roto' : k].push(q); for (const p of o.puesto || []) for (const [k, x, y, g] of puesto(p)) L[k].push([x, y, g]);
   const P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(1, 1, 1), X = new T.Matrix4(), B = new T.Matrix4(), ax = new T.Vector3(), ay = new T.Vector3(), az = new T.Vector3(), c = new T.Color(), R = [];
   for (const k in L) for (let n = 0, V = variantes(k).length; n < V; n++) { const l = L[k].filter(([x, y, , , , , v]) => (k.endsWith('-roto') ? 0 : v ?? Math.floor(mezcla(x, y, 11) * V)) === n); if (!l.length) continue; const E = ENSERES[k], G = enser(k), m = new T.InstancedMesh(geometria(G, k, n), M.m, l.length); m.customDepthMaterial = M.sombra;
-    l.forEach(([x, y, a = 0, q, z], i) => { const u = .6, C = Math.cos(a * G2), Z = Math.sin(a * G2);
+    l.forEach(([x, y, a = 0, q, z, , , largo = 1], i) => { const u = .6, C = Math.cos(a * G2), Z = Math.sin(a * G2);
       if (z !== undefined) { ax.set(C, 0, -Z); az.set(Z, 0, C); } else { // apoyado en la cuesta
         ax.set(C * 2 * u, suelo(x + C * u, y + Z * u) - suelo(x - C * u, y - Z * u), -Z * 2 * u).normalize(); az.set(Z * 2 * u, suelo(x + Z * u, y - C * u) - suelo(x - Z * u, y + C * u), C * 2 * u).normalize(); }
       ay.crossVectors(az, ax).normalize(); az.crossVectors(ax, ay); Q.setFromRotationMatrix(B.makeBasis(ax, ay, az));
-      X.compose(P.set(x, z ?? suelo(x, y) + .02, -y), Q, S); m.setMatrixAt(i, X); m.setColorAt(i, c.setScalar(.93 + mezcla(x, y, 3) * .1)); });
-    if (E.azotea) { borrable(m, l, k); const { quita } = m.userData; m.userData.cae = falta => quita(([x, y, , , , v]) => falta(x, y, v)); delete m.userData.quita; } else borrable(m, l, k); // sin tejado debajo, desaparece; lo de la calle, si le cae un cráter
-    m.castShadow = E.sombra !== false; m.receiveShadow = true; m.frustumCulled = false; m.name = k; m.userData.fina = ['antena', 'antenavieja', 'parabolica', 'basura', 'alambre', 'papelera', 'ventilacion', 'moto'].includes(k); m.userData.triangulos = G.idx.length / 3 * l.length; R.push(m); }
+      X.compose(P.set(x, (z ?? suelo(x, y) + .02) + (l[i].sube || 0), -y), Q, S.set(largo, 1, 1)); m.setMatrixAt(i, X); m.setColorAt(i, c.setScalar(.93 + mezcla(x, y, 3) * .1)); });
+    if (E.azotea) { borrable(m, l, k); const { quita } = m.userData; m.userData.cae = falta => quita(([x, y, , , , v]) => falta(x, y, v)); delete m.userData.quita; } else if (E.muro) { borrable(m, l, k); const { quita } = m.userData; m.userData.muro = roto => quita(q => q[5] && roto(...q[5], q)); delete m.userData.quita; } else borrable(m, l, k); // sin tejado debajo, desaparece; lo de la calle, si le cae un cráter
+    m.castShadow = E.sombra !== false; m.receiveShadow = true; m.frustumCulled = false; m.name = k; m.userData.fina = ['antena', 'antenavieja', 'parabolica', 'basura', 'alambre', 'papelera', 'ventilacion', 'moto', 'aspillera'].includes(k); m.userData.triangulos = G.idx.length / 3 * l.length; R.push(m); }
   return R; }
 export const mobiliario = (o, d) => enseres(o, (x, y) => cota(d, x, y));
