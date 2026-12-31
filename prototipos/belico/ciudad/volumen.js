@@ -31,6 +31,8 @@ export function suelo({ suelo: s }) {
   return { pos, idx: new Uint32Array(idx) };
 }
 
+// Como cota, pero sobre los triángulos que se dibujan (suelo): para lo que tiene que casar con la malla
+export function cotaMalla({ suelo: s }, x, y) { const u = Math.min(s.nx - 1.001, Math.max(0, (x - s.x) / s.paso)), v = Math.min(s.ny - 1.001, Math.max(0, (y - s.y) / s.paso)), i = u | 0, j = v | 0, a = u - i, b = v - j, z = (m, n) => s.z[n * s.nx + m]; return a + b < 1 ? z(i, j) + (z(i + 1, j) - z(i, j)) * a + (z(i, j + 1) - z(i, j)) * b : z(i + 1, j + 1) + (z(i, j + 1) - z(i + 1, j + 1)) * (1 - a) + (z(i + 1, j) - z(i + 1, j + 1)) * (1 - b); }
 export function cota({ suelo: s }, x, y) {
   const u = Math.min(s.nx - 1.001, Math.max(0, (x - s.x) / s.paso)), v = Math.min(s.ny - 1.001, Math.max(0, (y - s.y) / s.paso)), i = u | 0, j = v | 0, a = u - i, b = v - j, z = (m, n) => s.z[n * s.nx + m];
   return (z(i, j) * (1 - a) + z(i + 1, j) * a) * (1 - b) + (z(i, j + 1) * (1 - a) + z(i + 1, j + 1) * a) * b;

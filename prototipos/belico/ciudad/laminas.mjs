@@ -1,0 +1,6 @@
+// Láminas para Aseprite. node laminas.mjs: escribe en laminas/ las que falten, sin tocar las que ya estén. node laminas.mjs --rehacer coche: vuelve a la de serie (la que había pasa a coche.png.bak)
+import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs'; import { png } from '../fortificaciones/png.mjs'; import './arboles.js'; import './enseres.js'; import { claves, hoja } from './laminas.js';
+const D = new URL('./laminas/', import.meta.url), i = process.argv.indexOf('--rehacer'), otra = i > 0 ? process.argv[i + 1] : null; if (otra && !claves().includes(otra)) throw Error(`No hay ninguna pieza «${otra}». Son: ${claves().join(', ')}`); mkdirSync(D, { recursive: true }); let n = 0;
+const ruta = f => decodeURIComponent(new URL(f, D).pathname).replace(/^\/(\w:)/, '$1');
+for (const k of claves()) for (const { nombre, w, h, datos } of hoja(k).serie) { const f = ruta(nombre + '.png'); if (existsSync(f)) { if (k !== otra) continue; renameSync(f, f + '.bak'); } const t = new Uint8Array(datos.length); for (let y = 0; y < h; y++) t.set(datos.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4); png(f, w, h, t); n++; }
+writeFileSync(ruta('indice.json'), JSON.stringify(readdirSync(D).filter(f => f.endsWith('.png')).map(f => f.slice(0, -4)), null, 1)); console.log(`${n} láminas nuevas; ${claves().length} piezas en total`);

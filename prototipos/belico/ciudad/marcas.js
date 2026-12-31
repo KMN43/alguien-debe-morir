@@ -19,6 +19,14 @@ export function plano(p, [x, y], alcance = 12) {
 }
 // Una marca: rafaga { ang, n, paso } o metralla { r }. z, metros sobre la calle
 export function marca(p, danos, sitio, z, que) { danos.marcas ??= new Map(); const T = new Set(); for (const [m, u] of plano(p, sitio)) { if (!danos.marcas.has(m)) danos.marcas.set(m, []); danos.marcas.get(m).push({ ...que, u, z }); T.add(m); } return T; }
+// La onda de una explosión en [x, y, z] (z absoluta) rompe cristales hasta «lejos» metros, solo en las ventanas que la ven: ni a la vuelta de la esquina ni detrás de otro edificio
+export function onda(p, danos, [x, y, z], lejos) { const T = new Set(); if (lejos < 1) return T; danos.marcas ??= new Map();
+  const cerca = p.muros.filter(m => Math.min(m.a[0], m.b[0]) < x + lejos && Math.max(m.a[0], m.b[0]) > x - lejos && Math.min(m.a[1], m.b[1]) < y + lejos && Math.max(m.a[1], m.b[1]) > y - lejos), lado = (a, b, X, Y) => (b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0]);
+  const tapan = cerca.filter(m => m.h > z); // un muro más bajo que la explosión no tapa
+  for (const m of cerca) { if (!m.celdas.length || m.tipo === 'luces') continue; const L = largo(m), tx = (m.b[0] - m.a[0]) / L, ty = (m.b[1] - m.a[1]) / L, f = (x - m.a[0]) * ty - (y - m.a[1]) * tx, u = (x - m.a[0]) * tx + (y - m.a[1]) * ty; if (f < .05 || f > lejos) continue;
+    const ve = new Uint8Array(m.n); let hay = false; for (let c = 0; c < m.n; c++) { const s = (c + .5) * L / m.n; if (Math.hypot(s - u, f) > lejos) continue; const X = m.a[0] + tx * s + ty * .3, Y = m.a[1] + ty * s - tx * .3, A = [x, y], B = [X, Y]; if (!tapan.some(o => o !== m && lado(A, B, ...o.a) * lado(A, B, ...o.b) < 0 && lado(o.a, o.b, x, y) * lado(o.a, o.b, X, Y) < 0)) { ve[c] = 1; hay = true; } }
+    if (!hay) continue; if (!danos.marcas.has(m)) danos.marcas.set(m, []); danos.marcas.get(m).push({ t: 'onda', u, z: z - m.suelo, f, lejos, ve }); T.add(m); }
+  return T; }
 // Un incendio: nace en una planta, sube y se abre. Los huecos que ardieron quedan rotos y con su fuerza en danos.fuego
 export function incendia(p, danos, sitio, ancho, desde, semilla = 1) {
   danos.fuego ??= new Map(); const T = new Set();
@@ -63,6 +71,10 @@ export function pinta(p, m, danos, viento = .18) {
   if (est) { const N = K.slice(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (N[y * w + x]) continue; const R = 1.2 + 5.5 * suave(x / 4 + 80, y / 4, s0 + 9); let cerca = false; for (let j = -6; j <= 6 && !cerca; j++) for (let i = -6; i <= 6; i++) if (dentro(x + i, y + j) && N[(y + j) * w + x + i] >= 13 && Math.hypot(i, j) < R) { cerca = true; break; } if (cerca) K[y * w + x] = C.LADRILLO; } }
   // 7. Grosor del revoco: sombra bajo el labio de arriba de cada calva
   { const N = K.slice(); for (let y = 0; y < h - 1; y++) for (let x = 0; x < w; x++) if (N[y * w + x] === C.LADRILLO && (N[(y + 1) * w + x] === 0 || N[(y + 1) * w + x] === C.POLVO)) K[y * w + x] = C.LABIO; }
+  // 8. Cristales: cada ventana aguanta lo suyo. Cerca no queda ni la persiana; lejos, falta algún paño y quedan picos en el marco. Se suma a la capa: 6 a 11, lo mismo sin cristal; 12, sin cristal ni persiana
+  const ondas = (danos.marcas?.get(m) || []).filter(q => q.t === 'onda'); if (ondas.length) m.celdas.forEach(c => { const cy = piso(c.f) + 1.6, cu = (c.c + .5) * W; let e = 0; for (const q of ondas) if (q.ve[c.c]) e = Math.max(e, 1 - Math.hypot(cu - q.u, cy - q.z, q.f) / q.lejos); const g = ruido(c.c * 7 + c.f, c.s, s0 + 13); if (e <= 0 || g > e * 2.1 + .06) return;
+    const xa = Math.round(xs(c.c)), xb = Math.round(xs(c.c + 1)), ya = Math.round(Y(piso(c.f))), yb = Math.round(Y(piso(c.f + 1))), todo = e > .45 || g < e * .8, medio = (xa + xb) / 2, parte = ruido(c.s, c.f, 14) < .5; for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { if (!dentro(x, y)) continue; const k = y * w + x; if (K[k] > 5) continue; if (!todo && (x < medio) === parte) continue; // solo una hoja
+      if (ruido(x, y, 15) < (todo ? .1 : .3)) continue; K[k] = e > .62 && K[k] === 0 && suave(x / 2.5, y / 1.5, s0 + 16) < .3 + e * .4 ? 12 : K[k] + 6; } });
   const D = new Uint8Array(w * h * 2); for (let k = 0; k < w * h; k++) { D[k * 2] = Math.min(255, S[k] * 255); D[k * 2 + 1] = K[k] * 16 + Math.min(15, Math.round(Math.max(0, Q[k]) * 15)); }
   return D;
 }

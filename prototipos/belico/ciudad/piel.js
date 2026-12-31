@@ -1,6 +1,6 @@
 // Materiales y objetos de la ciudad: cubiertas, calle y mobiliario. El dibujo va en una rejilla fija de 0,25 m y se apaga de lejos.
 import * as T from '../../../juego/web/three.module.min.js';
-import { cota } from './volumen.js';
+import { cota } from './volumen.js'; import { arbolado } from './arboles.js'; import { mobiliario } from './enseres.js'; import { borrable } from './laminas.js';
 const TEJA = 1, MURO = 3;
 const RUIDO = 'float azar(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}';
 
@@ -36,7 +36,8 @@ export function cubiertas(b, cub, muro, murosDe) { // murosDe: color propio de p
     for (const v of volumenes) { if (v.mascara) { for (const k of v.mascara) D[k] = 255; continue; } const M = v.mascara = [], [a, b, c, e] = v.caja(); for (let j = Math.floor((b - s.y) * 2); j <= (e - s.y) * 2; j++) for (let i = Math.floor((a - s.x) * 2); i <= (c - s.x) * 2; i++) if (i >= 0 && j >= 0 && i < w && j < h && v.techo(s.x + (i + .5) / 2, s.y + (j + .5) / 2)) { D[j * w + i] = 255; M.push(j * w + i); } }
     roto.value.needsUpdate = true; };
   const sombra = new T.MeshDepthMaterial({ side: T.DoubleSide }); sombra.onBeforeCompile = s => { s.uniforms.roto = roto; s.uniforms.marco = marco; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlanta;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlanta=vec2(position.x,-position.z);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlanta;uniform sampler2D roto;uniform vec3 marco;').replace('void main() {', 'void main() {\nif(marco.z>0.&&texelFetch(roto,ivec2(floor((vPlanta-marco.xy)*2.)),0).r>.5)discard;'); }; sombra.customProgramCacheKey = () => 'sombra-tejado';
-  return { geometria: g, material: m, muerde, sombra };
+  const falta = (x, y) => { const R = roto.value.image, i = Math.floor((x - marco.value.x) * 2), j = Math.floor((y - marco.value.y) * 2); return marco.value.z > 0 && i >= 0 && j >= 0 && i < R.width && j < R.height && R.data[j * R.width + i] > 127; };
+  return { geometria: g, material: m, falta, muerde, sombra };
 }
 
 export async function calle(c, png) {
@@ -45,25 +46,28 @@ export async function calle(c, png) {
     const im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), l = new OffscreenCanvas(lado, c.alto).getContext('2d', { willReadFrequently: true }); l.drawImage(im, 0, 0); const p = l.getImageData(0, 0, lado, c.alto).data, r = new Uint8Array(lado * c.alto); for (let i = 0; i < r.length; i++) r[i] = p[i * 4];
     const t = new T.DataTexture(r, lado, c.alto, T.RedFormat, T.UnsignedByteType); t.unpackAlignment = 1; t.needsUpdate = true; return t; }));
   const col = new T.Color(), pal = new T.DataTexture(new Float32Array(c.paleta.flatMap(h => [...col.set(h).toArray(), 1])), c.paleta.length, 1, T.RGBAFormat, T.FloatType); pal.needsUpdate = true;
-  const m = new T.MeshLambertMaterial();
+  // hoyos: qué metros de calle faltan (cráteres). glsl y uniforms sirven también para la malla del cráter, que así sigue el dibujo de la calle
+  const hw = Math.ceil(c.ancho * c.mpp), hh = Math.ceil(c.alto * c.mpp), hoyos = new T.DataTexture(new Uint8Array(hw * hh), hw, hh, T.RedFormat); hoyos.unpackAlignment = 1; hoyos.needsUpdate = true; let hubo = false; const uniforms = { t0: { value: tex[0] }, t1: { value: tex[1] }, pal: { value: pal }, hoyos: { value: hoyos } };
+  const glsl = `uniform sampler2D t0,t1,pal,hoyos; vec3 pisoEn(vec2 s){ ivec2 p=ivec2(floor((s-vec2(${c.x.toFixed(2)},${(-c.y).toFixed(2)}))/${c.mpp})); int n=0; if(p.x>=0&&p.y>=0&&p.x<${c.ancho}&&p.y<${c.alto}) n=int((p.x<${lado}?texelFetch(t0,p,0).r:texelFetch(t1,p-ivec2(${lado},0),0).r)*255.+.5); return texelFetch(pal,ivec2(n,0),0).rgb; }`;
+  const m = new T.MeshLambertMaterial(); Object.assign(m.userData, { uniforms, glsl, indice: (x, y) => { const i = Math.floor((x - c.x) / c.mpp), j = Math.floor((c.y - y) / c.mpp); return i < 0 || j < 0 || i >= c.ancho || j >= c.alto ? -1 : tex[i < lado ? 0 : 1].image.data[j * lado + i % lado]; },
+    agujerea: (L, falta) => { if (!L.length && !hubo) return; hubo = !!L.length; const D = hoyos.image.data.fill(0); for (const q of L) { const u = q.x - c.x, v = c.y - q.y, r = q.R * 1.6; for (let j = Math.max(0, Math.floor(v - r)); j <= Math.min(hh - 1, v + r); j++) for (let i = Math.max(0, Math.floor(u - r)); i <= Math.min(hw - 1, u + r); i++) if ([[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].some(([a, b]) => falta(q, c.x + i + a, c.y - j - b))) D[j * hw + i] = 255; } hoyos.needsUpdate = true; } });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { t0: { value: tex[0] }, t1: { value: tex[1] }, pal: { value: pal } });
+    Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSitio;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSitio=position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSitio;uniform sampler2D t0,t1,pal;').replace('#include <color_fragment>', `#include <color_fragment>
-      ivec2 p=ivec2(floor((vSitio-vec2(${c.x.toFixed(2)},${(-c.y).toFixed(2)}))/${c.mpp})); int n=0;
-      if(p.x>=0&&p.y>=0&&p.x<${c.ancho}&&p.y<${c.alto}) n=int((p.x<${lado}?texelFetch(t0,p,0).r:texelFetch(t1,p-ivec2(${lado},0),0).r)*255.+.5);
-      diffuseColor.rgb=texelFetch(pal,ivec2(n,0),0).rgb;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSitio;' + glsl).replace('#include <color_fragment>', `#include <color_fragment>
+      ivec2 k=ivec2(floor(vSitio-vec2(${c.x.toFixed(2)},${(-c.y).toFixed(2)}))); if(k.x>=0&&k.y>=0&&k.x<${hw}&&k.y<${hh}&&texelFetch(hoyos,k,0).r>.5)discard;
+      diffuseColor.rgb=pisoEn(vSitio);`);
   };
   return m;
 }
 
 // Mobiliario: una tanda por pieza
-export function objetos(o, d) {
+export function objetos(o, d, antes = false) { // antes: árboles de bola y cubos lisos, para comparar
   const M = new T.Matrix4(), Q = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), P = new T.Vector3(), E = new T.Vector3(), c = new T.Color(), azar = i => { const x = Math.sin(i * 127.1 + 49) * 43758.5453; return x - Math.floor(x); };
-  const tanda = (lista, g, color, pon) => { const m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ flatShading: true }), lista.length); lista.forEach((a, i) => { const { y = 0, ex = 1, ey = 1, ez = 1, giro = (a[2] || 0) * Math.PI / 180 } = pon?.(a, i) || {}; M.compose(P.set(a[0], cota(d, a[0], a[1]) + y, -a[1]), Q.setFromAxisAngle(arriba, giro), E.set(ex, ey, ez)); m.setMatrixAt(i, M); m.setColorAt(i, c.set(typeof color === 'function' ? color(i) : color)); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
+  const tanda = (lista, g, color, pon, clase = 'farola') => { const m = new T.InstancedMesh(g, new T.MeshLambertMaterial({ flatShading: true }), lista.length); lista.forEach((a, i) => { const { y = 0, ex = 1, ey = 1, ez = 1, giro = (a[2] || 0) * Math.PI / 180 } = pon?.(a, i) || {}; M.compose(P.set(a[0], cota(d, a[0], a[1]) + y, -a[1]), Q.setFromAxisAngle(arriba, giro), E.set(ex, ey, ez)); m.setMatrixAt(i, M); m.setColorAt(i, c.set(typeof color === 'function' ? color(i) : color)); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return borrable(m, lista, clase); };
   const cubo = (x, y, z, px = 0, py = y / 2) => new T.BoxGeometry(x, y, z).translate(px, py, 0), VERDES = ['#4f6b38', '#5a7740', '#456132', '#66804a'], CUBOS = ['#4a6b4c', '#c9a53a', '#3f6a94', '#6b6f73'];
-  return [tanda(o.arbol, cubo(.35, 3.4, .35), '#5b4838', () => ({ giro: 0 })),
-    tanda(o.arbol, new T.IcosahedronGeometry(1, 1), i => VERDES[Math.floor(azar(i) * 4)], (a, i) => ({ y: 2.6 + a[2] * .85, ex: a[2] * (.92 + azar(i + 9) * .16), ey: a[2] * (.85 + azar(i + 5) * .25), ez: a[2] * (.92 + azar(i + 3) * .16), giro: azar(i) * 6.3 })),
+  return [...(antes ? [tanda(o.arbol, cubo(.35, 3.4, .35), '#5b4838', () => ({ giro: 0 })),
+    tanda(o.arbol, new T.IcosahedronGeometry(1, 1), i => VERDES[Math.floor(azar(i) * 4)], (a, i) => ({ y: 2.6 + a[2] * .85, ex: a[2] * (.92 + azar(i + 9) * .16), ey: a[2] * (.85 + azar(i + 5) * .25), ez: a[2] * (.92 + azar(i + 3) * .16), giro: azar(i) * 6.3 }))] : arbolado(o.arbol, d)),
     tanda(o.farola, cubo(.18, 7, .18), '#6d7073'), tanda(o.farola, cubo(1.7, .16, .3, -.85, 7), '#8a8d8f'),
-    tanda(o.contenedor, cubo(1.2, 1.5, 1.9), i => CUBOS[i % 4]), tanda(o.banco, cubo(.55, .45, 1.8), '#7a5a3c')];
+    ...(antes ? [tanda(o.contenedor, cubo(1.2, 1.5, 1.9), i => CUBOS[i % 4])] : mobiliario({ ...o, contenedor: o.contenedor.map(([x, y, g]) => [x, y, g + 90]) }, d)), tanda(o.banco, cubo(.55, .45, 1.8), '#7a5a3c', undefined, 'banco')];
 }

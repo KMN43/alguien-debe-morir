@@ -13,7 +13,7 @@ export function recorta({ d, cub, tej, cal, fac }, manzanas = PARCELA) {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) z.push(s.z[j * s.nx + i]);
   const suelo = { ...s, x: s.x + i0 * s.paso, y: s.y + j0 * s.paso, nx, ny, z }, X1 = suelo.x + (nx - 1) * s.paso, Y1 = suelo.y + (ny - 1) * s.paso, cabe = ([x, y]) => x > suelo.x && x < X1 && y > suelo.y && y < Y1;
   // el dibujo de la calle: ancho par, porque se guarda en dos mitades
-  const pi = Math.round((suelo.x - cal.x) / cal.mpp), pj = Math.round((cal.y - Y1) / cal.mpp), recorte = [pi, pj], calle = { ...cal, x: cal.x + pi * cal.mpp, y: cal.y - pj * cal.mpp, ancho: Math.ceil((X1 - suelo.x) / cal.mpp / 2) * 2, alto: Math.ceil((Y1 - suelo.y) / cal.mpp), entero: cal.ancho, recorte, objetos: Object.fromEntries(Object.entries(cal.objetos).map(([n, l]) => [n, l.filter(cabe)])) };
+  const pi = Math.round((suelo.x - cal.x) / cal.mpp), pj = Math.round((cal.y - Y1) / cal.mpp), recorte = [pi, pj], calle = { ...cal, x: cal.x + pi * cal.mpp, y: cal.y - pj * cal.mpp, ancho: Math.ceil((X1 - suelo.x) / cal.mpp / 2) * 2, alto: Math.ceil((Y1 - suelo.y) / cal.mpp), entero: cal.ancho, recorte, objetos: Object.fromEntries(Object.entries(cal.objetos).map(([n, l]) => [n, l.filter(q => cabe(q) && (q[5] === undefined || vol.has(q[5])))])) };
   const t = leeTejados(tej), van = []; for (let i = 0; i < t.n; i++) if (vol.has(t.col[i])) van.push(i);
   const n = van.length, b = new ArrayBuffer(4 + n * 39), pos = new Float32Array(b, 4, n * 9), col = new Uint16Array(b, 4 + n * 36, n), mat = new Uint8Array(b, 4 + n * 38, n); new Uint32Array(b, 0, 1)[0] = n;
   van.forEach((i, m) => { pos.set(t.pos.subarray(i * 9, i * 9 + 9), m * 9); col[m] = t.col[i]; mat[m] = t.mat[i]; });

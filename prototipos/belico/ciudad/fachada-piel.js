@@ -27,7 +27,8 @@ export function materiales(gasto, marcas = sinMarcas) {
     vec4 fachada(vec2 uv,vec2 ab,float lejos){
       int mat=int(vDato.y+.5),ban=int(vDato.w+.5); ivec2 p=ivec2(floor(uv)); p.x=mat==${MAT.CALADO}?int(mod(float(p.x),12.)):clamp(p.x,0,11); p.y=clamp(p.y,0,15);
       int r=int(texelFetch(piezas,ivec2(int(vDato.x+.5)*12+p.x,p.y),0).r*255.+.5); vec2 q=floor(ab/.25); float s=vDato.z,k=1.,S=0.,calc=0.; int capa=0;
-      if(vMarca.z>.5){ vec2 t=texelFetch(marcas,ivec2(q+vMarca.xy),0).rg; int b=int(t.g*255.+.5); capa=b/16; calc=float(b%16)/15.; vec2 g=mod(q,2.); S=floor(t.r*8.+(g.x<.5?(g.y<.5?.3:.5):(g.y<.5?.65:.4)))/8.*.97; if(capa==15&&mat!=4){ if((ban&64)==0)return vec4(0.); return vec4(p.y<3?vec3(.028,.024,.022):vec3(.007,.006,.006),1.); } }
+      if(vMarca.z>.5){ vec2 t=texelFetch(marcas,ivec2(q+vMarca.xy),0).rg; int b=int(t.g*255.+.5); capa=b/16; calc=float(b%16)/15.; vec2 g=mod(q,2.); S=floor(t.r*8.+(g.x<.5?(g.y<.5?.3:.5):(g.y<.5?.65:.4)))/8.*.97; if(capa==12)capa=-2; else if(capa>5&&capa<12)capa=-3-capa+6; if(capa==15&&mat!=4){ if((ban&64)==0)return vec4(0.); return vec4(p.y<3?vec3(.028,.024,.022):vec3(.007,.006,.006),1.); } }
+      int sin=capa==-2?2:capa<-2?1:0; if(sin>0)capa=sin==2?0:-3-capa; if(sin>0&&(r==2||r==3)||sin==2&&(r==4||r==5))r=21; // sin cristal
       if(r==0&&mat==${MAT.CALADO})return vec4(0.); if(r==18&&(ban&64)==0)return vec4(0.);
       int hollin=(ban&32)/32+(ban&128)/64; float tizne=0.; if(hollin>0){ float y=uv.y/12.,x=abs(uv.x-6.)/6.; tizne=(hollin==3?.72:hollin==2?.8-.4*y-.2*x*y:.4-.4*y-.15*x)+.24*(azar2(floor(q/vec2(1.,2.))+310.)-.5); tizne=clamp(tizne,0.,.88); }
       vec3 m=vMuro;
@@ -52,7 +53,7 @@ export function materiales(gasto, marcas = sinMarcas) {
         m=capa==1?L:capa==2?mix(m,vec3(.62,.58,.52),.72):capa==3?m*.13:capa==4?m*.55:capa==5?L*.42:capa==13?L*(.55+.5*azar2(q+77.)):vec3(.4,.38,.34)*(.75+.3*azar2(q+5.)); r=0; }
       if(S>0.||calc>0.){ S*=1.-.8*calc; vec3 hollin=vec3(.0085,.0075,.007); if(r==0)return vec4(mix(mix(m,vec3(.5,.42,.35),calc*.7),hollin,S),1.); }
       if(r==0)return vec4(m*(1.-tizne),1.);
-      vec3 t=vTono; ${gasto ? 't=mix(t,vec3(dot(t,vec3(.3,.6,.1))),.35)*.8;' : ''} vec3 c=PAL[r];
+      if(r==21)return vec4(mix(vec3(.016,.014,.013)*(.6+1.1*azar2(vec2(s,floor(q.y/3.)))),vec3(.0085,.0075,.007),S),1.); vec3 t=vTono; ${gasto ? 't=mix(t,vec3(dot(t,vec3(.3,.6,.1))),.35)*.8;' : ''} vec3 c=PAL[r];
       if((ban&8)!=0&&(r==4||r==5))t=vec3(.66,.6,.5); if(r==4)c=t; else if(r==5)c=t*.74; else if(r==6)c=min(vec3(1.),t*1.12+.03); else if(r==7)c=m*.5; else if(r==8)c=min(vec3(1.),m*1.22+.03);
       else if(r==15){ float a=azar2(vec2(floor(float(p.x)/4.)+s,5.)); c=a<.3?vec3(.78,.76,.7):a<.5?vec3(.13,.22,.4):a<.7?vec3(.5,.12,.1):a<.85?vec3(.55,.42,.16):vec3(.2,.32,.24); }
       ${gasto ? 'if(r==3)c*=.55; else if(r!=2&&r!=13)c*=.82;' : ''}
