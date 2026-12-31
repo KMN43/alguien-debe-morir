@@ -55,7 +55,6 @@ function guia(G, { jugador = async () => {}, ev = async () => {}, vivo, corta } 
     async declarar(p, cs) { const x = GUION.noches[G.noche - 1].dice?.[p.i] || 'verdad'; if (p.i === TU) await jugador('declarar', { x, a: [cs] }); return x; },
     async trato(p, q) { if (p.i === TU) await jugador('trato', { x: true, a: [q] }); return true; },
     async expulsar(p, cand) { const x = p.i === MEDICA ? TU : MEDICA; if (p.i === TU) await jugador('expulsar', { x, a: [cand] }); return x; },
-    async robar() { return false; }, async dejar() { return false; },
   };
   return { ev, vivo, corta, pide: (p, t, ...a) => { if (!responde[t]) throw Error('El guion no prevé: ' + t); return responde[t](p, ...a); } };
 }

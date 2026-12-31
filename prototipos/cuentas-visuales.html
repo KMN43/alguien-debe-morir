@@ -1,0 +1,65 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuentas del combate: tres opciones</title>
+<script src="../juego/estilo.js"></script>
+<script src="../juego/fuente.js"></script>
+<style>
+:root{--tinta:#231a16;--tinta2:#3b2d25;--marron:#5d4a38;--crema:#f2e7cc;--arena:#c8b27c;--metal:#8f8878;--rojo:#b3261e;--amarillo:#e0ae3c;--verde:#6f7f4e;--fondo:#17120f}
+*{box-sizing:border-box}body{margin:0;background:var(--fondo);color:var(--crema);font:18px/24px 'ADM Pixel',monospace;padding:16px 12px 40px}
+h1{font-size:26px;line-height:32px;font-weight:400;margin:0 0 8px}h2{font-size:22px;font-weight:400;margin:0;color:var(--amarillo)}p{margin:4px 0}img{image-rendering:pixelated;display:block}
+.barra{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px;position:sticky;top:0;background:var(--fondo);padding:8px 0;z-index:5}
+button{font:inherit;color:var(--crema);background:var(--rojo);border:2px solid var(--crema);padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--amarillo);color:var(--tinta)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 24px;max-width:1160px}
+.esc{height:250px;max-width:375px;background:#1f1a17;border:2px solid var(--marron);margin:8px 0;padding:10px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.fin{text-align:center;padding:3px;background:var(--tinta2);color:var(--metal)}.fin.no{background:var(--rojo);color:var(--crema)}.fin.si{background:var(--verde);color:var(--crema)}
+.nota{color:var(--arena);font-size:16px;line-height:21px}
+.pop{animation:pop .28s steps(4)}@keyframes pop{0%{transform:translateY(-22px) scale(1.4)}60%{transform:scale(.92)}}
+.tiembla{animation:tie .3s steps(3) 2}@keyframes tie{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+/* A */
+.fila{display:flex;align-items:center;gap:6px}.fila .chips{display:flex;gap:5px;flex:1;min-width:0}.tot{font-size:44px;line-height:48px;min-width:52px;text-align:center;background:var(--tinta);border:2px solid var(--marron)}
+.z .tot{color:#ff7a68}.chip{width:62px;height:76px;background:var(--tinta2);border:2px solid var(--marron);text-align:center;font-size:12px;line-height:13px;position:relative;padding-top:5px;overflow:hidden}
+.chip img{width:32px;height:32px;margin:0 auto 1px;object-fit:contain}.chip b{font-weight:400;font-size:20px;line-height:20px;display:block}.chip.malo{border-color:var(--rojo)}.chip.bueno{border-color:var(--verde)}.gana .tot{background:var(--amarillo);color:var(--tinta)}
+/* B */
+.torre{display:flex;height:42px;gap:2px;align-items:stretch}.torre i{flex:none;border:2px solid #0006;transition:.2s}.torre i.fuera{transform:translateY(26px) rotate(25deg);opacity:0}.torre i.roto{outline:2px solid var(--crema);outline-offset:-2px}
+.ley{display:flex;flex-wrap:wrap;gap:0 10px;font-size:15px;line-height:19px;min-height:28px;align-content:flex-start}.ley span::before{content:'';display:inline-block;width:9px;height:9px;background:var(--c);margin-right:4px}.cab{display:flex;justify-content:space-between;line-height:22px}
+/* C */
+.caras{display:flex;gap:6px;justify-content:space-between}.caras div{flex:1;border:3px solid var(--marron);padding:5px 0;text-align:center;font-size:13px;line-height:16px;transition:background .15s;position:relative}.caras img{width:36px;height:36px;margin:0 auto 3px}
+.caras .m{background:#6d1712;border-color:var(--rojo)}.caras .s{background:#3d4a2a;border-color:var(--verde)}.caras .aqui{outline:4px solid var(--amarillo);transform:translateY(-6px)}.caras .ojo{outline:3px solid var(--crema)}
+.pasos{display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;min-height:62px}.pasos span{background:var(--tinta2);border:2px solid var(--marron);padding:1px 7px;font-size:16px;height:28px}.pasos .malo{border-color:var(--rojo)}.pasos .bueno{border-color:var(--verde)}
+</style>
+<h1>¿Por qué me muerden?</h1><p class="nota">Elige un caso y mira cómo lo cuenta cada opción, en el hueco del mapa del móvil.</p>
+<div class="barra" id="barra"></div>
+<main>
+<section><h2>A · Fichas que suman</h2><div class="esc" id="A"></div><p>Cada cosa cae como una ficha con su dibujo y el número grande va cambiando.</p><p class="nota">La más parecida a lo de ahora. Dice de dónde sale todo, pero hay que comparar dos números.</p></section>
+<section><h2>B · Barras de bloques</h2><div class="esc" id="B"></div><p>Un bloque es un punto. La linterna tira un bloque de los zombis; los que te superan parpadean.</p><p class="nota">Se ve por cuánto pierdes o ganas. De noche, con números altos, los bloques se hacen pequeños.</p></section>
+<section><h2>C · Las caras del dado</h2><div class="esc" id="C"></div><p>Las seis caras: verde te salva, rojo te muerde. Tu arma pone verdes; el lugar las vuelve rojas y la linterna te devuelve una. Luego cae el dado.</p><p class="nota">Responde justo a «¿por qué con un 4?», y ves el riesgo antes de tirar. No enseña el total.</p></section>
+</main>
+<script>
+const E=ESTILO,$=i=>document.getElementById(i),W=ms=>new Promise(r=>setTimeout(r,ms));
+const pic=n=>{try{return E.sprite(n).toDataURL()}catch{return E.sprite('zombi').toDataURL()}},dz=n=>E.DADOS.rojo[n-1];
+const CASOS=[
+ {n:'Sale un 4',d:4,z:[['Comisaría',2,'zombi'],['Linterna',-1,'linterna']],t:[['Pistola',4,'pistola']],q:'Tú'},
+ {n:'Empate',d:3,z:[['Comisaría',2,'zombi'],['Linterna',-1,'linterna']],t:[['Pistola',4,'pistola']],q:'Tú'},
+ {n:'Con molotov',d:6,z:[['Comisaría',2,'zombi'],['Linterna',-1,'linterna']],t:[['Pistola',4,'pistola'],['Molotov',4,'molotov']],q:'Tú'},
+ {n:'De noche',d:5,z:[['Noche',7,'zombi'],['Ruido',4,'zombi']],t:[['Barricada',9,'tablones'],['Gente',2,'bate'],['Mecánica',2,'llave']],q:'Defensa',noche:1}];
+const sum=l=>l.reduce((a,x)=>a+x[1],0),sg=v=>(v<0?'−':'+')+Math.abs(v);
+const fin=c=>{const z=Math.max(1,c.d+sum(c.z)),t=sum(c.t);return{z,t,mal:z>t,txt:z>t?(c.noche?`Entran: la base pierde ${z-t}`:'Te muerden'):z===t?(c.noche?'Empate: aguanta':'Empate: te salvas'):(c.noche?'La base aguanta':'Los repeles')}};
+let tanda=0;
+const pon=(el,c)=>{const f=fin(c),e=el.querySelector('.fin');e.className='fin pop '+(f.mal?'no':'si');e.textContent=f.txt};
+async function A(c,k){const el=$('A');el.innerHTML=`<div class="fila z"><div class="chips"></div><div class="tot">0</div></div><div class="fila t"><div class="chips"></div><div class="tot">0</div></div><div class="fin">...</div>`;
+ const pone=async(sel,l)=>{let s=0;for(const[n,v,im,dado]of l){if(k!==tanda)return;const f=el.querySelector(sel),d=document.createElement('div');d.className='chip pop '+(sel==='.z'?(v<0?'bueno':'malo'):'bueno');d.innerHTML=`<img src="${dado?dz(v):pic(im)}"><b>${dado?v:sg(v)}</b>${n}`;f.querySelector('.chips').append(d);s+=v;const t=f.querySelector('.tot');t.textContent=s;t.classList.remove('pop');void t.offsetWidth;t.classList.add('pop');await W(520)}};
+ await pone('.t',c.t);await pone('.z',[['Dado',c.d,'',1],...c.z]);if(k!==tanda)return;const f=fin(c);el.querySelector(f.mal?'.z':'.t').classList.add('gana');el.querySelector(f.mal?'.t':'.z').classList.add('tiembla');pon(el,c)}
+const CZ=['#d8463a','#a3312a','#e07a4a','#7d2a3a'],CT=['#e0ae3c','#8db5b0','#a9b87f'];
+async function B(c,k){const el=$('B'),max=Math.max(c.d+c.z.filter(x=>x[1]>0).reduce((a,x)=>a+x[1],0),sum(c.t)),w=Math.min(34,Math.floor((el.clientWidth-24)/max)-2);
+ el.innerHTML=['z','t'].map(x=>`<div class="${x}"><div class="cab"><span>${x==='z'?(c.noche?'Horda':'Zombis'):c.q}</span><b>0</b></div><div class="torre"></div><div class="ley"></div></div>`).join('')+'<div class="fin">...</div>';
+ const pone=async(s,l,C)=>{let n=0,q=0;const f=el.querySelector('.'+s),T=f.querySelector('.torre');for(const[nom,v]of l){if(k!==tanda)return;const col=v<0?'#a9b87f':C[q++%C.length];f.querySelector('.ley').insertAdjacentHTML('beforeend',`<span style="--c:${col}">${nom} ${q===1&&v>0?v:sg(v)}</span>`);
+  for(let i=0;i<Math.abs(v);i++){if(k!==tanda)return;if(v>0){const b=document.createElement('i');b.className='pop';b.style.cssText=`width:${w}px;background:${col}`;T.append(b);n++}else{const b=[...T.children].filter(x=>!x.classList.contains('fuera')).at(-1);b.classList.add('roto');await W(350);b.classList.add('fuera');n--}f.querySelector('.cab b').textContent=n;await W(v>4?55:100)}await W(280)}};
+ await pone('t',c.t,CT);await pone('z',[['Dado',c.d],...c.z],CZ);if(k!==tanda)return;const f=fin(c);
+ if(f.mal){[...el.querySelectorAll('.z .torre i:not(.fuera)')].slice(f.t).forEach(b=>b.classList.add('roto','tiembla'))}pon(el,c)}
+async function C(c,k){const el=$('C');el.innerHTML=`<div class="pasos"></div><div class="caras">${[1,2,3,4,5,6].map(n=>`<div><img src="${dz(n)}"><span>&nbsp;</span></div>`).join('')}</div><div class="fin">...</div>`;
+ const D=[...el.querySelectorAll('.caras div')];let lim=0;const pinta=()=>D.forEach((d,i)=>{const m=i+1>lim;d.classList.toggle('m',m);d.classList.toggle('s',!m);d.lastChild.textContent=m?(c.noche?'entran':'muerde'):'a salvo'});pinta();await W(400);
+ for(const[n,v,b]of[...c.t.map(x=>[x[0],x[1],1]),...c.z.map(x=>[x[0],-x[1],x[1]<0])]){if(k!==tanda)return;el.querySelector('.pasos').insertAdjacentHTML('beforeend',`<span class="pop ${b?'bueno':'malo'}">${n} ${b&&v>0&&c.z.some(x=>x[0]===n)?'−'+v:'+'+Math.abs(v)}</span>`);for(let i=0;i<Math.abs(v);i++){lim+=Math.sign(v);pinta();await W(Math.abs(v)>4?60:150)}await W(380)}
+ for(let i=0;i<10+c.d;i++){if(k!==tanda)return;D.forEach((d,j)=>d.classList.toggle('ojo',j===i%6));await W(60+i*7)}
+ if(k!==tanda)return;D.forEach(d=>d.classList.remove('ojo'));D[c.d-1].classList.add('aqui');pon(el,c)}
+let act=0;function va(i){act=i;const k=++tanda;$('barra').innerHTML=CASOS.map((c,j)=>`<button aria-pressed="${j===i}" onclick="va(${j})">${c.n}</button>`).join('')+'<button onclick="va(act)">Repetir</button>';A(CASOS[i],k);B(CASOS[i],k);C(CASOS[i],k)}
+va(0);
+</script></html>

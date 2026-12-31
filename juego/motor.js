@@ -5,7 +5,7 @@
 
 /* ---------- datos (aquí se ajusta el juego) ---------- */
 const AJUSTES = {
-  base: 12, vida: 4, robo: 9, manoInicial: 3, cartas: n => [0, 0, 0, 4, 5, 6, 6][n],
+  base: 12, vida: 4, huye: 4, manoInicial: 3, cartas: n => [0, 0, 0, 4, 5, 6, 6][n],
   /* dificultad: que escape alguien como mucho en el 65 % de las partidas, con cualquier número de jugadores */
   oleada: (noche, n) => Math.round((1 + noche * 2.1) * n * 0.2),
   salen: (noche, n, vivos) => Math.max(1, Math.min(vivos - 1, Math.ceil((n + 1) / 2) - Math.floor((noche - 1) / 4))) || 1,
@@ -110,15 +110,28 @@ const vivos = G => G.jug.filter(p => p.vivo);
 const faltan = G => PIEZAS.filter(x => !G.furgo.includes(x));
 const d6 = G => 1 + (G.r() * 6 | 0);
 const def = c => CARTAS[c].b || 0;
-const ataque = (p, gasto = []) => Math.max(0, ...p.mano.filter(c => CARTAS[c].t === 'arma').map(c => CARTAS[c].d)) + (p.of === 0 ? 1 : 0) + gasto.reduce((s, c) => s + CARTAS[c].d, 0);
+/* cuentas a la vista: listas de [nombre, valor]. Las reglas suman estas mismas listas, así la pantalla nunca enseña otra cosa */
+const total = l => l.reduce((s, x) => s + x[1], 0);
+const cuentaAtaque = (p, gasto = []) => {
+  const arma = p.mano.filter(c => CARTAS[c].t === 'arma').sort((a, b) => CARTAS[b].d - CARTAS[a].d)[0];
+  return [...(arma ? [[CARTAS[arma].n, CARTAS[arma].d]] : []), ...(p.of === 0 ? [['Policía', 1]] : []), ...gasto.map(c => [CARTAS[c].n, CARTAS[c].d])];
+};
+const ataque = (p, gasto = []) => total(cuentaAtaque(p, gasto));
 const carga = p => OFICIOS[p.of].carga + (p.mano.includes('mochila') ? 1 : 0);
 const presencia = (G, ps) => ps.reduce((s, p) => s + 1 + (p.of === 4 ? 2 : 0), 0);
 const quita = (p, c) => { const k = p.mano.indexOf(c); if (k >= 0) p.mano.splice(k, 1); return k >= 0; };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 function sospecha(G, j, dx, menos = []) { for (const p of G.jug) if (p.i !== j && !menos.includes(p.i)) p.sosp[j] = clamp(p.sosp[j] + dx); }
-const puedeRobar = (G, p) => !G.furgo.includes('correa') && p.mano.includes('correa') && faltan(G).every(x => p.mano.includes(x));
+/* con todo lo que falta en la mano (basta la última pieza, sea cual sea) puede planear la huida si se queda en la base */
+const puedeRobar = (G, p) => faltan(G).length > 0 && faltan(G).every(x => p.mano.includes(x));
+/* tiradas de la huida: una por cada defensor que no va con él y, si lleva a alguien o está solo, otra para arrancar */
+const tiradasHuida = (rivales, conmigo) => rivales + (conmigo || !rivales ? 1 : 0);
 const ruido = G => AJUSTES.ruido(G.noche, vivos(G).length);
-const ola = G => AJUSTES.oleada(G.noche, G.n) + ruido(G) + (G.suceso?.ola || 0) + G.hoy.ola;
+const ola = G => total(cuentaOla(G));
+const cuentaOla = G => [['Noche', AJUSTES.oleada(G.noche, G.n)], ['Ruido', ruido(G)], [G.suceso?.n, G.suceso?.ola || 0], ['Barrera de fuego', G.hoy.ola]].filter((x, i) => !i || x[1]);
+/* lo que suman los zombis al dado en la calle, contra esa persona */
+const cuentaCalle = (G, p) => [[LUGARES[G.lugar].n, LUGARES[G.lugar].peligro], ['Calles infestadas', AJUSTES.extraZombie(G.noche)], [G.suceso?.n, G.suceso?.calle || 0], ['Focos', G.hoy.calle], ['Linterna', p.mano.includes('linterna') ? -1 : 0]].filter(x => x[1]);
+const cuentaBase = (muro, ps) => [['Barricada', muro], ['Gente', ps.length], ['Mecánica', ps.some(p => p.of === 4) ? 2 : 0]].filter(x => x[1]);
 const calle = G => (G.suceso?.calle || 0) + G.hoy.calle;
 const sobra = (G, c) => !!SOBRAS[c] && G.furgo.includes(c);
 /* barricada: lo aportado se queda; cada carta guarda la defensa que le queda (resto) */
@@ -135,7 +148,7 @@ const IA = {
     for (const c of p.mano) if (c !== 'correa' && f.includes(c)) {
       /* el psicópata guarda la última pieza común si aún no tiene la correa; con la correa, deja que el resto avance */
       if (psico && !p.mano.includes('correa') && f.filter(x => x !== 'correa').length === 1 && G.noche < 7) continue;
-      if (psico && p.mano.includes('correa') && puedeRobar(G, p)) continue;
+      if (psico && puedeRobar(G, p)) continue;
       return { a: 'poner', c };
     }
     if (p.mano.includes('correa')) {
@@ -192,7 +205,7 @@ const IA = {
   voto(G, p, k) {
     const pts = vivos(G).map(q => {
       let s = G.r() * 0.8 + OFICIOS[q.of].carga * 0.3 - p.sosp[q.i] * 1.5 - (q.inf ? 0.5 : 0) - (q.vida === 1 ? 1 : 0) - (q.of === 4 ? 0.5 : 0);
-      if (q === p) { s += p.meta === 'psicopata' ? 0.8 : 0.2; if (p.vida === 1) s -= 2; if (ataque(p) >= 4) s += 0.5; if (puedeRobar(G, p)) s -= 5; }
+      if (q === p) { s += p.meta === 'psicopata' ? 0.8 : 0.2; if (p.vida === 1) s -= 2; if (ataque(p) >= 4) s += 0.5; if (p.meta !== 'heroe' && puedeRobar(G, p)) s -= 5; }
       if (q.i === p.amor) s -= q.vida < 3 ? 1 : 0;
       return [s, q.i];
     }).sort((a, b) => b[0] - a[0]);
@@ -208,17 +221,18 @@ const IA = {
     const pos = p.mano.filter(c => def(c)); if (guarda) pos.splice(pos.indexOf(guarda), 1);
     pos.sort((a, b) => (def(b) - (CARTAS[b].d || 0)) - (def(a) - (CARTAS[a].d || 0)));
     for (const c of pos) { if (cuota <= 0.4) break; da.push(c); cuota -= def(c); }
-    return da;
+    const huida = !sale && puedeRobar(G, p) && IA.planear(G, p, enBase.filter(q => q !== p).map(q => q.i));
+    return huida ? { cs: da, huida } : da;
   },
-  /* llevarse el vehículo: false, o la lista de defensores que se lleva consigo */
-  robar(G, p) {
+  /* planear la huida: false, o la lista de defensores que se lleva consigo */
+  planear(G, p, otros) {
     if (p.meta === 'heroe') return false;
-    if (p.meta === 'psicopata') return G.base <= 6 || G.r() < 0.35 ? [] : false;
-    if (p.meta === 'enamorado') return !G.fuera.includes(p.amor) && G.jug[p.amor].vivo && G.base <= 4 ? [p.amor] : false;
-    return p.exigio && G.base <= 4 || p.vida === 1 && p.inf ? [] : false;
+    if (p.meta === 'psicopata') return G.base <= 6 || G.r() < 0.6 / Math.max(1, otros.length) ? [] : false;
+    /* llevárselos a todos deja una sola tirada */
+    const todos = otros.slice().sort((a, b) => (b === p.amor) - (a === p.amor)).slice(0, G.plazas - 1);
+    if (p.meta === 'enamorado') return otros.includes(p.amor) && G.base <= 4 ? todos : false;
+    return p.exigio && G.base <= 4 || p.vida === 1 && p.inf ? todos : false;
   },
-  /* tras un robo fallido: ¿le dejáis atrás? */
-  dejar(G, p, q) { if (q.i === p.amor) return false; if (p.meta === 'psicopata') return true; return G.r() < 0.7 + p.sosp[q.i] * 0.3; },
   pelea(G, p) { const z = LUGARES[G.lugar].peligro + AJUSTES.extraZombie(G.noche) + calle(G) + 4; return p.mano.filter(c => CARTAS[c].t === 'gasto').slice(0, ataque(p) < z ? 1 : 0); },
   elegir(G, p, cs) { const f = faltan(G); const v = c => f.includes(c) ? 20 + (c === 'correa' ? 5 : 0) : c === 'medicinas' ? (p.inf ? 18 : 5) : def(c) || (sobra(G, c) ? 4 : 2); return cs.map((c, i) => [v(c), i]).sort((a, b) => b[0] - a[0])[0][1]; },
   declarar(G, p, cs) {
@@ -249,7 +263,7 @@ async function jugar(G, ui) {
   const vivo = (t, d) => { try { ui.vivo?.(t, d); } catch {} };
   const necesita = (q, c) => c === 'vendas' ? q.vida < AJUSTES.vida : c === 'medicinas' && q.inf;
   /* Cartas fuera de turno: curarse y poner piezas en el vehículo, salvo en combate o con la defensa activa */
-  const LIBRE_NO = ['aportar', 'robo', 'saqueo', 'noche', 'huida', 'fin'];
+  const LIBRE_NO = ['aportar', 'saqueo', 'noche', 'huida', 'fin'];
   ui.libre = async (i, x) => {
     const p = G.jug[i]; if (!p?.vivo || G.fin || LIBRE_NO.includes(G.fase) || !x) return false;
     const q = x.j != null ? G.jug[x.j] : p;
@@ -278,16 +292,25 @@ async function jugar(G, ui) {
       p.gana = va && (p.meta === 'superviviente' || p.meta === 'psicopata' && dentro.length === 1 || p.meta === 'enamorado' && dentro.includes(p.amor) || p.meta === 'heroe' && dentro.length === G.plazas);
     }
   }
+  /* una tirada por rival; si alguna falla, muere con los suyos. Quien le mata se queda lo que faltaba; si falla al arrancar, un superviviente al azar */
+  async function escapada(p, con, enBase) {
+    const otros = enBase.filter(q => q.vivo && q !== p), conmigo = otros.filter(q => con.includes(q.i)).slice(0, G.plazas - 1), rivales = G.baraja(otros.filter(q => !conmigo.includes(q)));
+    const tiradas = []; let ok = true;
+    for (let k = 0; ok && k < tiradasHuida(rivales.length, conmigo.length); k++) { const d = d6(G); ok = d >= AJUSTES.huye; tiradas.push({ q: rivales[k] || null, d, ok }); }
+    const mata = ok ? null : tiradas.at(-1).q, solo = !otros.length;
+    await ev('robo', { p, conmigo, tiradas, ok, mata, solo });
+    if (ok) { for (const c of faltan(G)) { quita(p, c); G.furgo.push(c); } acaba('robo', [p.i, ...conmigo.map(q => q.i)]); return; }
+    sospecha(G, p.i, 0.9);
+    if (solo) { await muere(p, 'huida'); return; }   /* al morir en la base, lo que faltaba queda puesto en el vehículo para el resto */
+    const piezas = faltan(G).filter(c => quita(p, c)), caen = [p, ...conmigo], quedan = vivos(G).filter(q => !caen.includes(q));
+    const q = mata || quedan[G.r() * quedan.length | 0];
+    if (q) q.mano.push(...piezas); else G.furgo.push(...piezas);
+    for (const x of caen) await muere(x, 'huida');
+    if (q) await ev('recoge', { q, cs: piezas, mata: !!mata });
+  }
   async function huida() {
     const v = vivos(G);
     await ev('listo');
-    const lad = G.ladron != null && G.jug[G.ladron].vivo ? G.jug[G.ladron] : null;
-    if (lad && v.length > 1) {
-      let si = 0, no = 0; const det = [];
-      for (const o of v) if (o !== lad) { const s = await pide(o, 'dejar', lad), w = 1 + o.puestas; s ? si += w : no += w; det.push({ p: o.i, s: !!s }); }
-      const fuera = si > no || si === no && G.r() < 0.5; await ev('dejar', { p: lad, si, no, det, fuera });
-      if (fuera) { v.splice(v.indexOf(lad), 1); if (v.length <= G.plazas) return acaba('huida', v.map(p => p.i)); }
-    }
     if (v.length <= G.plazas) return acaba('huida', v.map(p => p.i));
     const votos = {}, det = [];
     for (const p of v) { const j = await pide(p, 'expulsar', v.map(q => q.i)); const peso = 1 + p.puestas; votos[j] = (votos[j] || 0) + peso; det.push({ p: p.i, j, peso }); }
@@ -380,8 +403,12 @@ async function jugar(G, ui) {
 
     /* 3. Aportar boca abajo */
     G.fase = 'aportar';
-    let saco = [];
-    for (const p of v) for (const c of await pide(p, 'aportar')) if (def(c) && quita(p, c)) { saco.push(c); p.dio = (p.dio || 0) + def(c); }
+    let saco = []; const planes = [];   /* los planes de huida son secretos: no se guardan en G */
+    for (const p of v) {
+      const x = await pide(p, 'aportar'), cs = Array.isArray(x) ? x : x?.cs || [];
+      for (const c of cs) if (def(c) && quita(p, c)) { saco.push(c); p.dio = (p.dio || 0) + def(c); }
+      if (Array.isArray(x?.huida) && !G.fuera.includes(p.i) && puedeRobar(G, p)) planes.push({ p, con: x.huida });
+    }
     /* lo aportado entra en la barricada en orden al azar (así nadie sabe de quién es) y se queda hasta romperse */
     saco = G.baraja(saco); for (const c of saco) G.barricada.push({ c, resto: def(c) });
     const enBase = v.filter(p => !G.fuera.includes(p.i)), suma = muro(G), hay = suma + presencia(G, enBase);
@@ -389,30 +416,13 @@ async function jugar(G, ui) {
     if (corto > 0) for (const p of v) for (const q of v) if (p !== q) p.sosp[q.i] = clamp(p.sosp[q.i] + Math.min(0.12, corto * 0.015) * (q.dijo === 'armas' ? 1.8 : 1) * G.r());
     await ev('saco', { saco, suma, hay, corto, barricada: G.barricada.map(x => ({ ...x })) });
 
-    /* 4. Con parte del grupo fuera, alguien puede intentar llevarse el vehículo */
-    G.fase = 'robo';
-    /* con dos dados, 9 o más: se va con quien elija de los que defienden la base (no pueden negarse) */
-    for (const p of enBase) {
-      if (!p.vivo || !puedeRobar(G, p)) continue;
-      const r = await pide(p, 'robar'); if (!r) continue;
-      const conmigo = (Array.isArray(r) ? r : []).map(j => G.jug[j]).filter((q, x, t) => q && q !== p && q.vivo && enBase.includes(q) && t.indexOf(q) === x).slice(0, G.plazas - 1);
-      const a = d6(G), b = d6(G), ok = a + b >= AJUSTES.robo;
-      await ev('robo', { p, ok, a, b, conmigo });
-      for (const c of faltan(G)) { quita(p, c); G.furgo.push(c); }
-      if (ok) { acaba('robo', [p.i, ...conmigo.map(q => q.i)]); break; }
-      /* si falla no pierde vida: el resto se queda con todo y, antes de salir, vota si le deja atrás */
-      sospecha(G, p.i, 0.9); G.ladron = p.i;
-      break;
-    }
-    if (G.fin) break;
-
-    /* 5. Saqueo */
+    /* 4. Saqueo */
     G.fase = 'saqueo';
     for (const i of G.fuera) {
       const p = G.jug[i]; if (!p.vivo) continue;
-      /* solo cuentan las cartas que de verdad salen de su mano */ const gasto = (await pide(p, 'pelea')).filter(c => CARTAS[c].t === 'gasto' && quita(p, c)), at = ataque(p, gasto);
-      const d = d6(G), z = Math.max(1, d + LUGARES[G.lugar].peligro + AJUSTES.extraZombie(G.noche) + calle(G) - (p.mano.includes('linterna') ? 1 : 0));
-      await ev('pelea', { p, d, z, at });
+      /* solo cuentan las cartas que de verdad salen de su mano */ const gasto = (await pide(p, 'pelea')).filter(c => CARTAS[c].t === 'gasto' && quita(p, c)), ats = cuentaAtaque(p, gasto), at = total(ats);
+      const d = d6(G), zs = [['Dado', d], ...cuentaCalle(G, p)], z = Math.max(1, total(zs));
+      await ev('pelea', { p, d, z, at, zs, ats });
       if (z > at) await herir(p, 'calle');
       if (!p.vivo) continue;
       const m = G.mazos[G.lugar]; let cs;
@@ -432,19 +442,24 @@ async function jugar(G, ui) {
     /* si no queda nadie con vida, no hay base que defender */
     if (!vivos(G).length) { acaba('muertos', []); break; }
 
-    /* 6. Noche */
+    /* 5. Noche */
     G.fase = 'noche';
-    const dz = d6(G), fuerza = Math.max(0, ola(G) + dz), queda = enBase.filter(p => p.vivo), total = suma + presencia(G, queda), dif = fuerza - total;
+    const dz = d6(G), fuerza = Math.max(0, ola(G) + dz), queda = enBase.filter(p => p.vivo), ds = cuentaBase(suma, queda), defensa = total(ds), dif = fuerza - defensa;
     /* la gente aguanta su parte sin gastarse; el resto del golpe rompe la barricada empezando por lo más antiguo */
     let golpe = Math.max(0, fuerza - presencia(G, queda)); const rotas = [];
     while (golpe > 0 && G.barricada.length) { const x = G.barricada[0], q = Math.min(golpe, x.resto); x.resto -= q; golpe -= q; if (!x.resto) rotas.push(G.barricada.shift().c); }
-    await ev('noche', { dz, fuerza, total, dif, rotas, barricada: G.barricada.map(x => ({ ...x })) });
+    await ev('noche', { dz, fuerza, total: defensa, dif, zs: [['Dado', dz], ...cuentaOla(G)], ds, rotas, barricada: G.barricada.map(x => ({ ...x })) });
     if (dif > 0) {
       G.base -= dif; await ev('base', { dif });
       /* si cae, se acaba en el acto: no hace falta herir a nadie ni seguir */
       if (G.base <= 0) { G.base = 0; await ev('cae'); acaba('cae', []); break; }
       if (queda.length) await herir(queda[G.r() * queda.length | 0], 'base');
     }
+    /* 6. La base ha aguantado: quien planeó la huida lo intenta */
+    for (const { p, con } of G.baraja(planes)) if (!G.fin && p.vivo && puedeRobar(G, p)) await escapada(p, con, enBase);
+    if (G.fin) break;
+    if (!vivos(G).length) { acaba('muertos', []); break; }
+
     /* 7. Amanecer: la infección avanza cada dos noches */
     G.fase = 'amanecer';
     for (const p of vivos(G)) if (p.inf) { p.dias = (p.dias || 0) + 1; if (p.dias >= 2) { p.dias = 0; p.vida--; await ev('infeccion', { p }); if (p.vida <= 0) await muere(p, 'infeccion'); } } else p.dias = 0;
@@ -466,7 +481,7 @@ function vista(G, h, todo = false) {
     jug: G.jug.map(q => ({ i: q.i, of: q.of, vida: q.vida, inf: q.inf, trajeRoto: q.trajeRoto, vivo: q.vivo, murio: q.murio, puestas: q.puestas, dio: q.dio, acusoHoy: q.acusoHoy, pidioHoy: q.pidioHoy, pidioMed: q.pidioMed, humano: !q.bot,
       mano: suyo(q) ? q.mano.slice() : tapa(q.mano), meta: suyo(q) ? q.meta : null, amor: suyo(q) ? q.amor : null, gana: G.fin ? q.gana : undefined })) };
 }
-const PRIVADO = { paquete: { c: ['p'] }, rata: { c: ['p'] }, sonsaca: { c: ['p', 'q'] }, whisky: { cs: ['p'] }, plano: { cs: ['p'] }, dar: { c: ['p', 'q'] }, botin: { cs: ['p'] } };
+const PRIVADO = { paquete: { c: ['p'] }, rata: { c: ['p'] }, sonsaca: { c: ['p', 'q'] }, whisky: { cs: ['p'] }, recoge: { q: ['q'] }, pelea: { ats: ['p'] }, plano: { cs: ['p'] }, dar: { c: ['p', 'q'] }, botin: { cs: ['p'] } };
 function redacta(G, t, d, h) {
   const x = ser(G, d ?? {});
   for (const [k, ven] of Object.entries(PRIVADO[t] || {})) if (!ven.some(w => d[w]?.i === h)) x[k] = Array.isArray(x[k]) ? x[k].map(() => '?') : '?';
@@ -474,6 +489,6 @@ function redacta(G, t, d, h) {
   return x;
 }
 
-root.ADM = { muro, ruido, ser, vista, redacta,  AJUSTES, SOBRAS, calle, sobra, CARTAS, PIEZAS, LUGARES, OFICIOS, METAS, SUCESOS, IA, nueva, jugar, vivos, faltan, ataque, carga, presencia, def, ola, puedeRobar };
+root.ADM = { total, cuentaAtaque, cuentaCalle, cuentaOla, cuentaBase, muro, ruido, ser, vista, redacta,  AJUSTES, SOBRAS, calle, sobra, CARTAS, PIEZAS, LUGARES, OFICIOS, METAS, SUCESOS, IA, nueva, jugar, vivos, faltan, ataque, carga, presencia, def, ola, puedeRobar, tiradasHuida };
 if (typeof module !== 'undefined') module.exports = root.ADM;
 })(typeof window !== 'undefined' ? window : globalThis);
