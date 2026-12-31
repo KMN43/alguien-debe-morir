@@ -47,12 +47,19 @@ let fallos = 0, votos = 0, vacios = 0; const falla = (s, t) => { if (fallos++ < 
   /* las cuentas que se enseñan son las que mandan, y la linterna resta uno justo a quien la lleva */
   let conLuz = 0, sinLuz = 0;
   for (let s = 1; s <= 600; s++) {
-    const G = A.nueva({ n: 3 + s % 4, semilla: s }), suma = l => l.reduce((x, y) => x + y[1], 0);
-    await A.jugar(G, { ev(t, d) {
+    const verdad = {}, G = A.nueva({ n: 3 + s % 4, humanos: [null, null, null], semilla: s }), suma = l => l.reduce((x, y) => x + y[1], 0);
+    await A.jugar(G, { pide(p, t, ...a) { const x = A.IA[t](G, p, ...a); if (t === 'declarar') verdad[p.i] = x === 'verdad'; return x; }, ev(t, d) {
       if (t === 'pelea') {
         const luz = d.p.mano.includes('linterna'), base = d.d + A.LUGARES[G.lugar].peligro + A.AJUSTES.extraZombie(G.noche) + A.calle(G); luz ? conLuz++ : sinLuz++;
         if (d.z !== Math.max(1, base - (luz ? 1 : 0))) falla(s, 'la linterna no resta uno'); if (luz !== d.zs.some(x => x[0] === 'Linterna' && x[1] === -1)) falla(s, 'la linterna no sale en la cuenta');
         if (d.z !== Math.max(1, suma(d.zs)) || d.at !== suma(d.ats)) falla(s, 'la cuenta de la calle no cuadra');
+      }
+      /* lo que se dice encaja con lo que se trae: la verdad nunca es «nada» si trae algo que sirve */
+      if (t === 'declara') {
+        const cs = d.p.mano.slice(-d.num), util = cs.filter(c => A.CARTAS[c].t !== 'nada'), dice = d.tipos.length + d.piezas.length;
+        if (verdad[d.p.i] && !!dice !== !!util.length) falla(s, `dice la verdad con ${cs} y suena a ${d.tipos}`);
+        if (verdad[d.p.i] && cs.includes('medicinas') && !d.tipos.includes('cura')) falla(s, 'trae medicinas y no lo dice');
+        if (d.dijo === 'nada' && dice) falla(s, 'dice «nada» y se le escapa algo');
       }
       if (t === 'noche' && (d.fuerza !== Math.max(0, suma(d.zs)) || d.total !== suma(d.ds))) falla(s, 'la cuenta de la noche no cuadra');
     } });

@@ -10,6 +10,9 @@ const notas = {};
 let recuento = null, listos = null, motorUI = null, pideSeq = null;
 /* corte: el vehículo se completó mientras te preparabas; las preguntas que queden se cierran solas */
 let corte = false;
+/* solo cambia cuánto duran en pantalla los avisos y las animaciones: ni la dificultad ni las reglas */
+const RITMOS = [['Tranquilo', .7], ['Normal', 1], ['Rápido', 2.5]];
+const ritmo = () => ({ .7: 'Los textos y los dados duran más, para leer con calma.', 1: 'Los textos duran lo justo para leerlos.', 2.5: 'Los textos pasan deprisa, si ya conoces el juego.' }[op.vel] || '') + ' No cambia la dificultad.';
 const op = { of: null, n: 5, vel: 1, mapa: 'barrio', estilo: 'Original' };
 try { Object.assign(op, JSON.parse(localStorage.adm || '{}')); } catch {}
 
@@ -22,7 +25,14 @@ const lista = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs.at(-
 const una = xs => xs[window.TUTORIAL ? 0 : Math.random() * xs.length | 0];
 const FR = {
   nada: ['«Nada útil. Un desastre.»', '«Polvo y latas vacías.»', '«No había nada que mereciera la pena.»', '«Mejor no preguntes. Nada.»'],
-  armas: ['«Traigo con qué defendernos.»', '«Esta noche pegamos más fuerte.»', '«Algo para la base, sí.»'],
+  /* una lista por tipo de carta: lo que se dice siempre encaja con lo que se trae */
+  armas: ['«Traigo con qué defendernos.»', '«Esta noche pegamos más fuerte.»', '«Ya no voy con las manos vacías.»'],
+  gasto: ['«Algo de un solo uso, pero pega fuerte.»', '«Esto se gasta una vez. Y se nota.»', '«Lo guardo para cuando se ponga feo.»'],
+  defensa: ['«Algo para reforzar la barricada.»', '«Con esto les costará más entrar.»', '«Material para tapar huecos.»'],
+  cura: ['«He encontrado algo para las heridas.»', '«Del botiquín, algo queda.»', '«Esto le puede salvar la vida a alguien.»'],
+  equipo: ['«Equipo para salir ahí fuera.»', '«Algo útil para la próxima salida.»', '«No es un arma, pero me lo quedo puesto.»'],
+  truco: ['«Una cosa curiosa. Ya veréis.»', '«Ni arma ni comida, pero tiene su uso.»', '«Algo para enterarse de cosas.»'],
+  sobra: ['«Una pieza que ya tenemos. Algo haremos con ella.»', '«Otra repetida para la furgoneta.»'],
   acusar: ['«Yo no me fío de esa cara.»', '«¿Nadie más ve que esconde algo?»', '«Algo se guarda. Se le nota.»', '«Cuando falten armas, ya sabéis a quién mirar.»'],
   poner: ['«Una menos.»', '«Ya casi se puede oír el motor.»', '«Para todos. Que conste.»'],
   no: ['«Lo siento. No me queda.»', '«Cada uno que cargue con lo suyo.»', '«Ojalá pudiera ayudarte.»'],
@@ -484,7 +494,7 @@ const EV = {
   async chaleco({ p }) { di(mio(p) ? 'El chaleco te salva y se rompe.' : `El chaleco salva ${a(p)} y se rompe.`, { p }); await pausa(1300); },
   async herida({ p, causa, nueva, traje }) { so(nueva ? 'mordisco' : 'herida'); di(`${mio(p) ? 'Pierdes' : El(p) + ' pierde'} una vida${causa === 'base' ? ' defendiendo la base' : ''}${nueva ? ' y coge la infección'.replace('coge', mio(p) ? 'coges' : 'coge') : ''}${traje ? ', pero el traje evita la infección (solo la primera vez)' : ''}.`, { p }); mio(p) ? await sigue(null) : await pausa(1500); },
   async botin({ p, cs }) { if (!cs.length) { di(mio(p) ? 'Aquí ya no queda nada.' : `${El(p)} vuelve con las manos vacías.`, { p }); await pausa(1200); } },
-  async declara({ p, dijo, piezas, num }) { const t = dijo === 'nada' ? una(FR.nada) : dijo === 'armas' ? una(FR.armas) : `«He encontrado: ${lista(piezas.map(min))}.»`; di(mio(p) ? `Dices al grupo: ${t}` : `${El(p)} vuelve con ${num} ${num > 1 ? 'cartas' : 'carta'}. ${t}`, { p }); await pausa(1700); },
+  async declara({ p, piezas, tipos, num }) { const t = [...(piezas.length ? [`«He encontrado: ${lista(piezas.map(min))}.»`] : []), ...tipos.map(x => una(FR[x]))].join(' ') || una(FR.nada); di(mio(p) ? `Dices al grupo: ${t}` : `${El(p)} vuelve con ${num} ${num > 1 ? 'cartas' : 'carta'}. ${t}`, { p }); await pausa(1700 + 900 * Math.max(0, tipos.length + (piezas.length ? 1 : 0) - 1)); },
   async noche({ dz, fuerza, total, dif, zs, ds, rotas, barricada }) { rotasAnoche = rotas || []; nuevasN = 0; sitio = 'base'; $('map').classList.add('noche'); so('horda'); await tirada('rojo', dz, { t: `Horda ${fuerza} contra defensa ${total}`, v: `${suma(zs)}<br>Defensa: ${suma(ds) || 'nadie'}`, ok: dif <= 0, si: 'La base aguanta', no: `Entran: la base pierde ${dif}`, cuenta: [{ n: 'Horda', l: zs, total: fuerza }, { n: 'Defensa', l: ds, total }] }); di(`Horda ${fuerza} contra defensa ${total}.\n${dif > 0 ? `Entran: ${fuerza} − ${total} = la base pierde ${dif}, y muerden a un defensor al azar.` : 'La base resiste.'}${rotas?.length ? `\n${rotas.length > 1 ? 'Se rompen' : 'Se rompe'}: ${lista(rotas.map(min))}.` : ''}`, { foto: E.DADOS.rojo[dz - 1] }); await sigue(null); quitaDado(); },
   async infeccion({ p }) { di(`La infección avanza: ${mio(p) ? 'pierdes' : el(p) + ' pierde'} una vida.`, { p }); mio(p) ? await sigue(null) : await pausa(1400); },
   async muerte({ p, causa }) {
@@ -524,7 +534,7 @@ function portada() {
   $('ofis').innerHTML = `<button class="ofi" data-v="-1" aria-pressed="${op.of == null}"><span class="q">?</span><b>Al azar</b><span>Que decida la suerte.</span></button>` + OFICIOS.map((o, i) => `<button class="ofi" data-v="${i}" aria-pressed="${op.of === i}">${img(cara(i))}<b>${o.n}</b><span>${o.x} Carga ${o.carga}.</span></button>`).join('');
   $('nums').innerHTML = '<h2>Jugadores</h2>' + [3, 4, 5, 6].map(n => `<button data-v="${n}" aria-pressed="${op.n === n}">${n}</button>`).join('') + `<span>Tú y ${op.n - 1} IA, ${op.n - 1} plazas.</span>`;
   $('mapas').innerHTML = '<h2>Mapa</h2>' + MAPAS_MENU.map(([t, v], i) => `<button data-v="${i}" style="width:auto;padding:0 14px" aria-pressed="${op.mapa === v}">${t}</button>`).join('');
-  $('vels').innerHTML = '<h2>Ritmo</h2>' + [['Tranquilo', .7], ['Normal', 1], ['Rápido', 2.5]].map(([t, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${t}</button>`).join('');
+  $('vels').innerHTML = '<h2>Velocidad de los avisos</h2>' + RITMOS.map(([t, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${t}</button>`).join('') + `<span>${ritmo()}</span>`;
   pintaEstilos(op.mapa, op.estilo);
 }
 const pulsa = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { f(+b.dataset.v); portada(); } });
@@ -563,7 +573,7 @@ async function enRed() {
     $('nums').innerHTML = '<h2>Jugadores</h2>' + [3, 4, 5, 6].map(n => `<button data-v="${n}" aria-pressed="${sala.n === n}" ${!host || n < p ? 'disabled' : ''}>${n}</button>`).join('') + `<span>${p} ${p > 1 ? 'personas' : 'persona'} y ${sala.n - p} IA, ${sala.n - 1} plazas.</span>`;
     $('mapas').innerHTML = '<h2>Mapa</h2>' + MAPAS_MENU.map(([x, v], i) => `<button data-v="${i}" style="width:auto;padding:0 14px" aria-pressed="${sala.mapa === v}" ${host ? '' : 'disabled'}>${x}</button>`).join('');
     pintaEstilos(sala.mapa, sala.estilo || 'Original', host);
-    $('vels').innerHTML = '<h2>Ritmo</h2>' + [['Tranquilo', .7], ['Normal', 1], ['Rápido', 2.5]].map(([x, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${x}</button>`).join('') + '<span>Solo en este móvil.</span>';
+    $('vels').innerHTML = '<h2>Velocidad de los avisos</h2>' + RITMOS.map(([x, v]) => `<button data-v="${v}" style="width:auto;padding:0 14px" aria-pressed="${op.vel === v}">${x}</button>`).join('') + `<span>${ritmo()} Cada persona elige la suya.</span>`;
     aviso(`${s ? `Sala <span style="color:#e0ae3c">${s}</span> · <a href="/qr?s=${s}" target="_blank">ver el QR</a><br>` : ''}En la sala: ${sala.gente.map(h => (h.yo ? 'tú' : 'otra persona') + ` (${h.of == null ? 'al azar' : OFICIOS[h.of].n.toLowerCase()})${h.conectado ? '' : ', desconectada'}`).join(', ')}.${host ? (s ? '<br>Mandas tú: elige jugadores, mapa y modo, y empieza cuando estéis.' : '') : sala.dueno ? '<br>La prepara y la empieza quien creó la sala.' : '<br>La prepara y la empieza quien entró primero.'}${sala.gente.some(h => !h.conectado) ? '<br>Quien esté desconectado al empezar se queda fuera.' : ''}`);
     $('jugar').disabled = !host; $('jugar').textContent = host ? 'Empezar la partida' : 'Esperando a que empiece';
   };

@@ -131,6 +131,9 @@ const ola = G => total(cuentaOla(G));
 const cuentaOla = G => [['Noche', AJUSTES.oleada(G.noche, G.n)], ['Ruido', ruido(G)], [G.suceso?.n, G.suceso?.ola || 0], ['Barrera de fuego', G.hoy.ola]].filter((x, i) => !i || x[1]);
 /* lo que suman los zombis al dado en la calle, contra esa persona */
 const cuentaCalle = (G, p) => [[LUGARES[G.lugar].n, LUGARES[G.lugar].peligro], ['Calles infestadas', AJUSTES.extraZombie(G.noche)], [G.suceso?.n, G.suceso?.calle || 0], ['Focos', G.hoy.calle], ['Linterna', p.mano.includes('linterna') ? -1 : 0]].filter(x => x[1]);
+/* al decir la verdad se cuenta de qué tipo es lo que se trae, sin nombrar la carta. Las piezas que faltan van aparte, con su nombre */
+const TIPOS = ['armas', 'gasto', 'defensa', 'cura', 'equipo', 'truco', 'sobra'];
+const tiposDe = (G, cs) => { const t = cs.filter(c => !faltan(G).includes(c)).map(c => ({ arma: 'armas', pieza: 'sobra' })[CARTAS[c].t] || CARTAS[c].t); return TIPOS.filter(x => t.includes(x)); };
 const cuentaBase = (muro, ps) => [['Barricada', muro], ['Gente', ps.length], ['Mecánica', ps.some(p => p.of === 4) ? 2 : 0]].filter(x => x[1]);
 const calle = G => (G.suceso?.calle || 0) + G.hoy.calle;
 const sobra = (G, c) => !!SOBRAS[c] && G.furgo.includes(c);
@@ -413,7 +416,7 @@ async function jugar(G, ui) {
     saco = G.baraja(saco); for (const c of saco) G.barricada.push({ c, resto: def(c) });
     const enBase = v.filter(p => !G.fuera.includes(p.i)), suma = muro(G), hay = suma + presencia(G, enBase);
     const corto = ola(G) + 3 - hay;
-    if (corto > 0) for (const p of v) for (const q of v) if (p !== q) p.sosp[q.i] = clamp(p.sosp[q.i] + Math.min(0.12, corto * 0.015) * (q.dijo === 'armas' ? 1.8 : 1) * G.r());
+    if (corto > 0) for (const p of v) for (const q of v) if (p !== q) p.sosp[q.i] = clamp(p.sosp[q.i] + Math.min(0.12, corto * 0.015) * (['armas', 'gasto', 'defensa'].includes(q.dijo) ? 1.8 : 1) * G.r());
     await ev('saco', { saco, suma, hay, corto, barricada: G.barricada.map(x => ({ ...x })) });
 
     /* 4. Saqueo */
@@ -431,11 +434,11 @@ async function jugar(G, ui) {
       p.mano.push(...cs); await ev('botin', { p, cs });
       if (cs.includes('correa')) G.stats.correa = G.noche;
       if (cs.length) {
-        const q = await pide(p, 'declarar', cs), util = cs.filter(c => faltan(G).includes(c)), armas = cs.some(c => def(c));
-        p.dijo = q === 'nada' ? 'nada' : q === 'armas' ? 'armas' : util.length ? 'pieza' : armas ? 'armas' : 'nada';
+        const q = await pide(p, 'declarar', cs), util = cs.filter(c => faltan(G).includes(c)), tipos = tiposDe(G, cs);
+        p.dijo = q === 'nada' ? 'nada' : q === 'armas' ? 'armas' : util.length ? 'pieza' : tipos[0] || 'nada';
         p.mentira = q !== 'verdad' && cs.includes('correa') || p.mentira;
         if (p.dijo === 'nada') sospecha(G, p.i, 0.05 + 0.02 * cs.length); else if (p.dijo === 'pieza') sospecha(G, p.i, -0.08); else sospecha(G, p.i, -0.03);
-        await ev('declara', { p, dijo: p.dijo, piezas: p.dijo === 'pieza' ? util : [], num: cs.length });
+        await ev('declara', { p, dijo: p.dijo, piezas: p.dijo === 'pieza' ? util : [], tipos: q === 'nada' ? [] : q === 'armas' ? ['armas'] : tipos, num: cs.length });
       }
     }
 
@@ -489,6 +492,6 @@ function redacta(G, t, d, h) {
   return x;
 }
 
-root.ADM = { total, cuentaAtaque, cuentaCalle, cuentaOla, cuentaBase, muro, ruido, ser, vista, redacta,  AJUSTES, SOBRAS, calle, sobra, CARTAS, PIEZAS, LUGARES, OFICIOS, METAS, SUCESOS, IA, nueva, jugar, vivos, faltan, ataque, carga, presencia, def, ola, puedeRobar, tiradasHuida };
+root.ADM = { total, tiposDe, cuentaAtaque, cuentaCalle, cuentaOla, cuentaBase, muro, ruido, ser, vista, redacta,  AJUSTES, SOBRAS, calle, sobra, CARTAS, PIEZAS, LUGARES, OFICIOS, METAS, SUCESOS, IA, nueva, jugar, vivos, faltan, ataque, carga, presencia, def, ola, puedeRobar, tiradasHuida };
 if (typeof module !== 'undefined') module.exports = root.ADM;
 })(typeof window !== 'undefined' ? window : globalThis);
