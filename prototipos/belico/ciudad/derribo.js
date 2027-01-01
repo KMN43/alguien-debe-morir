@@ -19,7 +19,8 @@ export function vacio(esferas, x, y, z) {
 // rectángulos que cubren las celdas encendidas de una rejilla: un forjado entero son unos pocos
 function rectangulos(g, w, h) { const v = g.slice(), R = []; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = v[j * w + i]; if (!q) continue; let a = i; while (a < w && v[j * w + a] === q) a++; let b = j + 1; fila: for (; b < h; b++) for (let c = i; c < a; c++) if (v[b * w + c] !== q) break fila; for (let y = j; y < b; y++) v.fill(0, y * w + i, y * w + a); R.push([i, j, a, b, q]); } return R; }
 
-export const toca = (muros, [x, y, z, r0]) => { const r = alcance(r0); let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const m of muros) { a = Math.min(a, m.a[0], m.b[0]); b = Math.max(b, m.a[0], m.b[0]); c = Math.min(c, m.a[1], m.b[1]); d = Math.max(d, m.a[1], m.b[1]); } return x > a - r && x < b + r && y > c - r && y < d + r && z - r < muros[0].h + 2 && z + r > muros[0].pie; };
+export const tocan = (muros, esferas) => { if (!esferas?.length) return []; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const m of muros) { a = Math.min(a, m.a[0], m.b[0]); b = Math.max(b, m.a[0], m.b[0]); c = Math.min(c, m.a[1], m.b[1]); d = Math.max(d, m.a[1], m.b[1]); } return esferas.filter(([x, y, z, r0]) => { const r = alcance(r0); return x > a - r && x < b + r && y > c - r && y < d + r && z - r < muros[0].h + 2 && z + r > muros[0].pie; }); };
+export const toca = (muros, e) => tocan(muros, [e]).length > 0;
 
 export function volumen(p, muros, esferas, forzado = false, tope = 99) { // tope: última planta que se tiene en pie si ha caído lo que la arropaba
   const m0 = [...muros].sort((a, b) => (b.tipo === 'calle') - (a.tipo === 'calle') || largo(b) - largo(a))[0], L0 = largo(m0), tx = (m0.b[0] - m0.a[0]) / L0, ty = (m0.b[1] - m0.a[1]) / L0, { suelo, h, p: plantas, k } = m0, sem = (k * 131) | 0;
@@ -121,7 +122,7 @@ export function derriba(...q) { const g = derribaA(...q); for (;;) { const r = g
 // Lo mismo a trozos: se para entre volumen y volumen, para repartirlo entre cuadros
 export function* derribaA(p, muros, danos) {
   danos.vol ??= new Map(); const T = new Set(), porE = new Map(); for (const m of muros) { if (!porE.has(m.e)) porE.set(m.e, new Map()); const V = porE.get(m.e); V.has(m.k) ? V.get(m.k).push(m) : V.set(m.k, [m]); }
-  for (const V of porE.values()) { const mios = new Map([...V].map(([k, l]) => [k, (danos.esferas || []).filter(e => toca(l, e))])); if (![...mios.values()].some(l => l.length)) continue; const nuevos = new Set();
+  for (const V of porE.values()) { const mios = new Map([...V].map(([k, l]) => [k, tocan(l, danos.esferas)])); if (![...mios.values()].some(l => l.length)) continue; const nuevos = new Set();
     for (const [k, l] of V) { const e = mios.get(k), ya = danos.vol.get(k); if (!e.length || ya && (ya.n === e.length || ya.hundido)) continue; yield; const v = volumen(p, l, e, false, ya?.tope); v.n = e.length; danos.vol.set(k, v); nuevos.add(k); }
     let peso = 0, caido = 0; for (const [k, l] of V) { const v = danos.vol.get(k), m2 = (v ? v.m2 : planta(l)) * l[0].p; peso += m2; if (v?.hundido) caido += m2; }
     if (caido > peso * .5) for (const [k, l] of V) if (!danos.vol.get(k)?.hundido) { yield; const v = volumen(p, l, mios.get(k), true); v.n = mios.get(k).length; danos.vol.set(k, v); nuevos.add(k); }
@@ -133,7 +134,7 @@ export function* derribaA(p, muros, danos) {
     let n; for (;;) { n = niveles(f, q => q.h); const solas = [...f].filter(([k, q]) => !q.nucleo && n.get(k) < q.suelo + (q.h - q.suelo) * .5); if (!solas.length) break; solas.reduce((a, b) => b[1].m2 > a[1].m2 ? b : a)[1].nucleo = true; } // la mayor de las que nadie arropa es el cuerpo de las demás
     for (const [k, q] of f) q.antes = q.nucleo ? tercio(q, o => o.h) : n.get(k); F.set(clave, f); }
   const f = F.get(clave), queda = q => danos.vol.get(q.k)?.altoEn(q.x, q.y) ?? q.h, tumba = function* (k, q, z) { const l = porK.get(k), ya = danos.vol.get(k); if (ya?.hundido || z > q.antes - p.planta) return; const tope = z < q.suelo + p.bajo ? 0 : 1 + Math.floor((z - q.suelo - p.bajo + .1) / p.planta); if (tope >= Math.min(l[0].p, ya?.tope ?? 99)) return; yield;
-    const e = (danos.esferas || []).filter(o => toca(l, o)), v = volumen(p, l, e, false, tope); v.n = e.length; danos.vol.set(k, v); for (const m of l) T.add(m); };
+    const e = tocan(l, danos.esferas), v = volumen(p, l, e, false, tope); v.n = e.length; danos.vol.set(k, v); for (const m of l) T.add(m); };
   for (const [k, q] of f) if (q.nucleo) yield* tumba(k, q, tercio(q, queda)); // un núcleo cae si ha caído de verdad lo que tenía alrededor
   const n = niveles(f, queda); for (const [k, q] of f) if (!q.nucleo) yield* tumba(k, q, n.get(k));
   for (const [k, q] of f) if (q.nucleo) yield* tumba(k, q, tercio(q, queda));
