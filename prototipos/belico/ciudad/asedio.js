@@ -13,6 +13,8 @@ export const ARMAS = {
 };
 // Hasta dónde rompe cristales la onda, en metros
 export const cristales = arma => { const A = ARMAS[arma]; return A.flecha ? 0 : A.metralla ? 14 : Math.min(45, radio(A.dano) * 7); };
+// Hasta dónde llegan las esquirlas, en metros: pican y manchan fachadas sin romperlas. Las balas y las flechas no sueltan
+export const esquirlas = arma => { const A = ARMAS[arma]; return A.flecha ? 0 : A.metralla ? 14 : A.dano ? Math.min(30, 3 + radio(A.dano) * 4.6) : 0; };
 const DERRIBA = 1500; // un tiro que cae en la calle solo tira fachada a partir de este daño (artillería pesada, munición que estalla, termobárica y bomba), y si cae pegado
 const dentro = (m, [x, y], r) => Math.min(m.a[0], m.b[0]) < x + r && Math.max(m.a[0], m.b[0]) > x - r && Math.min(m.a[1], m.b[1]) < y + r && Math.max(m.a[1], m.b[1]) > y - r;
 // Resta una esfera [x, y, z, radio], z absoluta, y pica el muro de alrededor. Devuelve los muros que toca
@@ -26,13 +28,13 @@ export function dispara(p, danos, arma, [x, y, z], dir, calle, t = .5, balas = n
   if (A.rafaga) suma(marca(p, danos, [x, y], zc, { t: 'rafaga', ang: (t - .5) * .9, n: A.rafaga[0], paso: A.rafaga[1] }));
   if (A.metralla) suma(marca(p, danos, [x, y], zc, { t: 'metralla', r: A.metralla }));
   if (A.dano) { const r = radio(A.dano), va0 = [x, y], lejos = A.entra + r * 3 + 30, P = { ...p, muros: p.muros.filter(m => dentro(m, va0, lejos)) }, va = d => [x + dir[0] * d, y + dir[1] * d, z + dir[2] * d, r]; if (A.flecha) for (let d = 0; d <= A.entra; d += Math.max(.25, r * .9)) suma(resta(P, danos, va(d), calle, d ? 0 : 1.7)); else suma(resta(P, danos, va(A.entra), calle)); } // P: solo los muros de alrededor, que la flecha los repasa a cada paso
-  suma(onda(p, danos, [x - dir[0] * .8, y - dir[1] * .8, z], cristales(arma) * .75)); // también las casas de enfrente
+  { const q = esquirlas(arma) * .75; suma(onda(p, danos, [x - dir[0] * .8, y - dir[1] * .8, z], Math.max(q, cristales(arma) * .75), q)); } // también las casas de enfrente
   const suerte = ruido(Math.round(x * 8), Math.round(y * 8), Math.round(z * 8)), ancho = A.fuego || (suerte < (A.prende || 0) ? 2.5 + radio(A.dano) * 1.5 : 0);
   if (ancho) suma(prende(p, danos, [x, y, z], ancho, Math.max(0, zc < p.bajo ? 0 : 1 + Math.floor((zc - p.bajo) / p.planta)), Math.floor(t * 97), A.arde));
   return T;
 }
 // El mismo disparo contra la calle: rompe cristales alrededor, pica las fachadas cercanas y solo si es muy potente y cae pegado se lleva un trozo de muro
-export function alSuelo(p, danos, arma, [x, y], calle) { const A = ARMAS[arma], T = new Set(); if (!A.dano || A.flecha) return T; const suma = l => { for (const m of l) T.add(m); }, r = radio(A.dano); suma(onda(p, danos, [x, y, calle + .8], cristales(arma)));
+export function alSuelo(p, danos, arma, [x, y], calle) { const A = ARMAS[arma], T = new Set(); if (!A.dano || A.flecha) return T; const suma = l => { for (const m of l) T.add(m); }, r = radio(A.dano); suma(onda(p, danos, [x, y, calle + .8], Math.max(esquirlas(arma), cristales(arma)), esquirlas(arma)));
   const P = { ...p, muros: p.muros.filter(m => dentro(m, [x, y], r * 3)) }; if (!P.muros.length) return T; const lejos = Math.min(...P.muros.map(m => { const L = largo(m), tx = (m.b[0] - m.a[0]) / L, ty = (m.b[1] - m.a[1]) / L, u = Math.max(0, Math.min(L, (x - m.a[0]) * tx + (y - m.a[1]) * ty)); return Math.hypot(m.a[0] + tx * u - x, m.a[1] + ty * u - y); }));
   if (A.dano >= DERRIBA && lejos < r * .8) suma(resta(P, danos, [x, y, calle + .4, r], calle)); else if (lejos < r * 2.2) suma(marca(P, danos, [x, y], 1.2, { t: 'metralla', r: Math.max(.6, r * 1.7 * (1 - lejos / r / 3.2)) })); return T; }
 // Radio del cráter que abre en la calle: [metros, solo mancha], o nada. suelo en ARMAS lo cambia

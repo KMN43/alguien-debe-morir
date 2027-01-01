@@ -1,0 +1,34 @@
+// Bengalas: suben, se abren en alto y bajan despacio en paracaídas, a la deriva con el viento. Su luz tiene color y da sombras de verdad, que giran y se alargan mientras cae.
+// PROPUESTA: una de 40 mm real arde unos 40 s y baja a unos 2 m/s; aquí se abre más baja que la real para que las sombras se noten entre las casas.
+import * as T from '../../../juego/web/three.module.min.js'; import { suave } from './marcas.js';
+export const BENGALAS = { 'bengala-blanca': { nombre: 'Bengala blanca', tinte: '#fff1d2', luz: [2.5, 2.2, 1.7] }, 'bengala-ambar': { nombre: 'Bengala ámbar', tinte: '#ffb23a', luz: [2.9, 1.5, .38] }, 'bengala-roja': { nombre: 'Bengala roja', tinte: '#ff5a3c', luz: [2.6, .52, .32] }, 'bengala-verde': { nombre: 'Bengala verde', tinte: '#7fe07a', luz: [.75, 2.6, .8] } };
+export const BENGALA = { nombre: 'Bengalas', intensidad: 1, alcance: 170, altura: 90, cae: 1.8, dura: 40, parpadeo: 1, deriva: .4, humo: 1 };
+export const JUNTAS = 8, COLS = 4, LADO = 1280, SUBE = 1.5; const ABRE = 3.7, FILAS = JUNTAS / COLS;
+// Dónde está y cuánto alumbra a los t segundos de lanzarla. e: { p: [x, y, z] del punto elegido, viento: [este, norte], semilla }
+export function estado(e, t) { const B = BENGALA, u = t - SUBE, D = [e.viento[0] * B.deriva, e.viento[1] * B.deriva], x0 = e.p[0] - D[0] * B.dura * .4, y0 = e.p[1] - D[1] * B.dura * .4, alto = e.p[2] + B.altura; // sale un poco contra el viento, para pasar por encima de donde se ha pedido
+  if (u < 0) { const k = 1 - (1 - t / SUBE) ** 2; return { p: [x0, y0, e.p[2] + B.altura * k], f: 0, sube: true }; } const vaiven = Math.min(1, u / 3) * 1.6;
+  const p = [x0 + D[0] * u + Math.sin(u * .9 + e.semilla) * vaiven, y0 + D[1] * u + Math.cos(u * .7 + e.semilla * 2) * vaiven, Math.max(e.p[2] + 6, alto - B.cae * u)], resto = (e.dura - t) / 5, tiembla = 1 - B.parpadeo * (.22 * suave(u * 9, 3, e.semilla) + (resto < 1 ? .5 * suave(u * 14, 7, e.semilla) : 0));
+  return { p, f: Math.max(0, (1 + 1.1 * Math.exp(-u * 5)) * Math.min(1, u * 12) * Math.min(1, Math.max(0, resto) ** .7) * tiembla) }; }
+export const lanza = (k, p, viento, semilla = 1) => ({ bengala: k, p, viento: [...viento], semilla, dura: SUBE + BENGALA.dura,
+  momento(t) { const R = { bolas: [], trozos: [], chispas: [], luces: [], ondas: [] }; if (t < 0 || t >= this.dura) return R; const q = estado(this, t), [x, y, z] = q.p;
+    if (q.sube) { for (let i = 0; i < 9; i++) { const p = estado(this, Math.max(0, t - i * .03)).p; R.chispas.push([...p, .42 - i * .035, i / 9]); } return R; }
+    R.trozos.push([x, y, z + 2.6, 1.7, .35, 1.7, .4 + t * .2, 0, '#e8e2d2'], [x, y, z + 1.3, .08, 2.2, .08, 0, 0, '#8b8578']); // el paracaídas y su cuerda
+    for (let i = 0; i < 4; i++) { const v = (t * 1.3 + i / 4) % 1; R.chispas.push([x + Math.sin(i * 9 + Math.floor(t * 1.3 + i / 4)) * v * 1.4, y + Math.cos(i * 5 + Math.floor(t * 1.3 + i / 4)) * v * 1.4, z - v * 7, .2 * (1 - v), v]); }
+    if (BENGALA.humo) for (let i = Math.floor((t - SUBE) / .4), n = 0; i >= 0 && n < 20; i--, n++) { const u = t - SUBE - i * .4, k = u / 8; if (k >= 1) break; const p = estado(this, SUBE + i * .4 + .01).p; R.bolas.push([p[0] + this.viento[0] * .75 * u, p[1] + this.viento[1] * .75 * u, p[2] + 1 + u * .5, .4 + 1.9 * k, .5 * BENGALA.humo * (1 - k) ** 1.5, 0, i * .618 % 1, 3, 0, 1, 0]); } return R; } });
+
+// Si ya hay JUNTAS, la más vieja se apaga en un segundo y deja sitio
+export const cede = (vivos, ahora) => { const B = vivos.filter(q => q.e.bengala && q.e.dura - (ahora - q.t) > 1.2); if (B.length >= JUNTAS) B[0].e.dura = ahora - B[0].t + 1.2; };
+
+// La sombra: se mira la ciudad desde la bengala, hacia abajo, y se guarda la distancia. Un hueco del atlas por bengala; en cada cuadro se rehace uno como mucho, y no más de 9 veces por segundo con una, o 20 entre todas
+export function faros(pinta, escena) {
+  let atlas = null, ultima = -9; const camara = new T.PerspectiveCamera(120, 1, 1, 420), llano = new T.MeshBasicMaterial({ side: T.DoubleSide }), sitio = Array.from({ length: JUNTAS }, () => ({ e: null, t: -9, p: null, M: new T.Matrix4() })); camara.up.set(0, 0, -1);
+  const retrata = (s, i, p, pie = 0) => { if (!atlas) { atlas = new T.WebGLRenderTarget(LADO * COLS, LADO * FILAS, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); atlas.depthTexture = new T.DepthTexture(LADO * COLS, LADO * FILAS, T.UnsignedIntType); atlas.scissorTest = true; }
+    camara.fov = 2 * Math.atan(Math.min(ABRE, Math.max(1.2, BENGALA.alcance * .95 / Math.max(8, p[2] - pie)))) * 180 / Math.PI; camara.updateProjectionMatrix(); // solo lo que alcanza a alumbrar: así la sombra gana detalle
+    camara.position.set(p[0], p[2], -p[1]); camara.lookAt(p[0], p[2] - 10, -p[1]); camara.updateMatrixWorld(); s.M.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse); s.p = [...p];
+    const cambia = [], fondo = escena.background, sol = pinta.shadowMap.needsUpdate, antes = pinta.getRenderTarget(); escena.traverseVisible(m => { if (!m.isMesh) return; cambia.push([m, m.material, m.visible]); }); for (const [m] of cambia) if (m.castShadow && m.material.colorWrite !== false && !Array.isArray(m.material)) m.material = m.customDepthMaterial || llano; else if (m.children.length) m.material = llano; else m.visible = false;
+    escena.background = null; pinta.shadowMap.needsUpdate = false; const X = i % COLS * LADO, Y = Math.floor(i / COLS) * LADO; atlas.viewport.set(X, Y, LADO, LADO); atlas.scissor.set(X, Y, LADO, LADO); pinta.setRenderTarget(atlas); try { pinta.clear(); pinta.render(escena, camara); } finally { for (const [m, q, v] of cambia) { m.material = q; m.visible = v; } escena.background = fondo; pinta.setRenderTarget(antes); pinta.shadowMap.needsUpdate = sol; } };
+  return { get atlas() { return atlas?.depthTexture || null; }, veces: 0, calienta() { retrata(sitio[0], 0, [0, 0, 80]); },
+    // vivos: [{ e, t }]; devuelve lo que alumbra ahora: { p, luz, f, R, M, i }
+    pon(vivos, ahora, quieto) { const V = vivos.filter(q => q.e.bengala && ahora - q.t >= SUBE && ahora - q.t < q.e.dura).slice(-JUNTAS); for (const s of sitio) if (!V.some(q => q.e === s.e)) s.e = null; for (const q of V) if (!sitio.some(s => s.e === q.e)) Object.assign(sitio.find(s => !s.e), { e: q.e, t: -9 });
+      const L = V.map(q => { const i = sitio.findIndex(s => s.e === q.e), s = sitio[i]; return { i, s, q, ...estado(q.e, ahora - q.t) }; }), clave = L.filter(l => quieto || l.s.t < 0).concat(L.filter(l => l.s.t >= 0).sort((a, b) => a.s.t - b.s.t).slice(0, 1)); for (const l of clave) { if (!(quieto || l.s.t < 0) && ahora - ultima < Math.max(.05, .11 / L.length)) continue; retrata(l.s, l.i, l.p, l.q.e.p[2]); l.s.t = Math.max(0, ahora); ultima = ahora; this.veces++; }
+      return L.map(l => ({ p: l.s.p, de: l.p, luz: BENGALAS[l.q.e.bengala].luz, f: l.f * BENGALA.intensidad, R: BENGALA.alcance, M: l.s.M, i: l.i })); } }; }

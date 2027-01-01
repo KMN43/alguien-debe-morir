@@ -117,7 +117,7 @@ const dobla = (n, x, y) => { if (!n) return [x, y]; const a = x * n[0] + y * n[1
 const revuelve = (i, u, r, k) => { const g = k * Math.max(0, u - .35), a = i * 2.4, A = r * Math.min(.95, g * .3), v = .55 + i * .618 % 1 * .7; return [Math.sin(u * v + a) * A - Math.sin(a) * A, Math.cos(u * v * .8 + a * 1.7) * A - Math.cos(a * 1.7) * A, Math.sin(u * v * 1.2 + a * .6) * A * .6, 1 + Math.min(.6, g * .09) * (i * .377 % 1 + .4)]; };
 // Todo lo que se ve a los t segundos. bolas: [x, y, z, radio, visible, hollín, grano, familia, calor, lleno, lado]
 export function momento(e, t, sol = [-.7, .7]) {
-  if (e.v) return enVuelo(e, t);
+  if (e.momento) return e.momento(t); if (e.v) return enVuelo(e, t);
   const R = { bolas: [], trozos: [], chispas: [], luces: [], ondas: [] }; const W = [aire(0), aire(1)], cara = e.n ? Math.min(0, W[0] * e.n[0] + W[1] * e.n[1]) : 0; if (cara) { W[0] -= e.n[0] * cara; W[1] -= e.n[1] * cara; } // el viento de cara no mete el humo en el edificio: resbala por la fachada
   if (t < 0 || t >= e.dura) return R; const s = e.esc, q = e.rec, acaba = Math.min(1, (e.dura - t) / 2.5), an = q.ancho || 4;
   if (e.carro) { const C = e.carro, X = ESTALLA.explosion;
@@ -152,10 +152,12 @@ export function polvorin(sol) {
   const ilumina = (solReal, A) => { const v = solReal.position.clone().sub(solReal.target.position).normalize(), h = Math.hypot(v.x, v.z); U.sol.value.copy(v); haciaSol[0] = v.x / h; haciaSol[1] = -v.z / h; const S = solReal.shadow; U.mapaSol.value = S.map?.depthTexture || null; U.matrizSol.value.copy(S.matrix);
     const pon = (u, c, k) => { const l = new T.Color(c), m = Math.max(l.r, l.g, l.b); u.value.set(...A.humo.map((q, i) => q * k * Math.sqrt([l.r, l.g, l.b][i] / m))); }; if (A) { pon(U.alSol, A.sol[2], A.noche ? .55 : .95); pon(U.aSombra, A.cielo[0], A.noche ? .15 : .33); } else { U.alSol.value.set(1.06, 1.03, 1); U.aSombra.value.set(.5, .54, .68); } luzFoco = A ? A.noche ? 1.5 : .8 : .5; }; let luzFoco = .4;
   return { escena, tine, vaho, ilumina, alumbra(L) { let k = 0; for (const q of L.slice(0, 5)) k += q[4]; cielo.color.lerp(brasa, Math.min(.6, k * luzFoco * .12)); cielo.intensity += Math.min(1.5, k * luzFoco * .25); // a los cascotes, por encima
-    for (let i = 0; i < 5; i++) { const q = L[i]; U.brillo.value[i] = q ? q[4] * luzFoco : 0; if (q) U.foco.value[i].set(q[0], q[2], -q[1], q[3]); } }, luces: [], ondas: [], suben: [], get vivos() { return vivos; },
-    nace(e, t) { vivos.push({ e, t }); if (vivos.length > MAXIMO) { const v = vivos.shift(); v.e.pedazos?.quita(); return v; } },
+    for (let i = 0; i < 5; i++) { const q = L[i]; U.brillo.value[i] = q ? q[4] * luzFoco : 0; if (q) U.foco.value[i].set(q[0], q[2], -q[1], q[3]); } }, luces: [], ondas: [], suben: [], bengalas: [],
+    // el humo y lo que se mueve también cogen el color de las bengalas
+    tinta(L) { this.bengalas = L; for (const q of L) { const f = Math.min(1.2, q.f) / Math.max(1, L.length / 2.5), m = Math.max(...q.luz); q.luz.forEach((v, i) => { const k = 'xyz'[i]; U.aSombra.value[k] += v / m * f * .2; U.alSol.value[k] += v / m * f * .28; }); cielo.color.lerp(c.setRGB(...q.luz.map(v => v / m)), .45 * f); cielo.intensity += .9 * f; } }, get vivos() { return vivos; },
+    nace(e, t) { vivos.push({ e, t }); if (vivos.filter(q => !q.e.bengala).length > MAXIMO) { const v = vivos.splice(vivos.findIndex(q => !q.e.bengala), 1)[0]; v.e.pedazos?.quita(); return v; } },
     calienta(si) { humo.visible = si; if (si) nube.instanceCount = 0; },
-    tanda: 0, limpia() { this.tanda++; for (const v of vivos) v.e.pedazos?.quita(); vivos = []; this.luces = []; this.ondas = []; },
+    tanda: 0, limpia() { this.tanda++; for (const v of vivos) v.e.pedazos?.quita(); vivos = []; this.luces = []; this.bengalas = []; this.ondas = []; },
     // pone cada cosa en su sitio a esa hora; devuelve las explosiones que ya han acabado
     pon(ahora, solReal, cieloReal) { luz.color.copy(solReal.color); luz.intensity = solReal.intensity; cielo.color.copy(cieloReal.color); cielo.groundColor.copy(cieloReal.groundColor); cielo.intensity = cieloReal.intensity;
       for (const v of vivos) v.e.pedazos?.pon(ahora - v.t); const fuera = vivos.filter(v => ahora - v.t >= v.e.dura); for (const v of fuera) v.e.pedazos?.quita(); if (fuera.length) vivos = vivos.filter(v => !fuera.includes(v)); const h = ahora % 3600; U.mueve.value.set(h * ESTALLA.comun.deforma, h * ESTALLA.comun.deforma); let nb = 0, nt = 0, nc = 0; this.luces = []; this.ondas = []; const { bola, aire, clase } = nube.attributes;

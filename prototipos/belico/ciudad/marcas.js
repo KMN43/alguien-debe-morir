@@ -20,12 +20,13 @@ export function plano(p, [x, y], alcance = 12) {
 // Una marca: rafaga { ang, n, paso } o metralla { r }. z, metros sobre la calle
 export function marca(p, danos, sitio, z, que) { danos.marcas ??= new Map(); const T = new Set(); for (const [m, u] of plano(p, sitio)) { if (que.t === 'bala' && (u < -.4 || u > largo(m) + .4)) continue; if (!danos.marcas.has(m)) danos.marcas.set(m, []); danos.marcas.get(m).push({ ...que, u, z }); T.add(m); } return T; }
 // La onda de una explosión en [x, y, z] (z absoluta) rompe cristales hasta «lejos» metros, solo en las ventanas que la ven: ni a la vuelta de la esquina ni detrás de otro edificio
-export function onda(p, danos, [x, y, z], lejos) { const T = new Set(); if (lejos < 1) return T; danos.marcas ??= new Map();
+// esq: hasta dónde llegan las esquirlas, que pican y manchan la pared sin abrirla
+export function onda(p, danos, [x, y, z], lejos, esq = 0) { const T = new Set(); if (lejos < 1) return T; danos.marcas ??= new Map();
   const cerca = p.muros.filter(m => Math.min(m.a[0], m.b[0]) < x + lejos && Math.max(m.a[0], m.b[0]) > x - lejos && Math.min(m.a[1], m.b[1]) < y + lejos && Math.max(m.a[1], m.b[1]) > y - lejos), lado = (a, b, X, Y) => (b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0]);
   const tapan = cerca.filter(m => m.h > z); // un muro más bajo que la explosión no tapa
   for (const m of cerca) { if (!m.celdas.length || m.tipo === 'luces') continue; const L = largo(m), tx = (m.b[0] - m.a[0]) / L, ty = (m.b[1] - m.a[1]) / L, f = (x - m.a[0]) * ty - (y - m.a[1]) * tx, u = (x - m.a[0]) * tx + (y - m.a[1]) * ty; if (f < .05 || f > lejos) continue;
     const ve = new Uint8Array(m.n); let hay = false; for (let c = 0; c < m.n; c++) { const s = (c + .5) * L / m.n; if (Math.hypot(s - u, f) > lejos) continue; const X = m.a[0] + tx * s + ty * .3, Y = m.a[1] + ty * s - tx * .3, A = [x, y], B = [X, Y]; if (!tapan.some(o => o !== m && lado(A, B, ...o.a) * lado(A, B, ...o.b) < 0 && lado(o.a, o.b, x, y) * lado(o.a, o.b, X, Y) < 0)) { ve[c] = 1; hay = true; } }
-    if (!hay) continue; if (!danos.marcas.has(m)) danos.marcas.set(m, []); danos.marcas.get(m).push({ t: 'onda', u, z: z - m.suelo, f, lejos, ve }); T.add(m); }
+    if (!hay) continue; if (!danos.marcas.has(m)) danos.marcas.set(m, []); danos.marcas.get(m).push({ t: 'onda', u, z: z - m.suelo, f, lejos, ve, ...(esq > f && { esq }) }); T.add(m); }
   return T; }
 // Un incendio: nace en una planta, sube y se abre. Los huecos que ardieron quedan rotos y con su fuerza en danos.fuego
 export function incendia(p, danos, sitio, ancho, desde, semilla = 1) {
@@ -50,6 +51,13 @@ export function pinta(p, m, danos, viento = .18) {
     if (q.t === 'bala') bala(cx, cy);
     if (q.t === 'rafaga') { let x = cx, y = cy, a = q.ang; for (let i = 0; i < q.n; i++) { const abre = .5 + i / q.n * 1.8, px = x + (r() - .5) * 2 * abre, py = y + (r() - .5) * 2 * abre; bala(px, py); a += .03 * (r() - .35); x += Math.cos(a) * q.paso / PX; y += Math.sin(a) * q.paso / PX; } }
   }
+  // 2 bis. Esquirlas de una explosión cercana: picaduras de tamaños distintos que se estiran al alejarse, revoco saltado donde más pega y suciedad a chorros. Nunca abre hueco
+  for (const [k, q] of (danos.marcas?.get(m) || []).entries()) if (q.esq) { const s = s0 + k * 613 + Math.round(q.u * 17), cx = X(q.u), cy = Y(q.z), F = q.f / PX, R = q.esq / PX, H = Math.sqrt(Math.max(0, R * R - F * F)), poco = z => z * z * (3 - 2 * z);
+    for (let y = Math.max(0, Math.floor(cy - H)); y < Math.min(h, cy + H); y++) for (let x = Math.max(0, Math.floor(cx - H)); x < Math.min(w, cx + H); x++) { const c = Math.floor((x + .5 - xs(0)) * PX / W); if (!q.ve[Math.max(0, Math.min(m.n - 1, c))]) continue; const dx = x - cx, dy = y - cy, D = Math.hypot(dx, dy, F); if (D >= R) continue;
+      const e = 1 - D / R, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, roce = .45 + .55 * F / D, a = Math.atan2(dy, dx), g = ruido(x, y, s), corro = suave(x / 7, y / 6, s + 3), i = y * w + x;
+      const chorro = suave(a * 6 + 40, d / 22, s + 1), nube = suave(x / 6 + 9, y / 5, s + 2), sucio = Math.min(.62, 1.15 * poco(e) * (.25 + .75 * chorro) * (.35 + .9 * nube) * (.75 + .5 * ruido(x, y, s + 6))) + (y - Y(0) < 7 && nube > .4 ? .2 * e : 0); if (sucio > .05) S[i] = 1 - (1 - S[i]) * (1 - sucio);
+      if (g < .2 * e ** 1.35 * roce * (.3 + 1.5 * corro)) { const t = ruido(x, y, s + 4); pon(x, y, C.CRATER); if (t < .35 + e * .4) pon(x + ux, y + uy, C.CRATER); if (e > .4 && t < .4) { pon(x + ux * 2, y + uy * 2, C.DESCONCHE); pon(x - uy, y + ux, C.CRATER); } if (t > .45) pon(x - ux, y - uy, C.POLVO); if (t > .7) pon(x + uy, y - ux, C.DESCONCHE); }
+      else if (e > .42 && corro > .98 - .55 * (e - .3) && K[i] === 0) K[i] = C.LADRILLO; } }
   // 3. Donde se juntan muchos impactos, el revoco se cae entero
   if (danos.marcas?.has(m)) { const N = K.slice(); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) n += N[(y + j) * w + x + i] === C.CRATER; if (n >= 5 && N[y * w + x] !== C.CRATER && ruido(x, y, 8) < .8) K[y * w + x] = C.LADRILLO; } }
   // 4. Fuego: de cada vano sale una lengua que se ensancha, se inclina con el viento y se deshace; encima mismo del dintel, donde más calor hubo, el hollín se quema y queda claro

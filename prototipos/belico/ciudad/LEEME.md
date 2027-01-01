@@ -14,6 +14,11 @@ Una zona urbana real para el sandbox: avenida Compromiso de Caspe y alrededores.
 
 **Tejados.** `cubiertas.py` mira el color de cada volumen en la ortofoto: teja, plana o chapa, y su tono. `tejados.mjs` los levanta: en la teja, la altura es la distancia al alero por un 30 % de pendiente. Son alero la calle y el patio de manzana, no las medianeras ni los patios de luces (menos de 60 m²), así la cumbrera sigue de un edificio al siguiente. Las planas llevan peto de 0,8 m.
 
+**Calle de cerca** (elegido por Jorge, 31-12-2026: con uso en toda la ciudad, de guerra por zonas, y el borde entre acera y asfalto siempre recto). `suelo.js` la dibuja al vuelo a 12,5 cm, en la dirección de cada calle. El bordillo no sale de un mapa de píxeles sino de la distancia exacta a los ejes (`campo`, en `calle.py`, guardada en `calle-campo.png` y `calle-eje.png`), con las esquinas redondeadas (`ESQUINA`). Cada calle tiene un solo ancho.
+- *Zonas de guerra* (`zonas`): unos frentes fijos y, además, alrededor de cada impacto, cráter e incendio. Se limpian con «Entera».
+- Para comparar: `?calle=b` (sin guerra), `?calle=c` (toda en guerra) y `?calle=antes`.
+- Los bordes de jardines, carril bici y pistas siguen a 25 cm. El desgaste está inventado con regla.
+
 **Calle.** `calle.py` la pinta a 0,25 m por píxel con índices de paleta (otro ambiente será otra paleta) y coloca los objetos. `piel.js` pone materiales y mobiliario.
 
 | Real | Inventado con regla |
@@ -84,6 +89,7 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - **Capas:** revoco, ladrillo, nada. Cada golpe descubre la siguiente; si se juntan muchos, el revoco cae entero.
 - **Balas:** `rafaga` (en línea) y `rociada` (nube contra una ventana): cráter oscuro con polvo claro. Van exageradas: un impacto real mide unos centímetros y aquí un píxel son 25.
 - **Metralla:** ladrillo a la vista en el centro y picaduras alargadas que se alejan, más juntas cerca.
+- **Esquirlas** (pedido por Jorge, 31-12-2026): toda explosión pica, descascarilla y ensucia las fachadas que la ven, hasta `esquirlas(arma)` metros (`asedio.js`), sin abrir huecos. Se pinta en el paso 2 bis de `pinta` con la misma visibilidad que los cristales (`onda`, campo `esq`). Las balas y las flechas no sueltan. Los alcances son de juego.
 - **Incendio:** `incendia` nace en una planta y se abre hacia arriba. De cada ventana sale una lengua que se ensancha, se inclina con el viento y tizna lo de encima y el tejado; junto al dintel el hollín se quema y clarea.
 
 ### Armas y daños por semilla
@@ -177,6 +183,7 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - **Viento:** fuerza y rumbo en los selectores o con `?viento=10,90` (m/s y grados hacia donde va; 90 es el este). Con más viento la columna se tumba, se alarga y se deshace antes.
 - **Semilla:** sale del punto donde prende. Cambia altura, grosor, tono, ritmo, giro del viento, llamas y duración; el ancho del incendio marca el tamaño de la columna.
 - **Dónde arde** (`arde` en `visor.js`, `sitios` en `derribo.js`): suelos que quedan junto al agujero, el escombro de lo caído y, solo si el muro sigue en pie, sus ventanas.
+- **Partes estrechas** (`derribo.js`, `esbelta` y `niveles`): el Catastro da como parte propia cada hueco de ascensor o escalera (menos de 60 m² y muy alta). Se apoyan en lo que tocan en un tercio de su contorno y caen con ello; el apoyo se reparte desde los cuerpos anchos, para que dos torrecillas no se sostengan entre sí. Dentro de una planta rota, el resto demasiado pequeño para su altura también cae.
 - **Se apaga** (como lo pidió Jorge): no salen menos volutas; la columna se afina, baja y se vuelve tenue hasta quedar en un hilo que sigue tras las llamas (`cola`: 2,05 veces en edificio, 1,5 en combustible y 1,25 en vehículo). Luego deja de pintarse. En las capturas quietas los incendios preparados no se apagan.
 - **Panel de ajustes** (`ajustes.js`, botón «Ajustes» o `?ajustes`): deslizadores en vivo para cada tipo, con cuatro fuegos de prueba que no se apagan. «Copiar JSON» saca los tres tipos y el viento; para fijarlos, se pasan a la tabla `VOLUMEN`. «Aplicar» mete un JSON pegado. Lo tocado se recuerda en ese navegador, y se olvida si cambia la tabla.
 - **Coste:** hasta 210 planos por foco. **Falta medirlo en la gráfica de Jorge con muchos focos.** Todo se ajusta en la tabla `VOLUMEN`.
@@ -217,6 +224,12 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - **Disparo:** la imagen se quema en un fotograma, sin fuego a los 0,16 s; polvo claro y bajo que se abre a los lados y tarda 2-3 s en irse.
 - **Del disparo al impacto** no se puede medir: son planos distintos, montados. Se mantiene la velocidad real de `VUELO`.
 
+### Bengalas (31-12-2026)
+`bengalas.js`: blanca, ámbar, roja y verde, en la bandeja de Disparar; «Bengalas de vez en cuando» y sus ajustes, en Ambiente. Suben, se abren a 90 m, bajan a 1,8 m/s con el viento durante 40 s y se apagan. No hacen daño.
+- La luz se suma en la pasada viva (`FONDO` de `miniatura.js`), hasta ocho a la vez (`JUNTAS`; la novena apaga la más vieja), cada una con su color. La sombra sale de mirar la ciudad desde la bengala (`faros`): un retrato de 1280 × 1280 por bengala, y no más de 20 por segundo entre todas. La ciudad no se repinta.
+- *Mejorado el 31-12-2026 (pedido por Jorge):* la luz cae con el cuadrado de la distancia, así que al bajar el foco se cierra y se aviva; la sombra tiene penumbra y solo mira lo que la bengala alcanza (unos 25 cm por punto); el objeto recupera su color, que la noche apaga; un rebote suave evita sombras negras; de día se nota poco.
+- La altura es menor que la real, para que las sombras giren entre las casas. Valores en `BENGALA`, por ajustar.
+
 ### Tropa: vehículos que se mueven, disparan y arden (31-12-2026)
 Modo **Mandar** (tecla 5): un toque elige; en la calle, mueve; en un edificio, dispara; «Atacar» sirve para cualquier blanco. Los iconos de vehículo despliegan otro. En la parcela ya hay una escuadra y varios vehículos; en la ciudad entera hay que desplegarlos.
 - `rutas.js`, sin pantalla: calle en casillas de 1 m (`terreno`), tabla `MOVILES` (anchura, fuerza, velocidad, arma, `retro`) y tabla `OBSTACULOS` (fuerza para aplastarlo, daño que lo destruye, coste a pie). `trato` dice si uno pasa, aplasta, tira o no puede; `ruta` busca el camino o dice qué lo corta. **Los números son de juego, por ajustar.**
@@ -241,6 +254,26 @@ De dónde sale cada idea: la máscara sobre el muro, de Frostbite 2 (DICE, SIGGR
 
 Los mapas de todos los muros marcados van en una textura que crece según hace falta (de 2 a 67 MB; con la semilla 4, unos 42-50) y solo se sube a la gráfica lo que cambia. Si se llenara, avisa en la consola.
 
+## Zona grande (31-12-2026)
+`index.html?zona=grande`: 2.250 × 1.440 m, 2.295 edificios, del casco a los campos y con la ribera del Ebro. Es el visor de siempre con otros datos (`datos/grande/`), así que valen los daños, las armas, los ambientes y la tropa. Sin ese parámetro sale la ciudad de siempre, igual que antes.
+- **Regenerar:** `python zona.py` y después, con `ZONA=grande` en el entorno (en PowerShell, `$env:ZONA='grande'`; al acabar, `Remove-Item Env:ZONA`), `python singulares.py`, `python cubiertas.py`, `node tejados.mjs` (30 s), `python calle.py` (95 s), `python enseres.py` (30 s), `node fachadas.mjs` (20 s), `node azoteas.mjs`, `node trincheras.mjs`, `python obras.py` y `python remates.py`. Sin esa variable, los mismos programas hacen la ciudad de siempre.
+- **Comprobar:** `node prueba.mjs grande`. **Capturas:** `SOLO_VER=1 LIMITE=150 MAS='&zona=grande' node ver-sin-grafica.mjs`.
+- **Origen:** el de siempre (677832, 4612620.5), que ya no es el centro de la caja. Los 718 edificios de siempre van los primeros y con sus partes en el mismo orden, porque ese orden numera los muros y sus semillas; el Catastro lo cambia de una petición a otra.
+- **Por piezas** (`piezas-zona.js`): suelo y tejados, en cuadros de 250 m que comparten vértices; los objetos, de 500 m, y no se pintan cuando no llegarían a un píxel. La sombra cubre lo que se mira y se rehace a saltos (`sombraDe`). El mapa de agujeros del tejado cubre solo lo dañado (`ventana`).
+- **`zona.js`:** los botones de sitios y «Medir», un vuelo de 12 s que dice cómo va en cada gráfica.
+- **Límite:** `calle-eje.png` admite 4.095 tramos de calle, y la zona usa unos 3.800. Para crecer más habrá que partirla.
+- **Ríos, puentes, vías y campos:** `python obras.py` con `ZONA=grande` (6 s, después de `calle.py`) saca los datos y `obras-zona.js` los dibuja. El MDT trae los puentes como diques de tierra: se quitan, se hunde el cauce y el agua va a 190,12 m (187,25 pasado el azud). Jorge eligió (31-12-2026) la variante B con los campos de la C; las otras siguen con `&obras=a|b|c` o `rio=`, `puentes=`, `vias=`, `campos=`, y `&obras=0` no pone nada. Lámina: `datos/grande/lamina-fase-3.png`.
+- **Qué se pisa:** en un puente, el tablero; en el río, el agua (`piso` y `firme` en `visor.js`). La tropa cruza por los puentes, no entra al agua y no pasa por debajo de un tablero alto: cada punto del mapa tiene una sola altura. En agua y tableros no se abren cráteres; en campos y vías, sí, y rompen surcos y raíles.
+- **Real y a ojo:** ejes, anchos, cotas, vanos del puente de la Unión (93-145-93 m), parcelas y grava, de los datos o la ortofoto; pilas de la Z-30 y del tren, altura del arco y de las compuertas, a ojo. El Puente de Hierro queda fuera de la caja.
+- **Provisional:** alrededor de la caja queda una franja sin calles. En el tablero de la Unión se ve pintado el cruce con la calle que pasa por debajo.
+- **Casco antiguo:** los edificios nuevos anteriores a 1940 (año del Catastro) llevan revoco claro, balcones de forja y algún mirador, sin terrazas, galerías ni garaje (`antiguo` en `fachadas.mjs`). Es una regla, no un dato de cada casa. En una calle estrecha no salen voladizos, y a una calle peatonal también dan portal y locales. Los 718 de siempre no cambian.
+- **Remates:** `python remates.py` con `ZONA=grande`, el último paso: quita lo que roza las fachadas y las antenas y placas de iglesias y palacios, y escribe `singulares.json`.
+- **Singulares (17):** la Seo, la Magdalena, San Miguel, San Gil, el Teatro Romano... con modelo propio. `singulares.py`, justo después de `zona.py`, cambia las alturas por plantas del Catastro por las del láser del IGN (`alturas.py`: MDS de edificación a 2,5 m), separa las torres como volúmenes y escribe `remates.json`; `singulares-zona.js` levanta campanarios, cúpulas, almenas, gradas y cubiertas. El Catastro sin tocar queda en `avenida-catastro.json`: si se repite `zona.py`, bórralo antes.
+  - **Medido:** alturas de naves y torres (láser), plantas y posición (ortofoto y Catastro). La torre de la Seo, 90 m, es dato publicado: el láser la corta a 40.
+  - **Interpretado:** dibujo de arcos, lazos y cornisas, colores, y el alzado de las gradas.
+  - **Daños:** los muros se rompen como los demás; un remate cae con su volumen o con un impacto fuerte (`golpe`). En el teatro cae primero la cubierta y luego las gradas, por gajos.
+- **Láminas:** `datos/grande/lamina-singulares.png` y `lamina-singulares-2.png`. El plano de la zona, en `plano-zona.jpg`.
+
 ## Lo que se sabe y lo que no
 - 1.405 de 4.687 cubiertas son muy pequeñas o están en sombra: copian el material del resto de su edificio.
 - Un 0,5 % de la teja pasa del 30 % de pendiente, en quiebros entre aleros desalineados.
@@ -252,4 +285,5 @@ Los mapas de todos los muros marcados van en una textura que crece según hace f
 - El borde de la zona corta manzanas: más allá no hay edificios.
 
 ## Fases siguientes
+- **Aplazado (Jorge, 31-12-2026): el movimiento y los vehículos necesitan mucha mejora.** Lo que hay (`rutas.js`, `tropa.js`, `piezas-vehiculos.js`) es una primera versión. No se toca hasta que Jorge lo retome y diga qué mejorar.
 5. Interiores (enlaza con `../edificio/`) · 6. Otra ciudad.
