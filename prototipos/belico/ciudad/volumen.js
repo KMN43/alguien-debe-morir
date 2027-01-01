@@ -22,18 +22,20 @@ export function edificios(d, techos = true) { // sin techos cuando los pone teja
   return { pos: new Float32Array(pos), nor: new Float32Array(nor) };
 }
 
+// s.fino (verde.py): casillas que llevan su propio relieve a 1 m, seis por seis alturas; sus bordes siguen la recta de la casilla de al lado
 export function suelo({ suelo: s }) {
-  const pos = new Float32Array(s.nx * s.ny * 3), idx = [];
+  const gruesos = s.nx * s.ny, pos = new Float32Array((gruesos + (s.fino?.size || 0) * 36) * 3), idx = []; let n = gruesos;
   for (let j = 0; j < s.ny; j++) for (let i = 0; i < s.nx; i++) {
     const k = j * s.nx + i; pos.set([s.x + i * s.paso, s.z[k], -(s.y + j * s.paso)], k * 3);
-    if (i < s.nx - 1 && j < s.ny - 1) idx.push(k, k + 1, k + s.nx, k + 1, k + s.nx + 1, k + s.nx);
+    const f = s.fino?.get(k); if (f) { for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) { const q = n + b * 6 + a; pos.set([s.x + i * s.paso + a, f[b * 6 + a], -(s.y + j * s.paso + b)], q * 3); if (a < 5 && b < 5) idx.push(q, q + 1, q + 6, q + 1, q + 7, q + 6); } n += 36; } else if (i < s.nx - 1 && j < s.ny - 1) idx.push(k, k + 1, k + s.nx, k + 1, k + s.nx + 1, k + s.nx);
   }
   return { pos, idx: new Uint32Array(idx) };
 }
 
+const enFino = (f, u, v, malla) => { const i = Math.min(4, u | 0), j = Math.min(4, v | 0), a = u - i, b = v - j, k = j * 6 + i, p = f[k], q = f[k + 1], r = f[k + 6], t = f[k + 7]; return !malla ? (p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + t * a) * b : a + b < 1 ? p + (q - p) * a + (r - p) * b : t + (r - t) * (1 - a) + (q - t) * (1 - b); };
 // Como cota, pero sobre los triángulos que se dibujan (suelo): para lo que tiene que casar con la malla
-export function cotaMalla({ suelo: s }, x, y) { const u = Math.min(s.nx - 1.001, Math.max(0, (x - s.x) / s.paso)), v = Math.min(s.ny - 1.001, Math.max(0, (y - s.y) / s.paso)), i = u | 0, j = v | 0, a = u - i, b = v - j, z = (m, n) => s.z[n * s.nx + m]; return a + b < 1 ? z(i, j) + (z(i + 1, j) - z(i, j)) * a + (z(i, j + 1) - z(i, j)) * b : z(i + 1, j + 1) + (z(i, j + 1) - z(i + 1, j + 1)) * (1 - a) + (z(i + 1, j) - z(i + 1, j + 1)) * (1 - b); }
+export function cotaMalla({ suelo: s }, x, y) { const u = Math.min(s.nx - 1.001, Math.max(0, (x - s.x) / s.paso)), v = Math.min(s.ny - 1.001, Math.max(0, (y - s.y) / s.paso)), i = u | 0, j = v | 0, a = u - i, b = v - j, z = (m, n) => s.z[n * s.nx + m], f = s.fino?.get(j * s.nx + i); if (f) return enFino(f, a * 5, b * 5, true); return a + b < 1 ? z(i, j) + (z(i + 1, j) - z(i, j)) * a + (z(i, j + 1) - z(i, j)) * b : z(i + 1, j + 1) + (z(i, j + 1) - z(i + 1, j + 1)) * (1 - a) + (z(i + 1, j) - z(i + 1, j + 1)) * (1 - b); }
 export function cota({ suelo: s }, x, y) {
-  const u = Math.min(s.nx - 1.001, Math.max(0, (x - s.x) / s.paso)), v = Math.min(s.ny - 1.001, Math.max(0, (y - s.y) / s.paso)), i = u | 0, j = v | 0, a = u - i, b = v - j, z = (m, n) => s.z[n * s.nx + m];
+  const u = Math.min(s.nx - 1.001, Math.max(0, (x - s.x) / s.paso)), v = Math.min(s.ny - 1.001, Math.max(0, (y - s.y) / s.paso)), i = u | 0, j = v | 0, a = u - i, b = v - j, z = (m, n) => s.z[n * s.nx + m], f = s.fino?.get(j * s.nx + i); if (f) return enFino(f, a * 5, b * 5, false);
   return (z(i, j) * (1 - a) + z(i + 1, j) * a) * (1 - b) + (z(i, j + 1) * (1 - a) + z(i + 1, j + 1) * a) * b;
 }

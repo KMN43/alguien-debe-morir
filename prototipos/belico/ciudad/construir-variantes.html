@@ -1,0 +1,40 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Construir: tres variantes</title>
+<!-- Prototipo para elegir la interfaz de Construir (fase 3). ?v=a|b|c, &cat=edificio, &pieza=tablas. El fondo es una captura de datos/, que no sale del PC -->
+<script src="/juego/fuente.js"></script>
+<style>
+*{box-sizing:border-box;margin:0}body{height:100dvh;overflow:hidden;background:#3b2d25 url(datos/fondo-construir.png) center/cover;font:20px/24px 'ADM Pixel',monospace;color:#f2e7cc}
+button{font:inherit;color:inherit;border:0;height:48px;padding:0 14px;background:#231a16;cursor:pointer}button:hover{background:#5a4a3c}button[aria-pressed=true]{background:#e0ae3c!important;color:#231a16}:focus-visible{outline:2px solid #e0ae3c;outline-offset:2px}
+.ico{display:block;flex:none;width:32px;height:32px;background:currentColor;-webkit-mask:url(interfaz/iconos.png) calc(var(--i)*-32px) 0/auto 32px;mask:url(interfaz/iconos.png) calc(var(--i)*-32px) 0/auto 32px}
+.mini{display:block;flex:none;width:96px;height:72px;background:url(interfaz/piezas.png) calc(var(--i)*-96px) 0;image-rendering:pixelated}.mini.ico2{display:grid;place-items:center;background:none}
+#elige{position:absolute;left:12px;top:12px;display:flex;gap:4px;z-index:5}#barra{position:absolute;left:8px;right:8px;bottom:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#rotulo{display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px;padding:4px 12px;background:#231a16;font-size:16px;line-height:20px;text-align:center}#rotulo b{font-weight:400;color:#e0ae3c}
+#modos,.fila{display:flex;gap:4px;max-width:100%;overflow-x:auto;scrollbar-width:none}#modos button{display:flex;align-items:center;gap:8px;padding:0 14px 0 8px}
+.fila{padding:4px;background:#231a16}.fila button{flex:none;background:#3b2d25}.cats button{height:40px;padding:0 12px}.pz{padding:0;height:72px;width:96px;position:relative}.pz .mini{pointer-events:none}
+.acc{background:#b8321f!important}.raya{flex:none;width:2px;margin:4px;background:#5a4a3c}
+.grande{width:120px;height:104px!important;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;line-height:20px;gap:4px}
+#cajon{position:absolute;left:12px;top:72px;bottom:84px;width:336px;display:flex;background:#231a16}#cajon nav{display:flex;flex-direction:column;gap:4px;padding:4px;overflow-y:auto;scrollbar-width:none}#cajon nav button{width:48px;padding:0;display:grid;place-items:center;background:#3b2d25}
+#cajon nav .mini{zoom:.5}#cajon nav button{flex:none;width:56px}#cajon nav .borra{width:56px;font-size:16px;margin-top:auto}.fila .grande~.borra{height:104px}#fichas{flex:1;overflow-y:auto;padding:8px;scrollbar-width:thin;scrollbar-color:#5a4a3c #231a16}#fichas h2{font-size:20px;font-weight:400;color:#e0ae3c;margin-bottom:8px}#fichas div{display:grid;grid-template-columns:1fr 1fr;gap:4px}.f{height:auto;min-height:118px;padding:4px;background:#3b2d25;font-size:16px;line-height:18px;display:flex;flex-direction:column;align-items:center;gap:2px}
+@media(max-width:700px){#modos{width:100%;gap:2px}#modos button{flex:1;min-width:0;flex-direction:column;gap:0;height:60px;padding:4px 2px;font-size:16px;line-height:20px}#cajon{left:8px;right:8px;width:auto;top:auto;height:46dvh;bottom:84px}.b #rotulo{position:absolute;bottom:calc(46dvh + 84px)}#modos button{overflow:hidden}}
+</style><body><div id="elige"></div><div id="barra"></div>
+<script type="module">
+import { CATEGORIAS as C, NOMBRES as N, PIEZAS } from './obras-urbanas.js';
+const I = ['mira', 'proyectil', 'prismaticos', 'pala', 'fusil', 'ametralladora', 'balas', 'carro', 'cohete', 'dron', 'mortero', 'obus', 'bomba', 'explosion', 'lluvia', 'caja', 'trinchera', 'puesto', 'nido', 'refugio', 'cubierta', 'ocaso', 'luna', 'ceniza', 'lunaceniza', 'sol', 'viento', 'bloques', 'ruina', 'mapa', 'techo', 'apagon', 'escarcha', 'mandos', 'aguacero', 'lunalluvia', 'consulta', 'columna'];
+const T = { combate: ['Trinchera de combate', 'Por puntos', 'trinchera'], comunicacion: ['Trinchera de comunicación', 'Por puntos', 'trinchera'], puesto: ['Puesto de tirador', 'Un toque', 'puesto'], nido: ['Nido de ametralladora', 'Un toque', 'nido'], refugio: ['Refugio', 'Un toque', 'refugio'], cubierta: ['Trinchera cubierta', 'Un toque', 'cubierta'] };
+const q = new URLSearchParams(location.search), E = (n, o = {}, ...h) => { const e = Object.assign(document.createElement(n), o); e.append(...h.filter(Boolean)); return e; }, ico = k => { const e = E('i', { className: 'ico' }); e.style.setProperty('--i', Math.max(0, I.indexOf(k))); return e; };
+let v = q.get('v') || 'a', cat = q.get('cat') ?? (v === 'c' ? '' : 'edificio'), sel = q.get('pieza') || 'sacosventana';
+const lista = c => (c.t || c.e || c.c).map(k => ({ k: c.t ? 't-' + k : k, n: c.t ? T[k] : N[k], i: c.t ? T[k][2] : k === 'entero' ? 'bloques' : '' })), mini = p => p.i ? E('i', { className: 'mini ico2' }, ico(p.i)) : (e => (e.style.setProperty('--i', PIEZAS.indexOf(p.k)), e))(E('i', { className: 'mini' })), DE = { edificio: 'sacosventana', barricadas: 'escombrera', obstaculos: 'erizo', muros: 'murot', pantallas: 'red', apoyo: 'municion' };
+const boton = (o, si, f, ...h) => { const b = E('button', o, ...h); b.setAttribute('aria-pressed', !!si); b.onclick = () => { f(); pinta(); }; return b; };
+const pz = p => boton({ className: 'pz', title: p.n[0] }, sel === p.k, () => { sel = p.k; }, mini(p)), cara = c => mini(c.t ? { i: 'trinchera' } : { k: DE[c.k] });
+function pinta() {
+  document.body.className = v; document.querySelector('#cajon')?.remove(); const c = C.find(x => x.k === cat), p = C.flatMap(lista).find(x => x.k === sel), rot = E('div', { id: 'rotulo' }, E('b', { textContent: v === 'c' && !c ? 'Construir' : p?.n[0] }), E('span', { textContent: v === 'c' && !c ? 'Elige qué quieres levantar' : p?.n[1] }));
+  const borrar = () => boton({ className: 'borra', textContent: 'Borrar' }, sel === 'borra', () => { sel = 'borra'; }), modos = E('nav', { id: 'modos' }, ...[['Observar', 'prismaticos'], ['Disparar', 'mira'], ['Construir', 'pala'], ['Ambiente', 'ocaso'], ['Mandar', 'columna']].map(([t, i]) => boton({}, t === 'Construir', () => {}, ico(i), E('span', { textContent: t }))));
+  const H = [rot];
+  if (v === 'a') H.push(E('div', { className: 'fila cats' }, ...C.map(x => boton({ textContent: x.nombre }, x === c, () => { cat = x.k; sel = lista(x)[0].k; })), E('i', { className: 'raya' }), borrar()), E('div', { className: 'fila' }, ...lista(c).map(pz)));
+  if (v === 'c') H.push(c ? E('div', { className: 'fila' }, boton({ className: 'grande', textContent: '‹ ' + c.nombre }, 0, () => { cat = ''; }), E('i', { className: 'raya' }), ...lista(c).map(p => boton({ className: 'grande' }, sel === p.k, () => { sel = p.k; }, mini(p)))) : E('div', { className: 'fila' }, ...C.map(x => boton({ className: 'grande' }, 0, () => { cat = x.k; sel = lista(x)[0].k; }, cara(x), E('span', { textContent: x.nombre }))), E('i', { className: 'raya' }), borrar()));
+  document.querySelector('#barra').replaceChildren(...H, modos);
+  if (v === 'b') document.body.append(E('aside', { id: 'cajon' }, E('nav', {}, ...C.map(x => boton({ title: x.nombre }, x === c, () => { cat = x.k; sel = lista(x)[0].k; }, cara(x))), borrar()), E('section', { id: 'fichas' }, E('h2', { textContent: c.nombre }), E('div', {}, ...lista(c).map(p => boton({ className: 'f' }, sel === p.k, () => { sel = p.k; }, mini(p), E('span', { textContent: p.n[0] })))))));
+  document.querySelector('#elige').replaceChildren(...[['a', 'A · Pestañas'], ['b', 'B · Cajón'], ['c', 'C · Dos pasos']].map(([k, t]) => boton({ textContent: t }, v === k, () => { v = k; cat = k === 'c' ? '' : cat || 'edificio'; })));
+  document.querySelectorAll('.fila [aria-pressed=true]').forEach(b => b.scrollIntoView({ inline: 'center', block: 'nearest' }));
+}
+pinta(); document.title = 'listo';
+</script>

@@ -19,12 +19,20 @@ function mural() {
 }
 const sinMarcas = { value: new T.DataTexture(new Uint8Array(2), 1, 1, T.RGFormat) }; sinMarcas.value.needsUpdate = true;
 
+// Reflejos de la hora dorada: [fuerza, cuántas ventanas, cuánto se ve fuera del ángulo justo, calor del color]. Con fuerza 0 no se calcula nada
+export const CRISTAL = { value: new T.Vector4() };
+// Solo brilla el cristal entero al que le da el sol (mapa de sombras). Se mira de lado y no en altura: con el sol a ras, el reflejo exacto nunca subiría hasta el dron
+const DORA = `if(cristal.x>0.&&cr>0.){ vec3 N=normalize(vNormal),L=directionalLights[0].direction,V=normalize(vViewPosition),U=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); float nl=dot(N,L); vec3 tono=directionalLights[0].color,luz=reflectedLight.directDiffuse/max(diffuseColor.rgb,vec3(1e-4))*3.14159;
+  float da=clamp((luz.r-luz.b)/max(1e-3,(tono.r-tono.b)*max(nl,.02)),0.,1.)*smoothstep(.02,.2,nl); if(da>0.){ vec2 id=floor((vAb-vUv2*.25)*4.+.37); float a1=azar2(id+17.),a2=azar2(id+71.); vec3 R=reflect(-L,N); R=normalize(R-U*dot(R,U)); V=normalize(V-U*dot(V,U));
+    float e=mix(smoothstep(.2,.97,dot(R,V)+(a2-.5)*.3),1.,cristal.z*.5); vec2 z=id/vec2(44.,26.),i=floor(z),f=z-i; f=f*f*(3.-2.*f); float corro=mix(mix(azar2(i+5.),azar2(i+vec2(6.,5.)),f.x),mix(azar2(i+vec2(5.,6.)),azar2(i+6.),f.x),f.y); // a corros, como en las fotos
+    float chispa=smoothstep(0.,.08,cristal.y*e*smoothstep(.35,.7,corro)*2.6-a1),diag=fract((floor(vUv2.x)+floor(vUv2.y)*.8)/9.+a1*3.),agua=mix(mix(.3,1.35,step(.3,diag)*step(diag,.72)),.95,clamp(paso*1.5-.3,0.,1.))*(.85+.3*azar2(floor(vAb/.25)+a1*50.)); // un destello en diagonal, a píxeles: que no parezca una luz de casa
+    outgoingLight+=cr*da*cristal.x*(mix(vec3(1.,.62,.26),vec3(1.,.4,.1),cristal.w)*(.2+.6*e)*(.5+corro)+mix(vec3(3.9,2.35,.62),vec3(4.2,1.75,.26),cristal.w)*chispa*agua*(.45+.55*e)); } }`;
 export function materiales(gasto, marcas = sinMarcas) {
   const tex = new T.DataTexture(atlas(), ANCHO * N_PIEZAS, ALTO, T.RedFormat, T.UnsignedByteType); tex.unpackAlignment = 1; tex.needsUpdate = true;
-  const cabeza = `flat in vec4 vDato;flat in vec3 vMuro;flat in vec3 vTono;in vec2 vUv2;in vec2 vAb;flat in vec4 vMarca;uniform sampler2D piezas,marcas;
+  const cabeza = `flat in vec4 vDato;flat in vec3 vMuro;flat in vec3 vTono;in vec2 vUv2;in vec2 vAb;flat in vec4 vMarca;uniform sampler2D piezas,marcas;uniform vec4 cristal;
     const vec3 PAL[${PALETA.length}]=vec3[](${PALETA.map(lineal)});
-    float azar2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
-    vec4 fachada(vec2 uv,vec2 ab,float lejos){
+    float vidrio=0.; float azar2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+    vec4 fachada(vec2 uv,vec2 ab,float lejos){ vidrio=0.;
       int mat=int(vDato.y+.5),ban=int(vDato.w+.5); ivec2 p=ivec2(floor(uv)); p.x=mat==${MAT.CALADO}?int(mod(float(p.x),12.)):clamp(p.x,0,11); p.y=clamp(p.y,0,15);
       int r=int(texelFetch(piezas,ivec2(int(vDato.x+.5)*12+p.x,p.y),0).r*255.+.5); vec2 q=floor(ab/.25); float s=vDato.z,k=1.,S=0.,calc=0.; int capa=0;
       if(vMarca.z>.5){ vec2 t=texelFetch(marcas,ivec2(q+vMarca.xy),0).rg; int b=int(t.g*255.+.5); capa=b/16; calc=float(b%16)/15.; vec2 g=mod(q,2.); S=floor(t.r*8.+(g.x<.5?(g.y<.5?.3:.5):(g.y<.5?.65:.4)))/8.*.97; if(capa==12)capa=-2; else if(capa>5&&capa<12)capa=-3-capa+6; if(capa==15&&mat!=4){ if((ban&64)==0)return vec4(0.); return vec4(p.y<3?vec3(.028,.024,.022):vec3(.007,.006,.006),1.); } }
@@ -57,20 +65,20 @@ export function materiales(gasto, marcas = sinMarcas) {
       if((ban&8)!=0&&(r==4||r==5))t=vec3(.66,.6,.5); if(r==4)c=t; else if(r==5)c=t*.74; else if(r==6)c=min(vec3(1.),t*1.12+.03); else if(r==7)c=m*.5; else if(r==8)c=min(vec3(1.),m*1.22+.03);
       else if(r==15){ float a=azar2(vec2(floor(float(p.x)/4.)+s,5.)); c=a<.3?vec3(.78,.76,.7):a<.5?vec3(.13,.22,.4):a<.7?vec3(.5,.12,.1):a<.85?vec3(.55,.42,.16):vec3(.2,.32,.24); }
       ${gasto ? 'if(r==3)c*=.55; else if(r!=2&&r!=13)c*=.82;' : ''}
-      if(r==18&&p.y<3)c=vec3(.028,.024,.022);
+      if(r==18&&p.y<3)c=vec3(.028,.024,.022); if(r==2||r==3)vidrio=(1.-tizne)*(1.-S);
       return vec4(mix(c*(1.-tizne),vec3(.0085,.0075,.007),S),1.);
     }`;
   // suelta: { marcas, hora, luz, fuerza, lumbre } para los trozos que caen (pedazos.js): el mismo muro, con su propio mapa y en movimiento
   const mat = (calado, suelta = null) => {
     const m = new T.MeshLambertMaterial({ side: calado || suelta ? T.DoubleSide : T.FrontSide, shadowSide: T.DoubleSide });
     m.onBeforeCompile = s => {
-      s.uniforms.piezas = { value: tex }; s.uniforms.marcas = suelta ? suelta.marcas : marcas; if (suelta) for (const k of ['hora', 'luz', 'fuerza', 'lumbre']) s.uniforms[k] = suelta[k];
+      s.uniforms.piezas = { value: tex }; s.uniforms.cristal = CRISTAL; s.uniforms.marcas = suelta ? suelta.marcas : marcas; if (suelta) for (const k of ['hora', 'luz', 'fuerza', 'lumbre']) s.uniforms[k] = suelta[k];
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec2 uv2,ab;in vec4 dato,muro4,tono4,marca;flat out vec4 vMarca;flat out vec4 vDato;flat out vec3 vMuro;flat out vec3 vTono;out vec2 vUv2;out vec2 vAb;vec3 lin(vec3 c){return mix(pow(c*.9478672986+.0521327014,vec3(2.4)),c*.0773993808,vec3(lessThanEqual(c,vec3(.04045))));}').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDato=dato;vMarca=marca;vMuro=lin(muro4.rgb);vTono=lin(tono4.rgb);vUv2=uv2;vAb=ab;');
       // de lejos, cuatro muestras por píxel para que las ventanas no parpadeen
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + cabeza).replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 dx=dFdx(vUv2),dy=dFdy(vUv2); float paso=length(vec2(length(dx),length(dy))),lejos=clamp(paso-.6,0.,1.); vec2 ax=dFdx(vAb),ay=dFdy(vAb); vec4 f;
-        if(paso<1.) f=fachada(vUv2,vAb,lejos); else { f=vec4(0.); for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*.5; vec4 c=fachada(vUv2+dx*o.x+dy*o.y,vAb+ax*o.x+ay*o.y,lejos); f+=vec4(c.rgb*c.a,c.a); } f.rgb/=max(f.a,1.); f.a/=4.; }
-        if(f.a<.4)discard; diffuseColor.rgb=f.rgb;`);
+        vec2 dx=dFdx(vUv2),dy=dFdy(vUv2); float paso=length(vec2(length(dx),length(dy))),lejos=clamp(paso-.6,0.,1.); vec2 ax=dFdx(vAb),ay=dFdy(vAb); vec4 f; float cr=0.;
+        if(paso<1.){ f=fachada(vUv2,vAb,lejos); cr=vidrio; } else { f=vec4(0.); for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*.5; vec4 c=fachada(vUv2+dx*o.x+dy*o.y,vAb+ax*o.x+ay*o.y,lejos); f+=vec4(c.rgb*c.a,c.a); cr+=vidrio*.25; } f.rgb/=max(f.a,1.); f.a/=4.; }
+        if(f.a<.4)discard; diffuseColor.rgb=f.rgb;`); if (!suelta) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', DORA + '\n#include <opaque_fragment>');
       if (suelta) { s.fragmentShader = s.fragmentShader.replace('if(f.a<.4)discard; diffuseColor.rgb=f.rgb;', 'if(f.a<.4)discard; diffuseColor.rgb=gl_FrontFacing?f.rgb:mix(vec3(.2,.17,.15),vec3(.2,.09,.06),azar2(floor(vAb/.25)))*.8;'); s.vertexShader = s.vertexShader.replace('void main() {', MUEVE.cabeza + '\nvoid main() {').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + MUEVE.normal).replace('vAb=ab;', 'vAb=ab;' + MUEVE.sitio);
         s.fragmentShader = s.fragmentShader.replace('void main() {', 'in vec3 vSuelto;uniform vec4 luz[8];uniform float fuerza[8],lumbre;\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nfloat alumbra=0.; for(int i=0;i<8;i++){ if(fuerza[i]<=0.)continue; vec3 d=luz[i].xyz-vSuelto; float k=dot(d,d)/(luz[i].w*luz[i].w); if(k<1.)alumbra+=fuerza[i]*(1.-k)*(1.-k)*.7; } gl_FragColor.rgb+=(gl_FragColor.rgb*lumbre+.03*min(1.,1.6/(lumbre+.6)))*alumbra*mix(vec3(2.6,1.55,.7),vec3(2.7,1.15,.38),clamp((lumbre-1.)*.5,0.,1.));'); }
     };

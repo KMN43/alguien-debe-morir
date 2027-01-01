@@ -2,7 +2,7 @@
 // PROPUESTA: una de 40 mm real arde unos 40 s y baja a unos 2 m/s; aquí se abre más baja que la real para que las sombras se noten entre las casas.
 import * as T from '../../../juego/web/three.module.min.js'; import { suave } from './marcas.js';
 export const BENGALAS = { 'bengala-blanca': { nombre: 'Bengala blanca', tinte: '#fff1d2', luz: [2.5, 2.2, 1.7] }, 'bengala-ambar': { nombre: 'Bengala ámbar', tinte: '#ffb23a', luz: [2.9, 1.5, .38] }, 'bengala-roja': { nombre: 'Bengala roja', tinte: '#ff5a3c', luz: [2.6, .52, .32] }, 'bengala-verde': { nombre: 'Bengala verde', tinte: '#7fe07a', luz: [.75, 2.6, .8] } };
-export const BENGALA = { nombre: 'Bengalas', intensidad: 1, alcance: 170, altura: 90, cae: 1.8, dura: 40, parpadeo: 1, deriva: .4, humo: 1 };
+export const BENGALA = { nombre: 'Bengalas', intensidad: 1, alcance: 170, altura: 90, cae: 1.8, dura: 40, parpadeo: 1.55, deriva: .4, humo: 1 };
 export const JUNTAS = 8, COLS = 4, LADO = 1280, SUBE = 1.5; const ABRE = 3.7, FILAS = JUNTAS / COLS;
 // Dónde está y cuánto alumbra a los t segundos de lanzarla. e: { p: [x, y, z] del punto elegido, viento: [este, norte], semilla }
 export function estado(e, t) { const B = BENGALA, u = t - SUBE, D = [e.viento[0] * B.deriva, e.viento[1] * B.deriva], x0 = e.p[0] - D[0] * B.dura * .4, y0 = e.p[1] - D[1] * B.dura * .4, alto = e.p[2] + B.altura; // sale un poco contra el viento, para pasar por encima de donde se ha pedido

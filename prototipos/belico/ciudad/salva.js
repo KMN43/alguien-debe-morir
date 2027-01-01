@@ -1,0 +1,25 @@
+// Salva de cohetes: caen repartidos por un área, llegan en arco desde lejos y dejan estela. Cada cohete hace daño como arma «salva» (asedio.js). Sin pantalla.
+// La cadencia real de un BM-21 es de un cohete cada medio segundo. Aquí van bastante más despacio que los de verdad, para que dé tiempo a verlos llegar.
+import { azar } from '../../../juego/web/explosiones-recetas.js';
+// rumbo: por dónde vienen, en grados desde el fondo de la vista (0, de frente; -90, por la izquierda). caida: grados con que entran. centro: 0, igual por toda el área; 1, más juntos en el medio
+export const SALVA = { nombre: 'Salva de cohetes', cohetes: 16, radio: 28, cada: .4, centro: .35, rumbo: -55, caida: 42, velocidad: 130, lejos: 560, estela: 1, grosor: 1, vida: 4, llama: 1, color: ['#6f6b68', '#9b9690', '#c2bcb1', '#ddd8cb'] };
+const suave = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, hz = (i, n) => { const s = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return s - Math.floor(s); }, G2 = Math.PI / 180;
+// A dónde va cada uno y cuándo sale: [x, y, segundos]
+export function blancos([x, y], semilla) { const r = azar(semilla * 53 + 11), S = SALVA; let t = 0; return Array.from({ length: Math.round(S.cohetes) }, (_, i) => { const a = r() * 6.2832, d = S.radio * Math.sqrt(r()) ** (1 + S.centro * 2), q = [x + Math.cos(a) * d, y + Math.sin(a) * d, t]; t += S.cada * (.6 + r() * .8); return q; }); }
+// Hacia dónde va al final, unitario. giro: el de la cámara
+export const llegada = (giro, caida = SALVA.caida) => { const a = (giro + SALVA.rumbo) * G2, c = Math.cos(caida * G2); return [-Math.sin(a) * c, -Math.cos(a) * c, -Math.sin(caida * G2)]; };
+// En qué orden se quitan volutas: primero una de cada dos, luego una de cada cuatro… Nunca faltan muchas seguidas
+const ORDEN = Array.from({ length: 16 }, (_, i) => ((i & 1) * 8 + (i & 2) * 2 + (i >> 1 & 2) + (i >> 3) + .5) / 16);
+// Entre todas las estelas a la vez, unas 1.400 volutas como mucho. Se cuenta con los que aún han de llegar, para que las del primero no se vacíen a saltos
+export const ajustaEstelas = vivos => { const L = vivos.map(q => q.e).filter(e => e.cohete), n = Math.max(L.length, Math.min(SALVA.cohetes, (SALVA.lejos * 1.2 / SALVA.velocidad + SALVA.vida) / SALVA.cada)), k = Math.min(1, 1400 / Math.max(1, n * SALVA.velocidad * SALVA.vida / 2.1 * .68 * SALVA.estela)); for (const e of L) e.parte = k; };
+// Un cohete en vuelo hasta «a», entrando con esa dirección. Parábola: a tres cuartos del camino, contando desde el blanco, está lo más alto
+export function cohete({ a, dir, semilla = 1, viento = [0, 0] }) { const S = SALVA, L = S.lejos, ch = Math.hypot(dir[0], dir[1]) || 1e-6, H = [dir[0] / ch, dir[1] / ch], m = -dir[2] / ch, k = m / (1.5 * L), en = s => [a[0] - H[0] * s, a[1] - H[1] * s, a[2] + m * s - k * s * s], N = 48, T = [0]; // T: metros de camino hasta el blanco, por tramos
+  for (let i = 1; i <= N; i++) { const p = en(L * (i - 1) / N), q = en(L * i / N); T.push(T[i - 1] + Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); }
+  const dist = T[N], v = S.velocidad, PASO = 2.1, va = l => { const f = Math.max(0, dist - l); let i = 1; while (i < N && T[i] < f) i++; return en(L * (i - 1 + (f - T[i - 1]) / (T[i] - T[i - 1])) / N); }, puntos = Array.from({ length: Math.floor(dist / PASO) }, (_, i) => va(i * PASO)); // l: metros recorridos
+  return { cohete: true, parte: 1, arma: 'salva', a, de: va(0), dir, dist, v, llega: dist / v, dura: dist / v + S.vida, va,
+    momento(t, sol = [-.7, .7]) { const R = { bolas: [], trozos: [], chispas: [], luces: [], ondas: [], trazas: [] }; if (t < 0 || t >= this.dura) return R; const l = t * v, entra = suave(0, .5, t);
+      if (l < dist) { const p = va(l), q = va(Math.max(0, l - 3)), c = va(Math.max(0, l - 7)); R.trazas.push([...q, ...p, .3, 1]); if (S.llama) { R.trazas.push([...c, ...q, .26 * S.llama, 1 + 1], [...va(Math.max(0, l - 4.6)), ...q, .34 * S.llama, 0]); R.luces.push([...q, 16 * S.llama, .5 * S.llama]); } }
+      if (S.estela) for (let i = Math.min(puntos.length, Math.floor((l - 4) / PASO)) - 1; i >= 0; i--) { const u = t - i * PASO / v; if (u >= S.vida) break; const g = ORDEN[i & 15], e = u / S.vida, q = suave(.3, 1.3, u), k = this.parte, hay = Math.min(1, k * 1.45) * (1 - q) + k * .68 * q, parte = S.estela * hay; if (g > parte) continue; // recién hecha, seguida; al abrirse bastan menos. Las que se quitan van repartidas por igual, y cada una es al menos tan ancha como lo que la separa de la siguiente: así no hay huecos
+        const [x, y, z] = puntos[i], w = Math.min(u, 2) * .25 + Math.max(0, u - 1) * .5, r = Math.max(.75 + 2.1 * (1 - Math.exp(-.9 * u)), Math.min(4, .7 * PASO / hay)) * S.grosor * (.85 + .3 * hz(i, semilla + 2)), a1 = hz(i, semilla + 1) * 6.28, ab = .1 + u * .16;
+        R.bolas.push([x + Math.cos(a1) * ab + viento[0] * .43 * w, y + Math.sin(a1) * ab + viento[1] * .43 * w, z + Math.sin(a1 * 3) * ab * .6 - u * .1, r, .95 * (1 - suave(.25, 1, e)) * entra, 0, (i * .7549 + semilla * .37) % 1, 5, 0, 1, sol[0] * Math.cos(a1) * .4 + .1]); }
+      return R; } }; }

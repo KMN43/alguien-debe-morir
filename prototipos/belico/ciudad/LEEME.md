@@ -185,12 +185,18 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - **Dónde arde** (`arde` en `visor.js`, `sitios` en `derribo.js`): suelos que quedan junto al agujero, el escombro de lo caído y, solo si el muro sigue en pie, sus ventanas.
 - **Partes estrechas** (`derribo.js`, `esbelta` y `niveles`): el Catastro da como parte propia cada hueco de ascensor o escalera (menos de 60 m² y muy alta). Se apoyan en lo que tocan en un tercio de su contorno y caen con ello; el apoyo se reparte desde los cuerpos anchos, para que dos torrecillas no se sostengan entre sí. Dentro de una planta rota, el resto demasiado pequeño para su altura también cae.
 - **Se apaga** (como lo pidió Jorge): no salen menos volutas; la columna se afina, baja y se vuelve tenue hasta quedar en un hilo que sigue tras las llamas (`cola`: 2,05 veces en edificio, 1,5 en combustible y 1,25 en vehículo). Luego deja de pintarse. En las capturas quietas los incendios preparados no se apagan.
-- **Panel de ajustes** (`ajustes.js`, botón «Ajustes» o `?ajustes`): deslizadores en vivo para cada tipo, con cuatro fuegos de prueba que no se apagan. «Copiar JSON» saca los tres tipos y el viento; para fijarlos, se pasan a la tabla `VOLUMEN`. «Aplicar» mete un JSON pegado. Lo tocado se recuerda en ese navegador, y se olvida si cambia la tabla.
+- **Panel de ajustes** (`ajustes.js`, botón «Ajustes» o `?ajustes`): deslizadores en vivo para cada tipo, con cuatro fuegos de prueba que no se apagan. «Copiar JSON» saca los tres tipos y el viento; para fijarlos, se pasan a la tabla `VOLUMEN`. «Aplicar» mete un JSON pegado. Lo tocado se recuerda en ese navegador, y se olvida si cambia la tabla. Valores de serie elegidos por Jorge el 1-1-2027 (oclusión, lluvia, humo de ocultación y bengalas): cada uno en la tabla de su módulo.
 - **Coste:** hasta 210 planos por foco. **Falta medirlo en la gráfica de Jorge con muchos focos.** Todo se ajusta en la tabla `VOLUMEN`.
 
 **Interfaz** (`interfaz.js`, pedida por Jorge el 31-12-2026): barra de videojuego con cuatro modos (Observar, Disparar, Construir, Ambiente; teclas 1 a 4), bandeja de iconos y menú de pausa (Esc). Solo en «Disparar» el clic dispara. No sustituye a los controles de siempre: los esconde y los maneja, así que un control nuevo se añade primero en `index.html` y `visor.js`. `?interfaz=antes` enseña los de antes. Iconos: `interfaz/iconos/*.png` (32 px, dos tonos; PixelLab, salvo `viento`, `bloques`, `techo`, `apagon`, `escarcha`, `mandos`, `aguacero`, `lunalluvia` y `consulta`, hechos a mano); si se cambia uno, `python interfaz/iconos.py`. Propuestas de clima y luz: `ambientaciones.md`.
 
 **Consultar un edificio** (`consulta.js`): en «Observar», al pasar por un edificio se marca su silueta y sale una lupa; la lupa o un clic abren su ficha (plantas, altura, año, estado…), sin referencia catastral ni dirección. La silueta se saca de la imagen ya pintada (`PLANTA` y `SILUETA` en `miniatura.js`), así que sigue tejados, balcones y boquetes, y solo marca lo que se ve.
+
+**Oclusión ambiental** (`oclusion.js`, 1-1-2027, prueba pedida por Jorge para la parcela): dos escalas (patios y calles; rincones y balcones), calculadas a media resolución con la profundidad. Encendida en `?parcela`; en la ciudad, apagada salvo con `?ao=1` (`?ao=0` la quita). Mandos en Ajustes > Oclusión ambiental, o desde la bandeja de Ambiente. Sustituye al «roce» fijo de Miniatura. Se aplica antes del fuego, el humo y la bruma, y no se recalcula mientras la ciudad no cambie. Límite: solo sabe de lo que se ve en pantalla, y «Respeta lo que está al sol» se guía por el brillo, así que un muro blanco en sombra también se libra algo.
+
+**Hora dorada** (`dorada-tarde`, 1-1-2027, a partir de fotos de Jorge): sol a ras del suroeste que dora lo alto y deja la calle en sombra azul. Jorge eligió la b, bajo la nube; las otras siguen en `DORADAS`, con `?amb=dorada-tarde&dorada=a|c` (limpia, rosa). Lámina: `datos/grande/lamina-dorada.png`.
+- **Reflejos** (`CRISTAL` y `DORA`, en `fachada-piel.js`): brilla parte de los cristales enteros a los que da el sol, a corros, y cambian al girar la cámara. Solo se tiene en cuenta el giro, no la altura: con el sol a ras, el reflejo exacto nunca subiría hasta el dron. Mandos en `cristal`; el resplandor, en `destello`.
+- No brillan los escaparates lejanos sin sol, los coches ni los trozos de fachada que caen.
 
 **Tres ambientes más** (31-12-2026, elegidos por Jorge de `ambientaciones.md`):
 - **Techo de humo:** ceniciento, con sombras que cruzan la ciudad con el viento y rayos de luz por los claros. Mancha y rayo salen de la misma función (`claro`, en `AIRE`), así que siempre casan; los rayos no tienen en cuenta los edificios. Se ajusta en el panel, «Rayos de luz» (último icono de la bandeja de Ambiente); los valores por defecto están en `RAYOS`. Con todo quieto, `pasea()` repinta solo la última pasada.
@@ -230,6 +236,40 @@ En toda la zona, con el aspecto `guerra`, que es el de partida. Ejemplo preparad
 - *Mejorado el 31-12-2026 (pedido por Jorge):* la luz cae con el cuadrado de la distancia, así que al bajar el foco se cierra y se aviva; la sombra tiene penumbra y solo mira lo que la bengala alcanza (unos 25 cm por punto); el objeto recupera su color, que la noche apaga; un rebote suave evita sombras negras; de día se nota poco.
 - La altura es menor que la real, para que las sombras giren entre las casas. Valores en `BENGALA`, por ajustar.
 
+### Humo de ocultación (31-12-2026)
+`humareda.js`: granada de humo y cortina, en la bandeja de Disparar; «Ajustar el humo» abre su panel (densidad, tamaño, altura, duración, arrastre del viento, color…). No hace daño.
+- La cortina se traza arrastrando: cae un bote cada 8 m y el humo se une. Un toque suelto la pone atravesada a la vista (elegido por Jorge). Como mucho, 24 botes y 1.100 bocanadas entre todas (`ajustaTope`).
+- Cada bote mira a qué distancia tiene los muros (`encierra`, 32 rayos), y el humo se estira por la calle en vez de atravesar las casas.
+- Medidas de partida, del bote 3D6 de 81 mm: 10-30 m de ancho, 3-10 m de alto, 60-90 s ([1](https://thesovietarmourblog.blogspot.com/p/81mm-smoke-grenades.html), [2](https://ddpdoo.gov.in/product/products/product-details/grenade-dischrge-81-mm-smoke-3d6)).
+### Salva de cohetes (31-12-2026; estela rehecha el 1-1-2027)
+`salva.js`: 16 cohetes sobre un círculo de 28 m alrededor de donde se pulsa, más juntos hacia el centro. Entran en parábola desde 560 m y el primero tarda unos 4-5 s. «Ajustar la salva»: cuántos, área, cadencia, ángulo, velocidad y estela.
+- Cada cohete hace su daño (`asedio.js`, `salva`) en turnos de 7 ms por cuadro. Si el muro aún no está listo, el cohete estalla a su hora y el muro cae un instante después.
+- La estela tiene tope (unas 1.400 volutas entre todas). Al quitar volutas se sigue `ORDEN` y las que quedan se ensanchan según la separación: quitarlas al azar dejaba huecos de 10 m.
+- Una tabla de ajustes nueva va en `CLAVE` como `undefined`, o se pierde lo que Jorge tenga guardado en su navegador.
+### Construir por categorías (1-1-2027, elegida por Jorge: A · Pestañas)
+Siete categorías (`CATEGORIAS`, en `obras-urbanas.js`) y «Borrar». Las descartadas siguen en `construir-variantes.html`.
+- **Edificio:** «Fortificar entero» cierra los bajos, tapia casi todo hasta la segunda planta y deja cada vez menos piezas más arriba, con tiradores en el tejado. El reparto es fijo en cada casa y distinto entre casas, y respeta lo puesto a mano. Las piezas sueltas van a la ventana, portal o muro que se pulsa; una sustituye a otra. «Quitar del edificio» lo limpia.
+- **Calle:** un toque coloca y arrastrar orienta. La lona y el toldo se ajustan solos de fachada a fachada (hasta 18 m). No se pisan entre ellas ni van en edificios, agua, orilla, puentes (`veta`) ni trincheras; cada negativa dice por qué. Los coches y farolas de debajo se apartan, y vuelven al borrar.
+- «Deshacer» recorre piezas y trincheras en orden. Lo construido no se guarda al recargar, igual que las trincheras.
+- Las de muro caen con su trozo (`caeCon`); las de calle entran en `cosas`, así que los cráteres se las llevan y los vehículos las cuentan como estorbo. Todo lo que entre en `cosas` necesita `boundingSphere`, o falla la zona grande.
+- Miniaturas: `interfaz/piezas.png` sale de `interfaz/piezas.html` (`ciudad.foto()` da la hoja), en el orden de `PIEZAS`. Pruebas: `node prueba.mjs construir`.
+### Helicópteros (1-1-2027)
+`piezas-helicopteros.js`: Mi-24V y Mi-8MT a medida real, volumen aprobado por Jorge y pintados a 12,5 cm por píxel. Son piezas del kit (`aereo: 1` en `ENSERES`): `mi24` y `mi8`, en verde y en arena, y su versión quemada (`-roto`: sobre la panza, cola caída, palas vencidas y una partida).
+- **Las hélices van aparte** para poder girarlas: `helice24`, `helice8` y `helicecola`. Se colocan en `HELICOPTEROS[k].buje` y `.cola.eje`. En el quemado, el buje baja 0,8 m.
+- Láminas en `laminas/`, como las demás: se pueden repintar en Aseprite.
+- Para verlos: `helicopteros.html?k=mi24` o `mi8` (`&ver=verde`, `arena` o `roto`; `&vista=lado`, `frente` o `planta`) y `kit.html?kit=aereos`.
+- **En la ciudad** se mandan desde «Mandar», como los vehículos: Mi-24 y Mi-8 se despliegan con su botón y llegan volando. Un toque los mueve (también sobre un tejado); «Atacar» lanza cohetes; «Ametrallar» usa la de morro (solo el Mi-24: el V lleva una de 12,7 mm, no cañón); «Posarse» busca sitio cerca del punto tocado o dice por qué no cabe. Mover a uno posado lo despega.
+- `aire.js`, sin pantalla: `AEREOS` (velocidad, giro, aguante, armas), `AIRE` (holguras y cadencia), `vuela`, `posadero`, `asomadero` (desde dónde se ve el blanco) y `desploma` (cae hacia la calle, sin atravesar casas). **Los números son de juego, por ajustar.**
+- `escuadrilla.js`: dibujo, órdenes y armas. En vuelo van en la capa viva, con sombra sencilla; posados y con el rotor parado pasan a la ciudad pintada. `junta(tierra, aire)` es lo que el visor y la interfaz ven como `ciudad.tropa`.
+- El enfoque de maqueta deja nítido lo que vuela cerca de la cámara (`cerca` en `miniatura.js`).
+- Pruebas: `node prueba.mjs aire`.
+
+### Inercia de lo que se mueve (1-1-2027)
+`inercia.js`, sin pantalla: un valor sigue a otro con peso (segundo orden; sale del vídeo de t3ssel8r que pasó Jorge, <https://www.youtube.com/watch?v=KPoeNZZ6H4s>). Solo cambia lo que se ve: rutas, puntería y choques no dependen de esto.
+- Se ajusta en la tabla `PESO`: `f` rapidez, `z` rebote (menos de 1 rebota, 1 llega sin pasarse), `r` arranque (0 suave, 2 sujeto a su motor, negativo coge impulso). En los vehículos, `blando` y `curva` son los grados que se inclina al frenar y al girar. **Números de juego, por ajustar.**
+- Helicópteros: cabeceo y alabeo. Vehículos: casco (`bambolea`) y torre. El retroceso del cañón sigue en `mece`.
+- Pruebas: `node prueba.mjs inercia`.
+
 ### Tropa: vehículos que se mueven, disparan y arden (31-12-2026)
 Modo **Mandar** (tecla 5): un toque elige; en la calle, mueve; en un edificio, dispara; «Atacar» sirve para cualquier blanco. Los iconos de vehículo despliegan otro. En la parcela ya hay una escuadra y varios vehículos; en la ciudad entera hay que desplegarlos.
 - `rutas.js`, sin pantalla: calle en casillas de 1 m (`terreno`), tabla `MOVILES` (anchura, fuerza, velocidad, arma, `retro`) y tabla `OBSTACULOS` (fuerza para aplastarlo, daño que lo destruye, coste a pie). `trato` dice si uno pasa, aplasta, tira o no puede; `ruta` busca el camino o dice qué lo corta. **Los números son de juego, por ajustar.**
@@ -255,8 +295,8 @@ De dónde sale cada idea: la máscara sobre el muro, de Frostbite 2 (DICE, SIGGR
 Los mapas de todos los muros marcados van en una textura que crece según hace falta (de 2 a 67 MB; con la semilla 4, unos 42-50) y solo se sube a la gráfica lo que cambia. Si se llenara, avisa en la consola.
 
 ## Zona grande (31-12-2026)
-`index.html?zona=grande`: 2.250 × 1.440 m, 2.295 edificios, del casco a los campos y con la ribera del Ebro. Es el visor de siempre con otros datos (`datos/grande/`), así que valen los daños, las armas, los ambientes y la tropa. Sin ese parámetro sale la ciudad de siempre, igual que antes.
-- **Regenerar:** `python zona.py` y después, con `ZONA=grande` en el entorno (en PowerShell, `$env:ZONA='grande'`; al acabar, `Remove-Item Env:ZONA`), `python singulares.py`, `python cubiertas.py`, `node tejados.mjs` (30 s), `python calle.py` (95 s), `python enseres.py` (30 s), `node fachadas.mjs` (20 s), `node azoteas.mjs`, `node trincheras.mjs`, `python obras.py` y `python remates.py`. Sin esa variable, los mismos programas hacen la ciudad de siempre.
+`index.html?zona=grande`: 2.250 × 1.440 m, 2.295 edificios, del casco a los campos y con la ribera del Ebro. Es el visor de siempre con otros datos (`datos/grande/`), así que valen los daños, las armas, los ambientes y la tropa. Sin ese parámetro sale la ciudad de siempre.
+- **Regenerar:** `python zona.py` y después, con `ZONA=grande` en el entorno (en PowerShell, `$env:ZONA='grande'`; al acabar, `Remove-Item Env:ZONA`), `python singulares.py`, `python cubiertas.py`, `node tejados.mjs` (30 s), `python calle.py` (95 s), `python enseres.py` (30 s), `node fachadas.mjs` (20 s), `node azoteas.mjs`, `node trincheras.mjs`, `python obras.py`, `python verde.py` (20 s) y `python remates.py`. Sin esa variable, los mismos programas hacen la ciudad de siempre.
 - **Fluidez (1-1-2027):** con «Medir» a doble velocidad y sin gráfica, el trabajo del procesador pasa de 16 ms en 2 cuadros de 360 (antes, en 76), y el 99 % baja de 14 ms (antes, de 67). Con «Ciudad dañada» los cuadros ya no tardan 1 s: 16-40 ms, a cambio de que los daños lejanos tarden más en salir. Probado y descartado: objetos en cuadros de 250 m, que dan menos triángulos pero un 45 % más de dibujos y más trabajo por cuadro.
 - **Comprobar:** `node prueba.mjs grande`. **Capturas:** `SOLO_VER=1 LIMITE=150 MAS='&zona=grande' node ver-sin-grafica.mjs`.
 - **Origen:** el de siempre (677832, 4612620.5), que ya no es el centro de la caja. Los 718 edificios de siempre van los primeros y con sus partes en el mismo orden, porque ese orden numera los muros y sus semillas; el Catastro lo cambia de una petición a otra.
@@ -264,6 +304,11 @@ Los mapas de todos los muros marcados van en una textura que crece según hace f
 - **`zona.js`:** los botones de sitios y «Medir», un vuelo de 12 s que dice cómo va en cada gráfica.
 - **Límite:** `calle-eje.png` admite 4.095 tramos de calle, y la zona usa unos 3.800. Para crecer más habrá que partirla.
 - **Ríos, puentes, vías y campos:** `python obras.py` con `ZONA=grande` (6 s, después de `calle.py`) saca los datos y `obras-zona.js` los dibuja. El MDT trae los puentes como diques de tierra: se quitan, se hunde el cauce y el agua va a 190,12 m (187,25 pasado el azud). Jorge eligió (31-12-2026) la variante B con los campos de la C; las otras siguen con `&obras=a|b|c` o `rio=`, `puentes=`, `vias=`, `campos=`, y `&obras=0` no pone nada. Lámina: `datos/grande/lamina-fase-3.png`.
+- **Parques, Huerva, estanques y pistas (1-1-2027):** `verde.py` saca los datos y `verde-zona.js` los dibuja. Jorge eligió la C, abandonado: maleza, sendas comidas, piscinas vacías. Sale también en la ciudad de siempre (`datos/verde.json` y `.png`, un recorte que hace el mismo `verde.py`); en `?parcela`, no. Las otras siguen con `&verde=a|b|c` (a, de verano; b, de riego) o `parques=`, `huerva=`, `deporte=`; `&verde=0` no pone nada. Láminas: `datos/grande/lamina-verde-1.png` a `-3.png`.
+  - **Cauce:** el relieve a 5 m enterraba el agua. Las casillas junto al río llevan el suyo a 1 m (`suelo.fino` en `volumen.js`), y todo lo que pregunta por `cota` lo nota. El agua queda como un tablero: no se entra ni se abren cráteres.
+  - **Calles junto al cauce:** el relieve las inclinaba hacia el río. Se ponen a nivel con su lado bueno y se sujetan con muro y barandilla (`MUROS`). Un cráter se lleva el muro, pero un tiro que no abra hoyo no lo daña.
+  - **Trincheras:** no se abren en la orilla, en un muro ni en un puente (`veta`); las que ya estaban ahí no salen.
+  - **Real:** eje de la Huerva, sendas, láminas de agua y color de las pistas (OpenStreetMap y ortofoto); las pistas del Alberto Maestro, a mano sobre la ortofoto. **A ojo:** anchura del agua (8 m), talud, altura y forma de los muros, redes y canastas.
 - **Qué se pisa:** en un puente, el tablero; en el río, el agua (`piso` y `firme` en `visor.js`). La tropa cruza por los puentes, no entra al agua y no pasa por debajo de un tablero alto: cada punto del mapa tiene una sola altura. En agua y tableros no se abren cráteres; en campos y vías, sí, y rompen surcos y raíles.
 - **Real y a ojo:** ejes, anchos, cotas, vanos del puente de la Unión (93-145-93 m), parcelas y grava, de los datos o la ortofoto; pilas de la Z-30 y del tren, altura del arco y de las compuertas, a ojo. El Puente de Hierro queda fuera de la caja.
 - **Provisional:** alrededor de la caja queda una franja sin calles. En el tablero de la Unión se ve pintado el cruce con la calle que pasa por debajo.
@@ -288,3 +333,7 @@ Los mapas de todos los muros marcados van en una textura que crece según hace f
 ## Fases siguientes
 - **Aplazado (Jorge, 31-12-2026): el movimiento y los vehículos necesitan mucha mejora.** Lo que hay (`rutas.js`, `tropa.js`, `piezas-vehiculos.js`) es una primera versión. No se toca hasta que Jorge lo retome y diga qué mejorar.
 5. Interiores (enlaza con `../edificio/`) · 6. Otra ciudad.
+
+## En la web
+
+Es «Last Known Position» en `alguiendebemorir.com/proyectos`. `node a-la-web.mjs` copia a `juego/ciudad/` los módulos, los datos que nombran y los dibujos, comprimidos (35 MB), y calcula la versión que va en la dirección. Hay que lanzarlo tras cada cambio y subir después con `Actualizar la Pi.cmd`. `<body data-web>` distingue esa copia: el menú añade «Otros proyectos» y quita los catálogos.

@@ -7,7 +7,7 @@ export const ARMAS = {
   fusil: { nombre: 'Fusil', dano: 0, rafaga: [6, .5] }, ametralladora: { nombre: 'Ametralladora', dano: 0, rafaga: [16, .55] },
   canon: { nombre: '25 mm, flecha', dano: 1.5, entra: 5, flecha: true }, canonHE: { nombre: '25 mm, explosivo', dano: 8, prende: .06, entra: .1 },
   carro: { nombre: 'Carro, flecha', dano: 6, entra: 12, flecha: true }, carroHE: { nombre: 'Carro, explosivo', dano: 200, prende: .3, entra: .8 },
-  cohete: { nombre: 'Cohete RPG', dano: 45, prende: .25, entra: .3 }, dron: { nombre: 'Dron FPV', dano: 65, prende: .3, entra: .3 }, mortero: { nombre: 'Mortero', dano: 120, prende: .15, entra: .3 },
+  salva: { nombre: 'Salva de cohetes', dano: 300, prende: .18, entra: .6 }, cohete: { nombre: 'Cohete RPG', dano: 45, prende: .25, entra: .3 }, dron: { nombre: 'Dron FPV', dano: 65, prende: .3, entra: .3 }, mortero: { nombre: 'Mortero', dano: 120, prende: .15, entra: .3 },
   artilleria: { nombre: 'Artillería', dano: 600, prende: .35, entra: .8 }, pesada: { nombre: 'Artillería pesada', dano: 1700, prende: .5, entra: 1.5 }, bomba: { nombre: 'Bomba aérea', dano: 9000, prende: .7, entra: 4 },
   termobarica: { nombre: 'Termobárica', dano: 6000, entra: 2, fuego: 14, arde: 'combustible', suelo: [4.5, true] }, aire: { nombre: 'Estallido en el aire', dano: 0, metralla: 6 }, fosforo: { nombre: 'Fósforo', dano: 0, fuego: 7, arde: 'combustible' }, municion: { nombre: 'Munición que estalla', dano: 2500, entra: 1, fuego: 9, arde: 'combustible' },
 };

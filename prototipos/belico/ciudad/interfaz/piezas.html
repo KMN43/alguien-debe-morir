@@ -1,0 +1,11 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Miniaturas de las piezas de construir</title><body style="margin:0;background:#3b2d25"><canvas id="c"></canvas>
+<script type="module">
+// Retrata cada pieza de construir, 96 × 72 px y fondo transparente, para la bandeja. La hoja se guarda en interfaz/piezas.png (ver LEEME.md)
+import * as T from '../../../../juego/web/three.module.min.js'; import { enser, enseres } from '../enseres.js'; import { carga, PANTALLA } from '../laminas.js'; import { PIEZAS } from '../obras-urbanas.js';
+await carga('../laminas/'); const W = 96, H = 72, K = PIEZAS, N = K.length, R = new T.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true }), hoja = document.querySelector('#c'), g = hoja.getContext('2d'); R.setPixelRatio(1); R.setSize(W, H); R.setClearColor(0, 0); PANTALLA.value = H * 3; hoja.width = W * N; hoja.height = H; R.outputColorSpace = T.SRGBColorSpace;
+K.forEach((k, i) => { const E = new T.Scene(), V = new T.PerspectiveCamera(20, W / H, .5, 400), de = k.replace('-roto', ''), P = enser(k).pos, a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let j = 0; j < P.length; j++) { a[j % 3] = Math.min(a[j % 3], P[j]); b[j % 3] = Math.max(b[j % 3], P[j]); } const c = a.map((v, j) => (v + b[j]) / 2), esquinas = [0, 1, 2, 3, 4, 5, 6, 7].map(n => new T.Vector3(n & 1 ? a[0] : b[0], n & 2 ? a[1] : b[1], n & 4 ? a[2] : b[2]));
+  E.add(...enseres({ [de]: [[0, 0, 0, +k.endsWith('-roto'), 0, undefined, 0]] }, () => 0)); const sol = new T.DirectionalLight('#fff4e0', 2.9); sol.position.set(-5, 8, 7); E.add(sol, new T.HemisphereLight('#dfe6f0', '#7a6c5c', 1.9));
+  const u = new T.Vector3(.55, .5, 1).normalize(); let l = 2; for (; l < 300; l *= 1.03) { V.position.set(...c).addScaledVector(u, l); V.lookAt(...c); V.updateMatrixWorld(); V.updateProjectionMatrix(); if (esquinas.every(e => { const q = e.clone().project(V); return Math.abs(q.x) < .94 && Math.abs(q.y) < .94; })) break; }
+  R.render(E, V); g.drawImage(R.domElement, i * W, 0); });
+window.ciudad = { foto: () => hoja.toDataURL('image/png') }; document.title = 'listo';
+</script>
