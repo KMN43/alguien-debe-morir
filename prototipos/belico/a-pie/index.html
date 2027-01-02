@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LKP · A pie</title><link rel="icon" href="data:,">
+<script src="/juego/fuente.js"></script>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#231a16}
+body{color:#f2e7cc;font:20px/24px 'ADM Pixel',monospace;-webkit-font-smoothing:none;user-select:none}
+#mundo{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:none}#mira{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+#dolor{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#5c0d0a 115%)}
+#ayuda{position:absolute;left:24px;bottom:22px;margin:0;display:grid;grid-template-columns:auto auto;gap:2px 14px;padding:12px 16px;background:#231a16;transition:opacity 1s;pointer-events:none}#ayuda dt{color:#e0ae3c}#ayuda dd{margin:0}#ayuda.fuera{opacity:0}
+#cartel{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;background:rgba(20,14,12,.55);pointer-events:none}#cartel[hidden]{display:none}#cartel b{font-weight:400;font-size:40px;line-height:48px}#cartel span{color:#e0ae3c}
+</style></head><body>
+<canvas id="mundo" aria-label="Cuatro manzanas vistas desde un dron que te sigue"></canvas><canvas id="mira" aria-hidden="true"></canvas><div id="dolor"></div>
+<dl id="ayuda" class="fuera"><dt>WASD</dt><dd>moverse</dd><dt>Mayús</dt><dd>correr</dd><dt>C</dt><dd>agacharse</dd><dt>Espacio</dt><dd>saltar algo bajo</dd><dt>Ratón</dt><dd>apuntar y disparar</dd><dt>R</dt><dd>recargar</dd><dt>F</dt><dd>poner la carga; otra vez, volarla</dd><dt>Botón derecho</dt><dd>girar la cámara (también Q y E)</dd><dt>Rueda</dt><dd>acercar y alejar</dd></dl>
+<div id="cartel" role="status"><b>Cargando…</b><span></span></div>
+<script type="module">
+// Como en la ciudad: se pregunta por cada módulo antes de arrancar, para no quedarse con uno viejo
+const vistos = new Set(), mira = async u => { if (vistos.has(u)) return; vistos.add(u); const t = await (await fetch(u, { cache: 'no-cache' })).text(); await Promise.all([...t.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)].map(m => mira(new URL(m[1], u).href))); };
+try { await mira(new URL('pantalla.js', document.baseURI).href); } catch {} await import('./pantalla.js');
+</script></body></html>

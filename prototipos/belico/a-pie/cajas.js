@@ -1,0 +1,7 @@
+// Los objetos de la calle como cajas: lo que frena y da cobertura. Salen de las mismas tandas que se pintan.
+import { ENSERES, enser } from '../ciudad/enseres.js'; import { OBSTACULOS } from '../ciudad/rutas.js';
+const G = Math.PI / 180, medidas = new Map(), NO = ['basura', 'bolsas', 'papelera', 'cascote', 'alambre', 'lona', 'senuelo'];
+const mide = k => { if (!medidas.has(k)) { let c = [-.22, .22, -.22, .22, 4]; if (k !== 'arbol' && k !== 'farola' && ENSERES[k]) { c = [1e9, -1e9, 1e9, -1e9, 0]; const P = enser(k).pos; for (let i = 0; i < P.length; i += 3) { c[0] = Math.min(c[0], P[i]); c[1] = Math.max(c[1], P[i]); c[2] = Math.min(c[2], P[i + 2]); c[3] = Math.max(c[3], P[i + 2]); c[4] = Math.max(c[4], P[i + 1]); } } medidas.set(k, c); } return medidas.get(k); };
+// cosas: mallas de objetos() y enseres(). Sin lo que se pisa sin más, lo de azoteas y lo de fachada
+export function cajas(cosas) { const L = [], ya = new Set(); for (const t of cosas) { const q = t.userData; if (!q.quita || !q.sitios) continue; const k = (q.clase || t.name).replace('-roto', ''); if (NO.includes(k) || !OBSTACULOS[k] || ENSERES[k]?.azotea || ENSERES[k]?.muro) continue; const c = mide(k);
+  for (const [x, y, a = 0, , z, , , largo = 1] of q.sitios) { const n = k + x + ',' + y; if (ya.has(n)) continue; ya.add(n); L.push({ k, x, y, a: a * G, z, c: largo === 1 ? c : [c[0] * largo, c[1] * largo, c[2], c[3], c[4]] }); } } return L; }

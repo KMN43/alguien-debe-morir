@@ -48,7 +48,7 @@ export function pinta(p, m, danos, viento = .18) {
     // 2. Ráfaga: puntos en línea que se abren hacia el final, con el arma subiendo; cada bala, cráter oscuro y polvo claro al lado
     const bala = (px, py) => { const g = r(); pon(px, py, C.CRATER); if (g < .8) pon(px - 1, py, C.POLVO); if (g < .5) pon(px, py + 1, C.POLVO); if (g > .45) pon(px + 1, py, C.DESCONCHE); if (g > .65) pon(px, py - 1, C.CRATER); if (g > .85) pon(px + 1, py - 1, C.LADRILLO); };
     if (q.t === 'rociada') for (let i = 0; i < q.n; i++) { const a = r() * 6.283, d = q.r / PX * (r() + r()) / 2 * 1.4; bala(cx + Math.cos(a) * d * 1.25, cy + Math.sin(a) * d); } // fuego sostenido contra una ventana: nube de impactos
-    if (q.t === 'bala') bala(cx, cy);
+    if (q.t === 'bala') q.sola ? pon(cx, cy, C.CRATER) : bala(cx, cy); // sola: lo de alrededor lo pone su rosa (rosas.js)
     if (q.t === 'rafaga') { let x = cx, y = cy, a = q.ang; for (let i = 0; i < q.n; i++) { const abre = .5 + i / q.n * 1.8, px = x + (r() - .5) * 2 * abre, py = y + (r() - .5) * 2 * abre; bala(px, py); a += .03 * (r() - .35); x += Math.cos(a) * q.paso / PX; y += Math.sin(a) * q.paso / PX; } }
   }
   // 2 bis. Esquirlas de una explosión cercana: picaduras de tamaños distintos que se estiran al alejarse, revoco saltado donde más pega y suciedad a chorros. Nunca abre hueco
